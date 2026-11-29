@@ -73,8 +73,8 @@ VDE test.
 ### Script details
 
 - Defaults: `MYSQL_DATABASE=repaircafepage_dev`, user `root` / `mariadb`, a local-only
-  `FLASK_SECRET_KEY`, `LABEL_PRINTER_ENABLED=true`. Values already in the environment
-  win.
+  `FLASK_SECRET_KEY`, `LABEL_PRINTER_ENABLED=true` (only seeds the label printer
+  setting of a fresh database). Values already in the environment win.
 - Outside the Dev Container the Compose project defaults to
   `<repository-directory>_devcontainer`; override with `DEV_COMPOSE_PROJECT`.
 - If either server exits, the other one is stopped. Vite fails instead of switching

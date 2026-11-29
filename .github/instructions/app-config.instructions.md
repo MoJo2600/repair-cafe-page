@@ -1,154 +1,74 @@
 ---
-description: "Use when adding new scalar application configuration values (single strings, booleans, URLs) to the app_config table. Covers the full path: migration seed → backend schema & endpoint → frontend SettingsPage card."
+description: "Use when adding or changing application settings: deciding environment variable vs. runtime setting, and adding a runtime setting (app_config table) end to end: schema → settings group → endpoint → frontend card."
 applyTo:
-  - "app/models.py"
-  - "app/migrations/versions/*.py"
-  - "app/api/config.py"
+  - "app/config.py"
   - "app/schemas.py"
+  - "app/services/runtime_settings.py"
+  - "app/api/config.py"
   - "app/extensions.py"
-  - "frontend/src/views/SettingsPage.vue"
-  - "frontend/src/api/services/ConfigService.ts"
+  - "frontend/src/components/settings/*.vue"
 ---
 
-# Adding a New App Config Value (scalar key-value)
+# Application settings
 
-Use the `app_config` table when the new configuration is a **single value** — a string, URL, boolean flag, etc. — that has exactly one current value at any time.
+## Which kind of setting?
 
-Do **not** use `app_config` for lists of items that users manage (add/remove/reorder). Use the `settings` table for those instead.
-
----
-
-## What the `app_config` table provides
-
-| Column | Type | Notes |
+| Kind | Where | Examples |
 |---|---|---|
-| `key` | String(100) PK | Stable identifier, never changes |
-| `value` | Text | The stored value; always a string (cast on read if needed) |
-| `updated_at` | DateTime | Updated automatically on write |
+| **Startup / infrastructure**: needed before the database is reachable, or depends on the deployment (proxy, TLS, volumes) | environment variable, read in `app/config.py` | `MYSQL_*`, `FLASK_SECRET_KEY`, `PUBLIC_URL`, `DATA_DIR`, `SESSION_COOKIE_SECURE`, `CORS_ORIGINS` |
+| **Runtime setting**: one current value an admin may change while the app runs | settings group in `app/services/runtime_settings.py` (table `app_config`) | organisation name, handover switch, label printer |
+| **List** users add/remove/reorder | `settings` table (category) | repair types, test devices |
 
-The shared helper `_get_app_config()` in `app/api/config.py` reads all known keys and returns an `AppConfigResponse` with defaults for any missing rows.
+Never add a new environment variable for something an admin could change on the
+settings page. A runtime setting may name an environment variable that **seeds** it
+once (for unattended installs and for migrating a former variable); after the first
+start the database is the only source.
 
----
+## How runtime settings work
 
-## Step 1 — Add the key to `AppConfigResponse` and `AppConfigUpdate` in `app/schemas.py`
+- One Pydantic model per group in `app/schemas.py` (types, defaults, validation).
+- `SettingsGroup(name, model, env={field: ENV_VAR})` in `runtime_settings.py`,
+  listed in `GROUPS`.
+- Stored as one `app_config` row per field, key `"<group>.<field>"`, value as text
+  (`true`/`false` for booleans). `load(group)` parses with the model; missing or
+  invalid rows fall back to the defaults.
+- `seed_from_environment()` (startup task) writes every missing row once, from the
+  mapped variable if set, else the default. No migration is needed for a new field.
+- Values are read per request; never cache them in `app.config` or at import/init
+  time, so a change applies without a restart.
+- A feature is reported in `/config/features` only when it is switched on **and**
+  fully configured (e.g. `label_printer_ready()`).
 
-```python
-class AppConfigResponse(BaseModel):
-    org_name: str = Field("Repair Café", description="Organisation display name")
-    org_website: str = Field("", description="Organisation website URL")
-    my_new_key: str = Field("default value", description="What this setting does")
+## Adding a field to an existing group
 
-class AppConfigUpdate(BaseModel):
-    org_name: Optional[str] = Field(None, max_length=200)
-    org_website: Optional[str] = Field(None, max_length=200)
-    my_new_key: Optional[str] = Field(None, max_length=200)
-```
+1. Add the field with a default to the group model and as `Optional[...] = None` to its
+   `...Update` model in `app/schemas.py`.
+2. Optionally map a seeding variable in the group's `env`.
+3. `python scripts/dump_openapi_spec.py`, then `pnpm generate-api` in `frontend/`.
+4. Add the input to the group's card under `frontend/src/components/settings/`.
+5. Test in `app/tests/test_runtime_settings.py` (roundtrip, validation).
 
-Both classes must be kept in sync — every key in `AppConfigResponse` must have a corresponding optional field in `AppConfigUpdate`.
+## Adding a new group
 
----
-
-## Step 2 — Update `_get_app_config()` in `app/api/config.py`
-
-```python
-def _get_app_config() -> AppConfigResponse:
-    defaults = AppConfigResponse()
-    org_name_row = db.session.get(AppConfig, "org_name")
-    org_website_row = db.session.get(AppConfig, "org_website")
-    my_new_key_row = db.session.get(AppConfig, "my_new_key")
-    return AppConfigResponse(
-        org_name=org_name_row.value if org_name_row else defaults.org_name,
-        org_website=org_website_row.value if org_website_row else defaults.org_website,
-        my_new_key=my_new_key_row.value if my_new_key_row else defaults.my_new_key,
-    )
-```
-
-Also extend `update_app_config()` with the corresponding upsert block:
-
-```python
-if body.my_new_key is not None:
-    row = db.session.get(AppConfig, "my_new_key")
-    if row:
-        row.value = body.my_new_key
-        row.updated_at = now
-    else:
-        db.session.add(AppConfig(key="my_new_key", value=body.my_new_key, updated_at=now))
-```
-
----
-
-## Step 3 — Seed the default value in a migration
-
-```python
-# app/migrations/versions/003_seed_my_new_key.py
-import sqlalchemy as sa
-from alembic import op
-
-revision = "003"
-down_revision = "002"
-branch_labels = None
-depends_on = None
-
-def upgrade():
-    op.bulk_insert(
-        sa.table(
-            "app_config",
-            sa.column("key", sa.String),
-            sa.column("value", sa.Text),
-        ),
-        [{"key": "my_new_key", "value": "default value"}],
-    )
-
-def downgrade():
-    op.execute("DELETE FROM app_config WHERE key = 'my_new_key'")
-```
-
-Seeding the default in the migration is optional but recommended so existing deployments get a sensible value without requiring a manual admin action.
-
----
-
-## Step 4 — Update the frontend type in `data-contracts.ts` and `types.ts`
-
-Add the field to `AppConfigResponse` in `frontend/src/api/generated/data-contracts.ts`:
-
-```typescript
-export interface AppConfigResponse {
-  /** @default "Repair Café" */
-  org_name: string;
-  /** @default "" */
-  org_website: string;
-  /**
-   * What this setting does
-   * @default "default value"
-   */
-  my_new_key: string;
-}
-```
-
-`AppConfigResponse` is already exported from `frontend/src/api/types.ts` — no change needed there.
-
----
-
-## Step 5 — Add a field to the Organisation card in `SettingsPage.vue`
-
-Add the new field to `orgForm` and the template. The existing `loadOrgConfig` / `saveOrg` functions in `SettingsPage.vue` will pick it up automatically because they spread the full `AppConfigResponse`.
-
-```vue
-<v-text-field v-model="orgForm.my_new_key" label="My New Setting" density="comfortable" hide-details="auto" />
-```
-
-```typescript
-const orgForm = ref({ org_name: '', org_website: '', my_new_key: '' })
-```
-
----
+1. Models `XyzSettings` and `XyzSettingsUpdate` in `app/schemas.py`; register both in
+   `init_swagger()` (`app/extensions.py`).
+2. `XYZ = SettingsGroup("xyz", XyzSettings, env={...})` and add it to `GROUPS`.
+3. Routes in `app/api/config.py`, following `/config/label-printer`:
+   `GET` and `PUT /config/xyz`, both `@admin_required` unless non-admins need the
+   values, body `$ref: '#/definitions/XyzSettingsUpdate'`, `runtime_settings.save()`
+   then `db.session.commit()`.
+4. Consumers call `runtime_settings.load(runtime_settings.XYZ)` where they need it.
+5. Regenerate the API client, add a card component (see
+   `LabelPrinterSettingsCard.vue`; call `configStore.clear()` after saving when it
+   affects `/config/features`).
+6. Document it in `docs/CONFIGURATION.md`; if it replaces an environment variable,
+   mark the variable as "seeds once" in `.env.example` and `compose.yaml`.
 
 ## Checklist
 
-- [ ] Field added to `AppConfigResponse` (with default) and `AppConfigUpdate` (optional) in `app/schemas.py`
-- [ ] `_get_app_config()` reads the new key with fallback to default
-- [ ] `update_app_config()` upserts the new key
-- [ ] Migration created to seed the default value
-- [ ] `frontend/src/api/generated/data-contracts.ts` `AppConfigResponse` interface updated
-- [ ] `SettingsPage.vue` `orgForm` ref and template updated
-- [ ] `python run_migrations.py` run locally to verify the migration applies cleanly
+- [ ] No new environment variable for a value admins could change at runtime
+- [ ] Model + Update model in `app/schemas.py`, registered in Swagger (new groups)
+- [ ] Group in `runtime_settings.GROUPS`, seeding variable mapped if it replaces one
+- [ ] Values loaded per request, not at app init
+- [ ] OpenAPI spec and frontend client regenerated
+- [ ] Settings card updated, tests added, docs updated

@@ -1,0 +1,169 @@
+"""Runtime settings (app_config "<group>.<field>" rows) and the label printer settings."""
+
+from datetime import date
+
+import pytest
+from PIL import Image
+
+from app.extensions import db
+from app.models import AppConfig, Customer, Repair, Setting
+from app.services import label_service, runtime_settings
+from app.services.runtime_settings import LABEL_PRINTER, load, seed_from_environment
+from app.tests.conftest import _make_user, login_as
+
+
+@pytest.fixture
+def admin_client(helper_client):
+    _make_user("printeradmin", is_admin=True)
+    login_as(helper_client, "printeradmin")
+    return helper_client
+
+
+def _drop_group(group):
+    AppConfig.query.filter(AppConfig.key.like(f"{group.name}.%")).delete(synchronize_session=False)
+    db.session.commit()
+
+
+def test_startup_writes_every_setting_with_its_default(app):
+    keys = {row.key for row in AppConfig.query}
+
+    assert {"general.org_name", "general.repair_handover_enabled"} <= keys
+    assert {"label_printer.enabled", "label_printer.printer_name"} <= keys
+    assert db.session.get(AppConfig, "label_printer.enabled").value == "false"
+
+
+def test_environment_seeds_missing_settings(app, monkeypatch):
+    _drop_group(LABEL_PRINTER)
+    monkeypatch.setenv("LABEL_PRINTER_ENABLED", "yes")
+    monkeypatch.setenv("LABEL_PRINTER_NAME", "SII_SLP650")
+    monkeypatch.setenv("CUPS_SERVER", "192.168.1.5:631")
+
+    seed_from_environment()
+
+    settings = load(LABEL_PRINTER)
+    assert settings.enabled is True
+    assert settings.printer_name == "SII_SLP650"
+    assert settings.cups_server == "192.168.1.5:631"
+    assert db.session.get(AppConfig, "label_printer.enabled").value == "true"
+
+
+def test_environment_is_ignored_once_a_setting_is_stored(app, monkeypatch, caplog):
+    monkeypatch.setenv("LABEL_PRINTER_NAME", "Other")
+
+    seed_from_environment()
+
+    assert load(LABEL_PRINTER).printer_name == "SLP650"
+    assert "LABEL_PRINTER_NAME is ignored" in caplog.text
+
+
+def test_invalid_environment_value_seeds_the_default(app, monkeypatch):
+    _drop_group(LABEL_PRINTER)
+    monkeypatch.setenv("LABEL_PRINTER_NAME", "bad name; rm")
+
+    seed_from_environment()
+
+    assert load(LABEL_PRINTER).printer_name == "SLP650"
+
+
+def test_invalid_stored_value_falls_back_to_default(app):
+    db.session.get(AppConfig, "label_printer.enabled").value = "maybe"
+    db.session.get(AppConfig, "label_printer.printer_name").value = "Q1"
+    db.session.commit()
+
+    settings = load(LABEL_PRINTER)
+
+    assert settings.enabled is False
+    assert settings.printer_name == "Q1"
+
+
+def test_label_printer_settings_are_admin_only(helper_client):
+    assert helper_client.get("/api/config/label-printer").status_code == 403
+    assert helper_client.put("/api/config/label-printer", json={}).status_code == 403
+
+
+def test_label_printer_settings_roundtrip(admin_client):
+    resp = admin_client.put(
+        "/api/config/label-printer", json={"enabled": True, "cups_server": "print.lan:631"}
+    )
+
+    assert resp.status_code == 200
+    expected = {"enabled": True, "printer_name": "SLP650", "cups_server": "print.lan:631"}
+    assert resp.get_json() == expected
+    assert admin_client.get("/api/config/label-printer").get_json() == expected
+
+
+@pytest.mark.parametrize("field", ["printer_name", "cups_server"])
+def test_label_printer_rejects_values_that_are_not_names(admin_client, field):
+    resp = admin_client.put("/api/config/label-printer", json={field: "-o x; rm"})
+
+    assert resp.status_code == 400
+
+
+def test_features_report_label_printer_only_when_configured(admin_client):
+    def features():
+        return admin_client.get("/api/config/features").get_json()["label_printer"]
+
+    assert features() is False
+    admin_client.put("/api/config/label-printer", json={"enabled": True, "printer_name": ""})
+    assert features() is False
+    admin_client.put("/api/config/label-printer", json={"printer_name": "SLP650"})
+    assert features() is True
+
+
+@pytest.fixture
+def repair(app):
+    category = Setting(category="repair_type", name="Elektro", sort_order=1)
+    customer = Customer(vorname="Label", nachname="Kunde")
+    db.session.add_all([category, customer])
+    db.session.flush()
+    repair = Repair(
+        customer_id=customer.id,
+        repair_type_id=category.id,
+        datum=date.today(),
+        geraet_art="Toaster",
+        qr_token="l" * 32,
+    )
+    db.session.add(repair)
+    db.session.commit()
+    return repair
+
+
+def test_print_label_is_refused_while_disabled(helper_client, repair):
+    resp = helper_client.post(f"/api/repairs/{repair.id}/print-label", json={})
+
+    assert resp.status_code == 503
+
+
+def test_print_label_uses_current_settings_and_public_url(admin_client, repair, app, monkeypatch):
+    calls = {}
+
+    def fake_image(repair_data, app_url, org_name, org_website):
+        calls["app_url"] = app_url
+        return Image.new("1", (10, 10))
+
+    class FakePopen:
+        returncode = 0
+
+        def __init__(self, command, env, **kwargs):
+            calls["command"] = command
+            calls["env"] = env
+
+        def communicate(self):
+            return b"", b""
+
+    monkeypatch.setattr(label_service, "generate_label_image", fake_image)
+    monkeypatch.setattr(label_service.subprocess, "Popen", FakePopen)
+    monkeypatch.setenv("CUPS_SERVER", "stale-host")
+    app.config["PUBLIC_URL"] = "https://rc.example"
+    runtime_settings.save(
+        LABEL_PRINTER,
+        LABEL_PRINTER.model(enabled=True, printer_name="Q1", cups_server="print.lan:631"),
+    )
+    db.session.commit()
+
+    resp = admin_client.post(f"/api/repairs/{repair.id}/print-label", json={})
+
+    assert resp.status_code == 200, resp.get_json()
+    assert calls["command"][:5] == ["lp", "-d", "Q1", "-h", "print.lan:631"]
+    assert "CUPS_SERVER" not in calls["env"]
+    assert calls["app_url"] == "https://rc.example"

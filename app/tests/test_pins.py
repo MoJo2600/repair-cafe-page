@@ -521,7 +521,7 @@ def test_dashboard_includes_pickup_queue_only_when_feature_is_enabled(helper_cli
     assert disabled["ready_for_pickup_count"] == 0
     assert disabled["ready_for_pickup_items"] == []
 
-    db.session.add(AppConfig(key="repair_handover_enabled", value="true"))
+    db.session.get(AppConfig, "general.repair_handover_enabled").value = "true"
     db.session.commit()
 
     enabled = helper_client.get("/api/auth/pin-session/dashboard").get_json()

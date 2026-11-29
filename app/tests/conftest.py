@@ -27,7 +27,14 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import User  # noqa: E402
+from app.services.runtime_settings import GROUPS  # noqa: E402
 from app.startup import run_startup_tasks  # noqa: E402
+
+# Runtime settings are seeded from the environment at startup; a developer's
+# shell (e.g. LABEL_PRINTER_ENABLED in the devcontainer) must not leak into tests.
+for _group in GROUPS:
+    for _env_name in _group.env.values():
+        os.environ.pop(_env_name, None)
 
 
 @pytest.fixture

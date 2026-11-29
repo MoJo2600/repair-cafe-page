@@ -14,11 +14,14 @@ from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
+    AppConfigResponse,
     AppConfigUpdate,
     FeaturesResponse,
+    LabelPrinterSettingsUpdate,
     PruefgeraetResponse,
 )
-from app.services import app_config_service
+from app.services import runtime_settings
+from app.services.label_service import label_printer_ready
 from app.validation import parse_request
 
 config_bp = Blueprint("config", __name__)
@@ -274,31 +277,38 @@ def reset_celebration_sound():
     return json_response({"reply": "done"})
 
 
-# ── App-level configuration (org name, website) ────────────────────────────
+# ── Runtime settings (app_config table, see services/runtime_settings.py) ──
+
+
+def _app_config_response() -> dict:
+    general = runtime_settings.load(runtime_settings.GENERAL)
+    return AppConfigResponse(
+        **general.model_dump(), public_url=current_app.config["PUBLIC_URL"]
+    ).model_dump()
 
 
 @config_bp.route("/config/app-config", methods=["GET"])
 def get_app_config():
     """
-    Get application-level configuration (organisation name and website).
+    Get the general settings (organisation, optional features) and the public URL.
     ---
     operationId: getAppConfig
     tags:
       - Configuration
     responses:
       200:
-        description: Current application configuration
+        description: Current general settings
         schema:
           $ref: '#/definitions/AppConfigResponse'
     """
-    return json_response(app_config_service.get_app_config().model_dump())
+    return json_response(_app_config_response())
 
 
 @config_bp.route("/config/app-config", methods=["PUT"])
 @admin_required
 def update_app_config():
     """
-    Update application-level configuration (admin only).
+    Update the general settings (admin only); omitted fields stay unchanged.
     ---
     operationId: updateAppConfig
     tags:
@@ -306,22 +316,12 @@ def update_app_config():
     parameters:
       - in: body
         name: body
+        required: true
         schema:
-          type: object
-          properties:
-            org_name:
-              type: string
-            org_website:
-              type: string
-            app_url:
-              type: string
-              description: Application base URL for QR code links on printed labels
-            repair_handover_enabled:
-              type: boolean
-              description: Track completed devices until customer pickup
+          $ref: '#/definitions/AppConfigUpdate'
     responses:
       200:
-        description: Updated configuration
+        description: Updated general settings
         schema:
           $ref: '#/definitions/AppConfigResponse'
       400:
@@ -332,16 +332,68 @@ def update_app_config():
         return err
     assert body is not None
 
-    app_config_service.update_app_config(body)
+    runtime_settings.save(runtime_settings.GENERAL, body)
     db.session.commit()
 
-    return json_response(app_config_service.get_app_config().model_dump())
+    return json_response(_app_config_response())
+
+
+@config_bp.route("/config/label-printer", methods=["GET"])
+@admin_required
+def get_label_printer_settings():
+    """
+    Get the label printer settings (admin only).
+    ---
+    operationId: getLabelPrinterSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current label printer settings
+        schema:
+          $ref: '#/definitions/LabelPrinterSettings'
+    """
+    return json_response(runtime_settings.load(runtime_settings.LABEL_PRINTER).model_dump())
+
+
+@config_bp.route("/config/label-printer", methods=["PUT"])
+@admin_required
+def update_label_printer_settings():
+    """
+    Update the label printer settings (admin only); omitted fields stay unchanged.
+    ---
+    operationId: updateLabelPrinterSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/LabelPrinterSettingsUpdate'
+    responses:
+      200:
+        description: Updated label printer settings
+        schema:
+          $ref: '#/definitions/LabelPrinterSettings'
+      400:
+        description: Invalid request body
+    """
+    body, err = parse_request(LabelPrinterSettingsUpdate)
+    if err:
+        return err
+    assert body is not None
+
+    runtime_settings.save(runtime_settings.LABEL_PRINTER, body)
+    db.session.commit()
+
+    return json_response(runtime_settings.load(runtime_settings.LABEL_PRINTER).model_dump())
 
 
 @config_bp.route("/config/features", methods=["GET"])
 def get_features():
     """
-    Return server-side feature flags derived from environment variables.
+    Return which optional features are switched on and fully configured.
     ---
     operationId: getFeatures
     tags:
@@ -354,7 +406,9 @@ def get_features():
     """
     return json_response(
         FeaturesResponse(
-            label_printer=bool(current_app.config.get("LABEL_PRINTER_ENABLED", False)),
-            repair_handover=app_config_service.is_repair_handover_enabled(),
+            label_printer=label_printer_ready(
+                runtime_settings.load(runtime_settings.LABEL_PRINTER)
+            ),
+            repair_handover=runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled,
         ).model_dump(),
     )

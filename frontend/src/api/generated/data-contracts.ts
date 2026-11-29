@@ -27,25 +27,45 @@ export interface APIResponse {
 
 export interface AppConfigResponse {
   /**
-   * Application base URL used for QR code links on labels
-   * @default ""
-   */
-  app_url?: string;
-  /**
    * Organisation display name
+   * @maxLength 200
    * @default "Repair Café"
    */
   org_name?: string;
   /**
    * Organisation website URL printed on the label
+   * @maxLength 200
    * @default ""
    */
   org_website?: string;
+  /**
+   * Browser-facing application URL from the PUBLIC_URL environment variable (read-only); used for QR codes on labels and SSO redirects
+   * @default ""
+   */
+  public_url?: string;
   /**
    * Whether completed devices can be tracked until customer pickup
    * @default false
    */
   repair_handover_enabled?: boolean;
+}
+
+export interface AppConfigUpdate {
+  /**
+   * @maxLength 200
+   * @default null
+   */
+  org_name?: string | null;
+  /**
+   * @maxLength 200
+   * @default null
+   */
+  org_website?: string | null;
+  /**
+   * Enable tracking of completed devices until customer pickup
+   * @default null
+   */
+  repair_handover_enabled?: boolean | null;
 }
 
 export interface AuthConfigResponse {
@@ -292,7 +312,7 @@ export interface DropdownConfigResponse {
 
 export interface FeaturesResponse {
   /**
-   * Whether the label printer is enabled
+   * Whether labels can be printed
    * @default false
    */
   label_printer?: boolean;
@@ -317,6 +337,45 @@ export interface IdResponse {
   message?: string | null;
   /** Response status (done, error) */
   reply: string;
+}
+
+export interface LabelPrinterSettings {
+  /**
+   * CUPS print server as host[:port]; empty uses the local CUPS socket
+   * @maxLength 200
+   * @default ""
+   * @pattern ^[A-Za-z0-9_.:\[\]-]*$
+   */
+  cups_server?: string;
+  /**
+   * Show the print button and allow printing labels
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * CUPS queue name (lpstat -p)
+   * @maxLength 100
+   * @default "SLP650"
+   * @pattern ^[A-Za-z0-9_.-]*$
+   */
+  printer_name?: string;
+}
+
+export interface LabelPrinterSettingsUpdate {
+  /**
+   * @maxLength 200
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:\[\]-]*$
+   */
+  cups_server?: string | null;
+  /** @default null */
+  enabled?: boolean | null;
+  /**
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.-]*$
+   */
+  printer_name?: string | null;
 }
 
 export interface LoginRequest {
@@ -1443,15 +1502,6 @@ export interface VdeTestSingleResponse {
 export interface OidcLoginParams {
   /** Relative path to return to after login */
   next?: string;
-}
-
-export interface UpdateAppConfigPayload {
-  /** Application base URL for QR code links on printed labels */
-  app_url?: string;
-  org_name?: string;
-  org_website?: string;
-  /** Track completed devices until customer pickup */
-  repair_handover_enabled?: boolean;
 }
 
 export interface UploadCelebrationSoundPayload {

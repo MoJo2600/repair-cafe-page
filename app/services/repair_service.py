@@ -15,7 +15,7 @@ from app.domain import repair_status
 from app.extensions import db
 from app.models import Customer, Repair, RepairLog, Setting, User
 from app.schemas import RepairCreate, RepairUpdate
-from app.services.app_config_service import is_repair_handover_enabled
+from app.services import runtime_settings
 
 
 class RepairRuleError(Exception):
@@ -38,7 +38,7 @@ def active_repairs_filter():
     Bearbeitung, plus closed repairs waiting for pickup when handover tracking is on.
     """
     condition = Repair.status.in_([repair_status.OPEN, repair_status.IN_PROGRESS])
-    if is_repair_handover_enabled():
+    if runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
         condition = or_(
             condition,
             and_(

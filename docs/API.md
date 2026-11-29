@@ -116,7 +116,8 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET | `/api/settings/all` | admin | all values incl. inactive |
 | POST, PUT, DELETE | `/api/settings`, `/api/settings/<id>` | admin | manage values |
 | GET | `/api/config/dropdowns`, `/api/config/pruefgeraete` | login | dropdown data, test devices |
-| GET / PUT | `/api/config/app-config` | login / admin | organisation name, website, app URL |
+| GET / PUT | `/api/config/app-config` | login / admin | organisation name, website, handover switch; `public_url` (read-only, from `PUBLIC_URL`) |
+| GET / PUT | `/api/config/label-printer` | admin | label printer: enabled, CUPS queue, print server |
 | GET | `/api/config/features` | login | feature flags (e.g. label printer enabled) |
 | GET / POST | `/api/config/logo` | public / admin | logo |
 | GET / POST / DELETE | `/api/config/celebration-sound` | public / admin | success sound (MP3) |

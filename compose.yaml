@@ -47,9 +47,9 @@ services:
       LOGIN_MAX_FAILED_PER_IP: ${LOGIN_MAX_FAILED_PER_IP:-10}
       LOGIN_MAX_FAILED_PER_USER: ${LOGIN_MAX_FAILED_PER_USER:-5}
       LOGIN_RATE_WINDOW_MINUTES: ${LOGIN_RATE_WINDOW_MINUTES:-15}
-      # Label printer — mount the host CUPS socket (/run/cups/cups.sock) and set
-      # LABEL_PRINTER_ENABLED=true in .env. Works for both a local USB printer on
-      # the Docker host and a remote print server relayed via the host's CUPS daemon.
+      # Label printer — configured under Einstellungen -> Werkstatt. These two
+      # only seed that setting once on first start, afterwards they are ignored.
+      # The CUPS socket mount below stays needed for printing via the host.
       # See docs/CUPS_NETWORK_SETUP.md for full instructions.
       LABEL_PRINTER_ENABLED: ${LABEL_PRINTER_ENABLED:-false}
       LABEL_PRINTER_NAME: ${LABEL_PRINTER_NAME:-SLP650}

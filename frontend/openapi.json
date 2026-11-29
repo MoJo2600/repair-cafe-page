@@ -30,25 +30,50 @@
     },
     "AppConfigResponse": {
       "properties": {
-        "app_url": {
-          "default": "",
-          "description": "Application base URL used for QR code links on labels",
-          "type": "string"
-        },
         "org_name": {
           "default": "Repair Caf\u00e9",
           "description": "Organisation display name",
+          "maxLength": 200,
           "type": "string"
         },
         "org_website": {
           "default": "",
           "description": "Organisation website URL printed on the label",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "public_url": {
+          "default": "",
+          "description": "Browser-facing application URL from the PUBLIC_URL environment variable (read-only); used for QR codes on labels and SSO redirects",
           "type": "string"
         },
         "repair_handover_enabled": {
           "default": false,
           "description": "Whether completed devices can be tracked until customer pickup",
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "AppConfigUpdate": {
+      "properties": {
+        "org_name": {
+          "default": null,
+          "maxLength": 200,
+          "type": "string",
+          "x-nullable": true
+        },
+        "org_website": {
+          "default": null,
+          "maxLength": 200,
+          "type": "string",
+          "x-nullable": true
+        },
+        "repair_handover_enabled": {
+          "default": null,
+          "description": "Enable tracking of completed devices until customer pickup",
+          "type": "boolean",
+          "x-nullable": true
         }
       },
       "type": "object"
@@ -556,7 +581,7 @@
       "properties": {
         "label_printer": {
           "default": false,
-          "description": "Whether the label printer is enabled",
+          "description": "Whether labels can be printed",
           "type": "boolean"
         },
         "repair_handover": {
@@ -593,6 +618,54 @@
         "reply",
         "id"
       ],
+      "type": "object"
+    },
+    "LabelPrinterSettings": {
+      "properties": {
+        "cups_server": {
+          "default": "",
+          "description": "CUPS print server as host[:port]; empty uses the local CUPS socket",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_.:\\[\\]-]*$",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Show the print button and allow printing labels",
+          "type": "boolean"
+        },
+        "printer_name": {
+          "default": "SLP650",
+          "description": "CUPS queue name (lpstat -p)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LabelPrinterSettingsUpdate": {
+      "properties": {
+        "cups_server": {
+          "default": null,
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_.:\\[\\]-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "enabled": {
+          "default": null,
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "printer_name": {
+          "default": null,
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.-]*$",
+          "type": "string",
+          "x-nullable": true
+        }
+      },
       "type": "object"
     },
     "LoginRequest": {
@@ -2891,13 +2964,13 @@
         "operationId": "getAppConfig",
         "responses": {
           "200": {
-            "description": "Current application configuration",
+            "description": "Current general settings",
             "schema": {
               "$ref": "#/definitions/AppConfigResponse"
             }
           }
         },
-        "summary": "Get application-level configuration (organisation name and website).",
+        "summary": "Get the general settings (organisation, optional features) and the public URL.",
         "tags": [
           "Configuration"
         ]
@@ -2908,30 +2981,15 @@
           {
             "in": "body",
             "name": "body",
+            "required": true,
             "schema": {
-              "properties": {
-                "app_url": {
-                  "description": "Application base URL for QR code links on printed labels",
-                  "type": "string"
-                },
-                "org_name": {
-                  "type": "string"
-                },
-                "org_website": {
-                  "type": "string"
-                },
-                "repair_handover_enabled": {
-                  "description": "Track completed devices until customer pickup",
-                  "type": "boolean"
-                }
-              },
-              "type": "object"
+              "$ref": "#/definitions/AppConfigUpdate"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Updated configuration",
+            "description": "Updated general settings",
             "schema": {
               "$ref": "#/definitions/AppConfigResponse"
             }
@@ -2940,7 +2998,7 @@
             "description": "Invalid request body"
           }
         },
-        "summary": "Update application-level configuration (admin only).",
+        "summary": "Update the general settings (admin only); omitted fields stay unchanged.",
         "tags": [
           "Configuration"
         ]
@@ -3038,7 +3096,52 @@
             }
           }
         },
-        "summary": "Return server-side feature flags derived from environment variables.",
+        "summary": "Return which optional features are switched on and fully configured.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/label-printer": {
+      "get": {
+        "operationId": "getLabelPrinterSettings",
+        "responses": {
+          "200": {
+            "description": "Current label printer settings",
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettings"
+            }
+          }
+        },
+        "summary": "Get the label printer settings (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateLabelPrinterSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated label printer settings",
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettings"
+            }
+          },
+          "400": {
+            "description": "Invalid request body"
+          }
+        },
+        "summary": "Update the label printer settings (admin only); omitted fields stay unchanged.",
         "tags": [
           "Configuration"
         ]

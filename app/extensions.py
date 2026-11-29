@@ -45,6 +45,7 @@ def init_swagger(app):
     from app.schemas import (
         APIResponse,
         AppConfigResponse,
+        AppConfigUpdate,
         AuthConfigResponse,
         AuthResponse,
         CustomerCreate,
@@ -65,6 +66,8 @@ def init_swagger(app):
         DropdownConfigResponse,
         FeaturesResponse,
         IdResponse,
+        LabelPrinterSettings,
+        LabelPrinterSettingsUpdate,
         LoginRequest,
         PinAutoLockRequest,
         PinDashboardCategoryCount,
@@ -128,6 +131,9 @@ def init_swagger(app):
             "definitions": {
                 "APIResponse": pydantic_to_swagger(APIResponse),
                 "AppConfigResponse": pydantic_to_swagger(AppConfigResponse),
+                "AppConfigUpdate": pydantic_to_swagger(AppConfigUpdate),
+                "LabelPrinterSettings": pydantic_to_swagger(LabelPrinterSettings),
+                "LabelPrinterSettingsUpdate": pydantic_to_swagger(LabelPrinterSettingsUpdate),
                 "AuthResponse": pydantic_to_swagger(AuthResponse),
                 "AuthConfigResponse": pydantic_to_swagger(AuthConfigResponse),
                 "PinStatusResponse": pydantic_to_swagger(PinStatusResponse),

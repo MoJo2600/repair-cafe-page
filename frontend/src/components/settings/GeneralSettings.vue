@@ -15,9 +15,10 @@ const configStore = useConfigStore()
 const orgForm = ref({
   org_name: '',
   org_website: '',
-  app_url: '',
   repair_handover_enabled: false,
 })
+/** PUBLIC_URL of the deployment; read-only, set in the server environment. */
+const publicUrl = ref('')
 const orgSaving = ref(false)
 const featuresSaving = ref(false)
 
@@ -27,9 +28,9 @@ async function loadOrgConfig() {
     orgForm.value = {
       org_name: cfg.org_name ?? '',
       org_website: cfg.org_website ?? '',
-      app_url: cfg.app_url ?? '',
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
+    publicUrl.value = cfg.public_url ?? ''
   } catch (err) {
     toast.error(errorMessage(err, 'Konfiguration konnte nicht geladen werden'))
   }
@@ -41,12 +42,10 @@ async function saveOrg() {
     const cfg = await api.updateAppConfig({
       org_name: orgForm.value.org_name,
       org_website: orgForm.value.org_website,
-      app_url: orgForm.value.app_url,
     })
     orgForm.value = {
       org_name: cfg.org_name ?? '',
       org_website: cfg.org_website ?? '',
-      app_url: cfg.app_url ?? '',
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
     configStore.clear()
@@ -185,10 +184,12 @@ onMounted(loadOrgConfig)
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field
-              v-model="orgForm.app_url"
-              label="App-URL (für QR-Codes)"
-              hide-details="auto"
-              placeholder="https://repaircafe.example.org"
+              :model-value="publicUrl || 'nicht gesetzt'"
+              label="Öffentliche URL (für QR-Codes)"
+              readonly
+              prepend-inner-icon="mdi-lock"
+              hint="Festgelegt über die Umgebungsvariable PUBLIC_URL. Ist sie leer, verweisen QR-Codes auf die Adresse, über die gedruckt wird."
+              persistent-hint
             />
           </v-col>
         </v-row>

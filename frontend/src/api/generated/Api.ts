@@ -13,6 +13,7 @@
 import {
   APIResponse,
   AppConfigResponse,
+  AppConfigUpdate,
   AuthConfigResponse,
   AuthResponse,
   CreateDocumentTemplateVersionParams,
@@ -50,6 +51,8 @@ import {
   GetVdeTestParams,
   GetVdeTestPdfParams,
   IdResponse,
+  LabelPrinterSettings,
+  LabelPrinterSettingsUpdate,
   ListRepairAttachmentsParams,
   ListRepairLogsParams,
   ListRepairsParams,
@@ -93,7 +96,6 @@ import {
   SettingSingleResponse,
   SettingUpdate,
   SettingsGroupedResponse,
-  UpdateAppConfigPayload,
   UpdateCustomerParams,
   UpdateDocumentTemplateParams,
   UpdateRepairLogParams,
@@ -342,7 +344,7 @@ export class Api<
    *
    * @tags Configuration
    * @name GetAppConfig
-   * @summary Get application-level configuration (organisation name and website).
+   * @summary Get the general settings (organisation, optional features) and the public URL.
    * @request GET:/api/config/app-config
    */
   getAppConfig = (params: RequestParams = {}) =>
@@ -357,13 +359,10 @@ export class Api<
    *
    * @tags Configuration
    * @name UpdateAppConfig
-   * @summary Update application-level configuration (admin only).
+   * @summary Update the general settings (admin only); omitted fields stay unchanged.
    * @request PUT:/api/config/app-config
    */
-  updateAppConfig = (
-    body: UpdateAppConfigPayload,
-    params: RequestParams = {},
-  ) =>
+  updateAppConfig = (body: AppConfigUpdate, params: RequestParams = {}) =>
     this.request<AppConfigResponse, void>({
       path: `/api/config/app-config`,
       method: "PUT",
@@ -441,13 +440,48 @@ export class Api<
    *
    * @tags Configuration
    * @name GetFeatures
-   * @summary Return server-side feature flags derived from environment variables.
+   * @summary Return which optional features are switched on and fully configured.
    * @request GET:/api/config/features
    */
   getFeatures = (params: RequestParams = {}) =>
     this.request<FeaturesResponse, any>({
       path: `/api/config/features`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetLabelPrinterSettings
+   * @summary Get the label printer settings (admin only).
+   * @request GET:/api/config/label-printer
+   */
+  getLabelPrinterSettings = (params: RequestParams = {}) =>
+    this.request<LabelPrinterSettings, any>({
+      path: `/api/config/label-printer`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateLabelPrinterSettings
+   * @summary Update the label printer settings (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/label-printer
+   */
+  updateLabelPrinterSettings = (
+    body: LabelPrinterSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<LabelPrinterSettings, void>({
+      path: `/api/config/label-printer`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

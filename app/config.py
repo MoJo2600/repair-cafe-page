@@ -71,13 +71,9 @@ class BaseConfig:
     LOGIN_MAX_FAILED_PER_USER = int(os.environ.get("LOGIN_MAX_FAILED_PER_USER", "5"))
     LOGIN_RATE_WINDOW_MINUTES = int(os.environ.get("LOGIN_RATE_WINDOW_MINUTES", "15"))
 
-    # Label printer (CUPS via mounted socket /run/cups/cups.sock)
-    LABEL_PRINTER_ENABLED = os.environ.get("LABEL_PRINTER_ENABLED", "false").lower() in (
-        "true",
-        "1",
-        "yes",
-    )
-    LABEL_PRINTER_NAME = os.environ.get("LABEL_PRINTER_NAME", "SLP650")
+    # Settings an admin changes at runtime (organisation, label printer, ...)
+    # live in the database: app/services/runtime_settings.py. Their former
+    # environment variables only seed the database once.
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):

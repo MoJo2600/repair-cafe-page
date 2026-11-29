@@ -5,10 +5,16 @@ into `.env` (template: [`.env.example`](../.env.example)) and are passed on in
 [`compose.yaml`](../compose.yaml). Recreate the backend after a change:
 `docker compose up -d --force-recreate backend`.
 
-Values that admins change at runtime (organisation name and website, app URL for QR
-codes, logo, PDF templates, celebration sound, dropdown values, test devices) are not
-environment variables; they live in the database and `/data` and are edited under
-**Einstellungen**.
+Values that admins change at runtime (organisation name and website, optional
+features, label printer, logo, PDF templates, celebration sound, dropdown values, test
+devices) are not environment variables; they live in the database and `/data` and are
+edited under **Einstellungen**. They apply without a restart.
+
+Some runtime settings used to be environment variables (see [Label printer](#label-printer)).
+These variables are now **only read once**: on the first start after an update, every
+setting that is not yet in the database is taken from its variable (or the default).
+After that the database wins and the variable is ignored; the backend logs a warning
+while it is still set, so it can be removed from `.env`.
 
 Defaults below are the application defaults. Where `compose.yaml` passes a different
 default, it is noted.
@@ -34,7 +40,7 @@ The `MYSQL_*` values create the database and user on the first start of an empty
 |---|---|---|
 | `FLASK_SECRET_KEY` | — | **required in production.** Signs sessions and keys the PIN hashes. At least 32 characters; generate with `openssl rand -hex 32`. Changing it logs everyone out and invalidates all PINs |
 | `FLASK_ENV` | `prod` (compose: `production`) | `development`/`dev` enables debug mode and a random secret key if none is set |
-| `PUBLIC_URL` | empty | URL as seen by the browser, without trailing slash. Required for SSO |
+| `PUBLIC_URL` | empty | URL as seen by the browser, without trailing slash. Required for SSO; QR codes on labels link to it (empty: the address the label was printed from). Shown read-only under Einstellungen |
 | `SESSION_COOKIE_SECURE` | `true` in production, `false` in development | `true` for HTTPS. Over plain HTTP set `false` (compose default), or the session cookie is never sent back |
 | `DATA_DIR` | `<repo>/data` (container: `/data`) | persistent attachments, logo, celebration sound |
 | `CORS_ORIGINS` | empty | comma-separated exact origins for a separately hosted frontend. Not needed with the nginx / Vite proxy; not forwarded by `compose.yaml` |
@@ -79,10 +85,15 @@ Counted in memory per Gunicorn worker (the image runs one worker).
 
 ## Label printer
 
-Setup: [CUPS_NETWORK_SETUP.md](CUPS_NETWORK_SETUP.md).
+Configured under **Einstellungen → Werkstatt → Etikettendrucker** (switch, CUPS queue,
+optional print server). Setup of CUPS itself: [CUPS_NETWORK_SETUP.md](CUPS_NETWORK_SETUP.md).
 
-| Variable | Default | Purpose |
+The following variables only seed these settings once (see above):
+
+| Variable | Seeds | Default |
 |---|---|---|
-| `LABEL_PRINTER_ENABLED` | `false` | shows the print button and enables `POST /api/repairs/<id>/print-label` |
-| `LABEL_PRINTER_NAME` | `SLP650` | CUPS queue name on the host (`lpstat -p`) |
-| `CUPS_SERVER` | unset | read by `lp` itself: send jobs directly to a CUPS server on the LAN (e.g. `192.168.178.223:631`) instead of the host socket |
+| `LABEL_PRINTER_ENABLED` | Etikettendruck aktivieren | `false` |
+| `LABEL_PRINTER_NAME` | Druckerwarteschlange (`lpstat -p`) | `SLP650` |
+| `CUPS_SERVER` | CUPS-Druckserver, e.g. `192.168.178.223:631` (passed to `lp -h`) | empty: host socket |
+
+A `CUPS_SERVER` variable left in the backend environment no longer affects printing.

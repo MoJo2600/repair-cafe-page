@@ -81,7 +81,7 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | Module | Does |
 |---|---|
 | `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
-| `services/app_config_service.py` | organisation settings from `app_config` (name, website, app URL, handover switch) |
+| `services/runtime_settings.py` | admin-editable settings groups (general, label printer) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
 | `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
@@ -232,9 +232,9 @@ CI fails if either generated file is out of date. See [API.md](API.md).
 
 ```
 POST /api/repairs/<id>/print-label
-  → LabelService: PNG 602 × 330 px (51 × 28 mm at 300 dpi)
-      date, customer, device, QR code (<app URL>/edit/<qr_token>), #id, logo, organisation
-  → lp -d $LABEL_PRINTER_NAME label.png
+  → label_service: PNG 602 × 330 px (51 × 28 mm at 300 dpi)
+      date, customer, device, QR code (<PUBLIC_URL>/edit/<qr_token>), #id, logo, organisation
+  → lp -d <queue> [-h <print server>] label.png   (settings "label_printer")
   → /run/cups/cups.sock (mounted from the host; /etc/cups/client.conf in the image)
   → host CUPS queue ──► USB printer, or IPP relay to a print server (e.g. Raspberry Pi)
 ```

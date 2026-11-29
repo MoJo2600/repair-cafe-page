@@ -109,13 +109,6 @@ def create_app(config_name=None):
     app.config["REMEMBER_COOKIE_HTTPONLY"] = True
     init_cors(app)
 
-    # Initialize Label service and attach to app
-    from app.services.label_service import LabelService
-
-    app.label_service = LabelService(  # type: ignore
-        printer_name=app.config.get("LABEL_PRINTER_NAME", "SLP650"),
-    )
-
     # Initialize Swagger
     swagger = init_swagger(app)
     app.swagger = swagger  # type: ignore

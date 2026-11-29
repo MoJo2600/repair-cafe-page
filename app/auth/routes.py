@@ -31,7 +31,7 @@ from app.schemas import (
     PinUnlockRequest,
 )
 from app.schemas import UserResponse as UserResponseSchema
-from app.services.app_config_service import is_repair_handover_enabled
+from app.services import runtime_settings
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
@@ -432,7 +432,9 @@ def api_pin_dashboard_summary():
         for repair_id, category_name in in_progress_rows
     ]
 
-    repair_handover_enabled = is_repair_handover_enabled()
+    repair_handover_enabled = runtime_settings.load(
+        runtime_settings.GENERAL
+    ).repair_handover_enabled
     ready_for_pickup_rows = []
     if repair_handover_enabled:
         ready_for_pickup_rows = (

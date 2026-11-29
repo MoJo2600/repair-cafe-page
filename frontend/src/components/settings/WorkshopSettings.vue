@@ -1,10 +1,11 @@
 <script setup lang="ts">
-/** Settings tab "Werkstatt": repair types and test devices (admin-managed dropdowns). */
+/** Settings tab "Werkstatt": label printer, repair types and test devices. */
 import { onMounted, ref } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { api } from '@/api/client'
 import type { SettingCreate, SettingResponse } from '@/api/types'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import LabelPrinterSettingsCard from '@/components/settings/LabelPrinterSettingsCard.vue'
 import SettingCategoryCard from '@/components/settings/SettingCategoryCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useConfigStore } from '@/stores/configStore'
@@ -149,6 +150,7 @@ onMounted(loadSettings)
 
 <template>
   <div>
+    <LabelPrinterSettingsCard />
     <SettingCategoryCard
       title="Reparaturarten"
       :items="byCategory('repair_type')"

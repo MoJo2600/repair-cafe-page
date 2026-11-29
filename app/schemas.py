@@ -608,43 +608,82 @@ class SettingResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# App configuration schemas
+# Runtime settings (app_config table, see app/services/runtime_settings.py)
 # ---------------------------------------------------------------------------
 
 
-class AppConfigResponse(BaseModel):
-    """Schema for application-level configuration."""
+class GeneralSettings(BaseModel):
+    """Settings group "general": organisation and optional features."""
 
-    org_name: str = Field("Repair Café", description="Organisation display name")
-    org_website: str = Field("", description="Organisation website URL printed on the label")
-    app_url: str = Field("", description="Application base URL used for QR code links on labels")
+    org_name: str = Field("Repair Café", max_length=200, description="Organisation display name")
+    org_website: str = Field(
+        "", max_length=200, description="Organisation website URL printed on the label"
+    )
     repair_handover_enabled: bool = Field(
         False,
         description="Whether completed devices can be tracked until customer pickup",
     )
 
 
+class AppConfigResponse(GeneralSettings):
+    """General settings plus read-only values from the deployment environment."""
+
+    public_url: str = Field(
+        "",
+        description=(
+            "Browser-facing application URL from the PUBLIC_URL environment variable "
+            "(read-only); used for QR codes on labels and SSO redirects"
+        ),
+    )
+
+
 class AppConfigUpdate(BaseModel):
-    """Schema for updating application-level configuration."""
+    """Changes to the general settings; omitted fields stay unchanged."""
 
     org_name: Optional[str] = Field(None, max_length=200)
     org_website: Optional[str] = Field(None, max_length=200)
-    app_url: Optional[str] = Field(None, max_length=200)
     repair_handover_enabled: Optional[bool] = Field(
         None,
         description="Enable tracking of completed devices until customer pickup",
     )
 
 
-# ---------------------------------------------------------------------------
-# Feature-flag schema (read-only, derived from env vars)
-# ---------------------------------------------------------------------------
+# Queue names and hosts are passed to `lp` as arguments; keep them free of
+# whitespace and shell/option characters.
+_CUPS_QUEUE_PATTERN = r"^[A-Za-z0-9_.-]*$"
+_CUPS_SERVER_PATTERN = r"^[A-Za-z0-9_.:\[\]-]*$"
+
+
+class LabelPrinterSettings(BaseModel):
+    """Settings group "label_printer": QR label printing via CUPS (`lp`)."""
+
+    enabled: bool = Field(False, description="Show the print button and allow printing labels")
+    printer_name: str = Field(
+        "SLP650",
+        max_length=100,
+        pattern=_CUPS_QUEUE_PATTERN,
+        description="CUPS queue name (lpstat -p)",
+    )
+    cups_server: str = Field(
+        "",
+        max_length=200,
+        pattern=_CUPS_SERVER_PATTERN,
+        description="CUPS print server as host[:port]; empty uses the local CUPS socket",
+    )
+
+
+class LabelPrinterSettingsUpdate(BaseModel):
+    """Changes to the label printer settings; omitted fields stay unchanged."""
+
+    enabled: Optional[bool] = None
+    printer_name: Optional[str] = Field(None, max_length=100, pattern=_CUPS_QUEUE_PATTERN)
+    cups_server: Optional[str] = Field(None, max_length=200, pattern=_CUPS_SERVER_PATTERN)
 
 
 class FeaturesResponse(BaseModel):
-    """Schema for server-side feature flags."""
+    """Effective state of the optional features (switched on and fully configured)."""
 
-    label_printer: bool = Field(False, description="Whether the label printer is enabled")
+    label_printer: bool = Field(False, description="Whether labels can be printed")
     repair_handover: bool = Field(
         False, description="Whether customer handover tracking is enabled"
     )

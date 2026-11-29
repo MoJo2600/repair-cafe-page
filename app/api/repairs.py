@@ -25,8 +25,7 @@ from app.schemas import (
     RepairsTimelineResponse,
     RepairUpdate,
 )
-from app.services import repair_service
-from app.services.app_config_service import get_app_config, is_repair_handover_enabled
+from app.services import repair_service, runtime_settings
 from app.services.document_service import (
     DocumentValidationError,
     attachment_path,
@@ -37,6 +36,7 @@ from app.services.document_service import (
     render_document_pdf,
     store_document_attachment,
 )
+from app.services.label_service import label_printer_ready, print_label
 from app.services.repair_service import RepairRuleError
 from app.services.stats_service import weekly_status_timeline
 from app.validation import parse_request, validate_request
@@ -245,7 +245,7 @@ def api_record_repair_handover(id: int):
       404:
         description: Repair not found
     """
-    if not is_repair_handover_enabled():
+    if not runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
         return error_response("Übergabeverfolgung ist deaktiviert", 409)
     repair = Repair.query.get_or_404(id)
     try:
@@ -283,7 +283,7 @@ def api_reset_repair_handover(id: int):
       404:
         description: Repair not found
     """
-    if not is_repair_handover_enabled():
+    if not runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
         return error_response("Übergabeverfolgung ist deaktiviert", 409)
     repair = Repair.query.get_or_404(id)
     repair_service.reset_handover(repair, current_user_id())
@@ -670,23 +670,19 @@ def api_print_label(id: int):
       500:
         description: Print error
     """
-    if not current_app.config.get("LABEL_PRINTER_ENABLED", False):
+    printer = runtime_settings.load(runtime_settings.LABEL_PRINTER)
+    if not label_printer_ready(printer):
         return error_response("Label printer is not enabled", 503)
     repair = Repair.query.get_or_404(id)
-    data = repair.to_dict()
+    general = runtime_settings.load(runtime_settings.GENERAL)
 
-    app_cfg = get_app_config()
-
-    # Use app_url from config; fall back to the incoming request's host URL
-    app_url = app_cfg.app_url or request.host_url.rstrip("/")
-
-    label_service = current_app.label_service  # type: ignore
-
-    result = label_service.print_label(
-        repair_data=data,
-        app_url=app_url,
-        org_name=app_cfg.org_name,
-        org_website=app_cfg.org_website,
+    result = print_label(
+        printer,
+        repair_data=repair.to_dict(),
+        # QR codes link to the public URL; without one, to the host of this request
+        app_url=current_app.config["PUBLIC_URL"] or request.host_url.rstrip("/"),
+        org_name=general.org_name,
+        org_website=general.org_website,
     )
 
     status_code = 200 if result.get("reply") == "done" else 500
