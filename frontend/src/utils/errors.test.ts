@@ -7,7 +7,9 @@ describe('errorMessage', () => {
   })
 
   it('adds validation details', () => {
-    const err = { body: { error: 'Validation failed', details: ['nachname: too short', 'email: invalid'] } }
+    const err = {
+      body: { error: 'Validation failed', details: ['nachname: too short', 'email: invalid'] },
+    }
     expect(errorMessage(err, 'x')).toBe('Validation failed (nachname: too short; email: invalid)')
   })
 

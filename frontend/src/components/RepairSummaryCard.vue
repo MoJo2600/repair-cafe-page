@@ -20,12 +20,19 @@
           <template #prepend>
             <RepairNumber :id="repairData.id" :status="showStatus ? repairData.status : null" />
           </template>
-          <v-card-title class="text-headline-small text-wrap">{{ repairData.geraet_art }}</v-card-title>
+          <v-card-title class="text-headline-small text-wrap">{{
+            repairData.geraet_art
+          }}</v-card-title>
           <v-card-subtitle v-if="repairData.datum">
             Angenommen am {{ formatDate(repairData.datum) }}
           </v-card-subtitle>
           <template v-if="repairData.id" #append>
-            <v-btn icon="mdi-pencil" variant="text" aria-label="Reparatur bearbeiten" @click="openEditDialog" />
+            <v-btn
+              icon="mdi-pencil"
+              variant="text"
+              aria-label="Reparatur bearbeiten"
+              @click="openEditDialog"
+            />
           </template>
         </v-card-item>
 
@@ -42,7 +49,11 @@
           <v-row density="compact">
             <v-col cols="12" sm="6">
               <v-list density="compact" class="py-0" bg-color="transparent">
-                <v-list-item prepend-icon="mdi-account" :title="personName(repairData.customer)" subtitle="Kunde" />
+                <v-list-item
+                  prepend-icon="mdi-account"
+                  :title="personName(repairData.customer)"
+                  subtitle="Kunde"
+                />
                 <v-list-item
                   v-if="repairData.customer?.telefon"
                   prepend-icon="mdi-phone"
@@ -83,50 +94,50 @@
             </v-col>
           </v-row>
 
-      <v-alert
-        v-if="isClosed && repairData.reparatur_besch"
-        :type="repairData.status === 'Repariert' ? 'success' : 'warning'"
-        variant="tonal"
-        :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
-        :text="repairData.reparatur_besch"
-        class="mt-3"
-      />
+          <v-alert
+            v-if="isClosed && repairData.reparatur_besch"
+            :type="repairData.status === 'Repariert' ? 'success' : 'warning'"
+            variant="tonal"
+            :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
+            :text="repairData.reparatur_besch"
+            class="mt-3"
+          />
 
-      <v-alert
-        v-if="isClosed && handoverEnabled"
-        :type="repairData.handed_over_at ? 'success' : 'warning'"
-        variant="tonal"
-        :icon="repairData.handed_over_at ? 'mdi-package-check' : 'mdi-package-variant'"
-        :title="repairData.handed_over_at ? 'An Kunden ausgehändigt' : 'Zur Abholung bereit'"
-        class="mt-3"
-      >
-        <template v-if="repairData.handed_over_at">
-          {{ formatDateTime(repairData.handed_over_at) }}
-          <template v-if="repairData.handed_over_by">
-            · {{ personName(repairData.handed_over_by) }}
+          <v-alert
+            v-if="isClosed && handoverEnabled"
+            :type="repairData.handed_over_at ? 'success' : 'warning'"
+            variant="tonal"
+            :icon="repairData.handed_over_at ? 'mdi-package-check' : 'mdi-package-variant'"
+            :title="repairData.handed_over_at ? 'An Kunden ausgehändigt' : 'Zur Abholung bereit'"
+            class="mt-3"
+          >
+            <template v-if="repairData.handed_over_at">
+              {{ formatDateTime(repairData.handed_over_at) }}
+              <template v-if="repairData.handed_over_by">
+                · {{ personName(repairData.handed_over_by) }}
+              </template>
+            </template>
+            <template v-else>Das Gerät befindet sich noch in der Werkstatt.</template>
+          </v-alert>
+
+          <template v-if="vdeTests && vdeTests.length > 0">
+            <div class="text-title-small text-medium-emphasis mt-4 mb-2">Letzter VDE-Test</div>
+            <v-alert
+              v-for="test in vdeTests"
+              :key="test.id"
+              :type="test.gesamtergebnis === true ? 'success' : 'error'"
+              variant="tonal"
+              density="compact"
+              class="mb-2"
+            >
+              <strong>{{ test.gesamtergebnis === true ? 'Bestanden' : 'Nicht bestanden' }}</strong>
+              <span class="ml-2 text-body-small">{{ formatDateTime(test.created_at) }}</span>
+              <div class="text-body-small mt-1">
+                Prüfer: {{ test.prufer }} · Gerät: {{ test.pruefgeraet_name || '–' }}
+              </div>
+              <div v-if="test.bemerkungen" class="text-body-small mt-1">{{ test.bemerkungen }}</div>
+            </v-alert>
           </template>
-        </template>
-        <template v-else>Das Gerät befindet sich noch in der Werkstatt.</template>
-      </v-alert>
-
-      <template v-if="vdeTests && vdeTests.length > 0">
-        <div class="text-title-small text-medium-emphasis mt-4 mb-2">Letzter VDE-Test</div>
-        <v-alert
-          v-for="test in vdeTests"
-          :key="test.id"
-          :type="test.gesamtergebnis === true ? 'success' : 'error'"
-          variant="tonal"
-          density="compact"
-          class="mb-2"
-        >
-          <strong>{{ test.gesamtergebnis === true ? 'Bestanden' : 'Nicht bestanden' }}</strong>
-          <span class="ml-2 text-body-small">{{ formatDateTime(test.created_at) }}</span>
-          <div class="text-body-small mt-1">
-            Prüfer: {{ test.prufer }} · Gerät: {{ test.pruefgeraet_name || '–' }}
-          </div>
-          <div v-if="test.bemerkungen" class="text-body-small mt-1">{{ test.bemerkungen }}</div>
-        </v-alert>
-      </template>
         </v-card-text>
       </div>
     </div>
@@ -168,14 +179,24 @@
       <v-card-text>
         <DateField v-model="editForm.datum" label="Angenommen am" />
         <v-select
-v-model="editForm.repair_type_id" :items="repairTypes" item-value="id" item-title="name"
-          label="Kategorie" class="mt-3"></v-select>
+          v-model="editForm.repair_type_id"
+          :items="repairTypes"
+          item-value="id"
+          item-title="name"
+          label="Kategorie"
+          class="mt-3"
+        ></v-select>
         <v-text-field
-v-model="editForm.geraet_art" label="Geräte Art / Bezeichnung"
-          class="mt-3"></v-text-field>
+          v-model="editForm.geraet_art"
+          label="Geräte Art / Bezeichnung"
+          class="mt-3"
+        ></v-text-field>
         <v-textarea
-v-model="editForm.defekt_besch" label="Beschreibung des Defekts" rows="3"
-          class="mt-3"></v-textarea>
+          v-model="editForm.defekt_besch"
+          label="Beschreibung des Defekts"
+          rows="3"
+          class="mt-3"
+        ></v-textarea>
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -285,7 +306,12 @@ const editDialog = ref(false)
 const saving = ref(false)
 const configStore = useConfigStore()
 const repairTypes = computed(() => configStore.repairTypes)
-const editForm = ref({ datum: '', repair_type_id: null as number | null, geraet_art: '', defekt_besch: '' })
+const editForm = ref({
+  datum: '',
+  repair_type_id: null as number | null,
+  geraet_art: '',
+  defekt_besch: '',
+})
 
 function openEditDialog() {
   editForm.value = {
@@ -303,12 +329,15 @@ async function saveEdit() {
   if (!props.repairData.id) return
   saving.value = true
   try {
-    await api.updateRepair({ id: props.repairData.id }, {
-      datum: editForm.value.datum,
-      repair_type_id: editForm.value.repair_type_id ?? undefined,
-      geraet_art: editForm.value.geraet_art,
-      defekt_besch: editForm.value.defekt_besch,
-    })
+    await api.updateRepair(
+      { id: props.repairData.id },
+      {
+        datum: editForm.value.datum,
+        repair_type_id: editForm.value.repair_type_id ?? undefined,
+        geraet_art: editForm.value.geraet_art,
+        defekt_besch: editForm.value.defekt_besch,
+      }
+    )
     emit('updated', {
       ...editForm.value,
       repair_type_id: editForm.value.repair_type_id ?? undefined,

@@ -1,0 +1,25 @@
+{
+  // Shared editor settings (also in repaircafe.code-workspace for the multi-root
+  // workspace). Frontend: Prettier formats (frontend/.prettierrc), ESLint fixes
+  // lint findings on save (frontend/eslint.config.js), same as "pnpm format" / "pnpm lint".
+  "python-envs.defaultEnvManager": "ms-python.python:system",
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "prettier.requireConfig": true,
+  // Backend: black formats and isort sorts imports on save (pyproject.toml), like CI
+  "[python]": {
+    "editor.defaultFormatter": "ms-python.black-formatter",
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.organizeImports": "explicit"
+    }
+  },
+  "[vue][typescript][javascript][css][scss][json][jsonc]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.formatOnSave": true
+  },
+  "[vue][typescript][javascript]": {
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": "explicit"
+    }
+  }
+}

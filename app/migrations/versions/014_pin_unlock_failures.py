@@ -14,9 +14,7 @@ depends_on = None
 
 
 def upgrade():
-    op.add_column(
-        "pin_unlock_sessions", sa.Column("primary_user_id", sa.Integer(), nullable=True)
-    )
+    op.add_column("pin_unlock_sessions", sa.Column("primary_user_id", sa.Integer(), nullable=True))
     op.create_index(
         "ix_pin_unlock_sessions_primary_user_id",
         "pin_unlock_sessions",
@@ -29,9 +27,7 @@ def upgrade():
         sa.Column("session_id", sa.String(64), nullable=False),
         sa.Column("primary_user_id", sa.Integer(), nullable=True),
     )
-    op.create_index(
-        "ix_pin_unlock_failures_created_at", "pin_unlock_failures", ["created_at"]
-    )
+    op.create_index("ix_pin_unlock_failures_created_at", "pin_unlock_failures", ["created_at"])
     op.create_index(
         "ix_pin_unlock_failures_primary_user_id",
         "pin_unlock_failures",

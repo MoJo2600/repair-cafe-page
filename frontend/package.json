@@ -12,6 +12,7 @@
     "test": "vitest run",
     "lint": "eslint src --fix",
     "format": "prettier --write src",
+    "format:check": "prettier --check src",
     "generate-api": "swagger-typescript-api generate -p ./openapi.json -o ./src/api/generated --modular --extract-request-params --extract-request-body --unwrap-response-data"
   },
   "dependencies": {

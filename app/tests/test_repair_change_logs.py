@@ -60,7 +60,11 @@ def test_closing_logs_the_repair_description(helper_client, helper_user):
 
     resp = helper_client.put(
         f"/api/repairs/{repair_id}",
-        json={"status": "Repariert", "reparatur_besch": "Thermostat getauscht", "reparatur_dauer": 30},
+        json={
+            "status": "Repariert",
+            "reparatur_besch": "Thermostat getauscht",
+            "reparatur_dauer": 30,
+        },
     )
     assert resp.status_code == 200
 
@@ -176,9 +180,7 @@ def test_reopening_clears_handover(helper_client, helper_user):
     _close_repair(helper_client, repair_id, helper_user.id)
     helper_client.post(f"/api/repairs/{repair_id}/handover")
 
-    response = helper_client.put(
-        f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"}
-    )
+    response = helper_client.put(f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"})
 
     assert response.status_code == 200
     data = response.get_json()["data"]
@@ -229,9 +231,7 @@ def test_status_change_clears_incompatible_status_detail(helper_client, helper_u
     )
     assert response.status_code == 200
 
-    response = helper_client.put(
-        f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"}
-    )
+    response = helper_client.put(f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"})
 
     assert response.status_code == 200
     assert response.get_json()["data"]["status_detail"] is None
@@ -244,7 +244,11 @@ def test_list_includes_latest_log(helper_client, helper_user):
     )
     helper_client.post(
         f"/api/repairs/{repair_id}/logs",
-        json={"repair_id": repair_id, "user_id": helper_user.id, "reparatur_besch": "Gehäuse geöffnet"},
+        json={
+            "repair_id": repair_id,
+            "user_id": helper_user.id,
+            "reparatur_besch": "Gehäuse geöffnet",
+        },
     )
 
     [item] = helper_client.get("/api/list").get_json()["data"]
@@ -305,14 +309,19 @@ def test_new_device_photo_replaces_the_old_one(helper_client, app):
 
     repair_id = _create_repair(helper_client)
     first = _upload_png(helper_client, repair_id, "device_photo")
-    first_file = Path(app.config["DATA_DIR"]) / "attachments" / str(repair_id) / (
-        RepairAttachment.query.get(first).stored_filename
+    first_file = (
+        Path(app.config["DATA_DIR"])
+        / "attachments"
+        / str(repair_id)
+        / (RepairAttachment.query.get(first).stored_filename)
     )
     assert first_file.exists()
 
     second = _upload_png(helper_client, repair_id, "device_photo")
 
-    photos = RepairAttachment.query.filter_by(repair_id=repair_id, attachment_type="device_photo").all()
+    photos = RepairAttachment.query.filter_by(
+        repair_id=repair_id, attachment_type="device_photo"
+    ).all()
     assert [p.id for p in photos] == [second]
     assert not first_file.exists()
 

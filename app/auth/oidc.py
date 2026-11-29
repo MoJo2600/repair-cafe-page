@@ -7,13 +7,13 @@ import flask_login
 from authlib.integrations.flask_client import OAuth
 from flask import Blueprint, current_app, redirect, request, session
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import public_endpoint
 from app.extensions import db
 from app.models import User
 from app.schemas import AuthConfigResponse
 from app.services.pin_service import PinError, pin_transaction, require_pin_mode, sync_provider_pin
 from app.services.pin_unlock_service import arm_pin_unlock_session, request_via_cloudflare
-from app.api.responses import error_response, json_response
 
 oidc_bp = Blueprint("oidc", __name__)
 
@@ -24,8 +24,7 @@ _UNUSABLE_PASSWORD = "!"
 def oidc_enabled(app=None) -> bool:
     cfg = (app or current_app).config
     return all(
-        cfg.get(k)
-        for k in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL")
+        cfg.get(k) for k in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL")
     )
 
 
@@ -104,9 +103,7 @@ def oidc_login():
     # ago, so reuse that session instead of asking for the password twice. A
     # forged header only skips the prompt in the forger's own browser.
     kwargs = {} if request_via_cloudflare() else {"prompt": "login"}
-    return current_app.extensions["oidc_client"].authorize_redirect(
-        _redirect_uri(), **kwargs
-    )
+    return current_app.extensions["oidc_client"].authorize_redirect(_redirect_uri(), **kwargs)
 
 
 @oidc_bp.route("/auth/oidc/callback", methods=["GET"])
@@ -144,8 +141,7 @@ def oidc_callback():
         group for group in groups if isinstance(group, str)
     }
     if denied:
-        current_app.logger.info(
-            f"OIDC login refused for groups {sorted(denied)}")
+        current_app.logger.info(f"OIDC login refused for groups {sorted(denied)}")
         return _login_error("forbidden")
 
     try:
@@ -189,13 +185,10 @@ def _upsert_user(claims: dict) -> Optional[User]:
 
     if user is None:
         if email and User.query.filter(db.func.lower(User.email) == email).first():
-            current_app.logger.warning(
-                "OIDC login: e-mail already used by a local admin account"
-            )
+            current_app.logger.warning("OIDC login: e-mail already used by a local admin account")
             return None
         user = User(
-            username=_unique_username(claims.get(
-                "preferred_username") or email or sub),
+            username=_unique_username(claims.get("preferred_username") or email or sub),
             email=email or f"{sub[:40]}@sso.invalid",
             password_hash=_UNUSABLE_PASSWORD,
         )
@@ -214,8 +207,7 @@ def _upsert_user(claims: dict) -> Optional[User]:
     admin_claim = current_app.config["OIDC_ADMIN_CLAIM"]
     if not admin_claim or admin_claim in claims:
         admin = claims.get(admin_claim)
-        user.is_admin = admin is True or (
-            isinstance(admin, str) and admin.lower() == "true")
+        user.is_admin = admin is True or (isinstance(admin, str) and admin.lower() == "true")
     else:
         current_app.logger.warning(
             "OIDC claim '%s' missing; admin role unchanged (check OIDC_SCOPES)",

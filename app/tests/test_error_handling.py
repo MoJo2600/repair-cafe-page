@@ -61,9 +61,7 @@ def test_wrong_method_is_405_json(helper_client):
 def test_body_that_is_not_json_is_400(helper_client, data, content_type):
     repair_id = _create_repair(helper_client)
 
-    resp = helper_client.put(
-        f"/api/repairs/{repair_id}", data=data, content_type=content_type
-    )
+    resp = helper_client.put(f"/api/repairs/{repair_id}", data=data, content_type=content_type)
 
     assert resp.status_code == 400
     assert resp.get_json() == {"reply": "error", "error": "Request body must be JSON"}

@@ -9,22 +9,21 @@ from flask import Blueprint, Response, current_app, request
 from pydantic import ValidationError
 from werkzeug.security import check_password_hash
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api, public_endpoint
 from app.auth.oidc import oidc_enabled
 from app.domain import repair_status
-from app.services.app_config_service import is_repair_handover_enabled
-from app.services.stats_service import weekly_status_timeline
 from app.extensions import db, login_manager
 from app.models import Repair, Setting
 from app.models import User as DBUser
 from app.schemas import (
     AuthResponse,
     LoginRequest,
+    PinAutoLockRequest,
     PinDashboardCategoryCount,
     PinDashboardRepairItem,
     PinDashboardSummaryResponse,
     PinGeneratedResponse,
-    PinAutoLockRequest,
     PinGenerateRequest,
     PinSessionActionResponse,
     PinSessionStatusResponse,
@@ -32,15 +31,16 @@ from app.schemas import (
     PinUnlockRequest,
 )
 from app.schemas import UserResponse as UserResponseSchema
+from app.services.app_config_service import is_repair_handover_enabled
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
+    IDLE_TIMEOUT,
     PinSessionRevoked,
     arm_pin_unlock_session,
     current_pin_session,
     end_browser_session,
     expire_pin_session_if_idle,
-    IDLE_TIMEOUT,
     lock_pin_session,
     pin_unlock_available,
     record_pin_activity,
@@ -48,8 +48,8 @@ from app.services.pin_unlock_service import (
     set_auto_lock,
     unlock_pin_session,
 )
+from app.services.stats_service import weekly_status_timeline
 from app.validation import parse_request
-from app.api.responses import error_response, json_response
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -183,9 +183,7 @@ def api_logout():
         description: Not authenticated
     """
     username = (
-        flask_login.current_user.username
-        if flask_login.current_user.is_authenticated
-        else None
+        flask_login.current_user.username if flask_login.current_user.is_authenticated else None
     )
     revoke_pin_unlock_session()
     flask_login.logout_user()
@@ -224,9 +222,7 @@ def api_pin_session_status():
         user=(
             None
             if locked
-            else UserResponseSchema.model_validate(
-                flask_login.current_user._get_current_object()
-            )
+            else UserResponseSchema.model_validate(flask_login.current_user._get_current_object())
         ),
     )
     return _pin_response(result)
@@ -381,9 +377,7 @@ def api_pin_unlock():
         db.session.rollback()
         return _pin_error(str(error), error.status)
     flask_login.login_user(user, remember=False, fresh=True)
-    return _pin_response(
-        AuthResponse(reply="done", data=UserResponseSchema.model_validate(user))
-    )
+    return _pin_response(AuthResponse(reply="done", data=UserResponseSchema.model_validate(user)))
 
 
 @auth_bp.route("/auth/pin-session/dashboard", methods=["GET"])
@@ -409,9 +403,7 @@ def api_pin_dashboard_summary():
     from sqlalchemy import func
 
     counts = dict(
-        db.session.query(Repair.status, func.count(Repair.id))
-        .group_by(Repair.status)
-        .all()
+        db.session.query(Repair.status, func.count(Repair.id)).group_by(Repair.status).all()
     )
     total = sum(counts.values())
     repaired = counts.get(repair_status.REPAIRED, 0)

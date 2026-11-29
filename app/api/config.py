@@ -9,6 +9,7 @@ from pathlib import Path
 from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
@@ -19,7 +20,6 @@ from app.schemas import (
 )
 from app.services import app_config_service
 from app.validation import parse_request
-from app.api.responses import error_response, json_response
 
 config_bp = Blueprint("config", __name__)
 
@@ -91,9 +91,7 @@ def get_pruefgeraete():
         .order_by(Setting.sort_order, Setting.name)
         .all()
     )
-    result = [
-        PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices
-    ]
+    result = [PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices]
     return json_response(result)
 
 
@@ -356,9 +354,7 @@ def get_features():
     """
     return json_response(
         FeaturesResponse(
-            label_printer=bool(
-                current_app.config.get("LABEL_PRINTER_ENABLED", False)
-            ),
+            label_printer=bool(current_app.config.get("LABEL_PRINTER_ENABLED", False)),
             repair_handover=app_config_service.is_repair_handover_enabled(),
         ).model_dump(),
     )

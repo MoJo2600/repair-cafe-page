@@ -5,9 +5,9 @@ OIDC login flow with a stubbed provider client (no network).
 import pytest
 from werkzeug.security import generate_password_hash
 
-from app.services.pin_service import hash_pin_code
 from app.extensions import db
 from app.models import PinUnlockSession, User
+from app.services.pin_service import hash_pin_code
 
 
 class FakeOidcProvider:
@@ -82,9 +82,7 @@ def test_login_redirects_with_prompt_login(client, sso):
 
 
 def test_login_behind_cloudflare_access_skips_prompt(client, sso):
-    resp = client.get(
-        "/api/auth/oidc/login", headers={"Cf-Access-Jwt-Assertion": "eyJ.x.y"}
-    )
+    resp = client.get("/api/auth/oidc/login", headers={"Cf-Access-Jwt-Assertion": "eyJ.x.y"})
     assert resp.status_code == 302
     assert sso.last_authorize_kwargs == {
         "redirect_uri": "https://reparaturen.example/api/auth/oidc/callback",
@@ -134,7 +132,10 @@ def test_callback_creates_user_and_logs_in(client, sso):
     assert resp.headers["Location"] == "/repairs"
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert (user.username, user.email, user.vorname, user.nachname) == (
-        "anna", "anna@example.org", "Anna", "Beispiel",
+        "anna",
+        "anna@example.org",
+        "Anna",
+        "Beispiel",
     )
     assert user.is_admin is False
     assert user.pin_code_hash == hash_pin_code("123456")
@@ -157,8 +158,7 @@ def test_admin_role_follows_claim(client, sso):
     _sso_login(client, sso, repaircafe_admin=True)
     assert User.query.filter_by(oidc_sub="hashed-sub-1").one().is_admin is True
     _sso_login(client, sso, repaircafe_admin=False)
-    assert User.query.filter_by(
-        oidc_sub="hashed-sub-1").one().is_admin is False
+    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().is_admin is False
 
 
 def test_denied_group_is_refused(client, sso):
@@ -170,18 +170,15 @@ def test_denied_group_is_refused(client, sso):
 
 def test_failed_token_exchange(client, sso):
     sso.fail = True
-    assert client.get(
-        "/api/auth/oidc/callback").headers["Location"] == "/login?error=sso_failed"
+    assert client.get("/api/auth/oidc/callback").headers["Location"] == "/login?error=sso_failed"
 
 
 def test_existing_local_repairer_is_adopted_by_email(client, sso):
-    db.session.add(
-        User(username="anna_alt", email="anna@example.org", password_hash="x"))
+    db.session.add(User(username="anna_alt", email="anna@example.org", password_hash="x"))
     db.session.commit()
     _sso_login(client, sso)
     anna = User.query.filter_by(email="anna@example.org").all()
-    assert [(u.username, u.oidc_sub)
-            for u in anna] == [("anna_alt", "hashed-sub-1")]
+    assert [(u.username, u.oidc_sub) for u in anna] == [("anna_alt", "hashed-sub-1")]
 
 
 def test_local_admin_is_never_adopted(client, sso):
@@ -197,38 +194,35 @@ def test_local_admin_is_never_adopted(client, sso):
 
 def test_invalid_provider_pin_is_not_stored(client, sso):
     _sso_login(client, sso, door_code="12ab")
-    assert User.query.filter_by(
-        oidc_sub="hashed-sub-1").one().pin_code_hash is None
+    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().pin_code_hash is None
 
 
 def test_reassigned_provider_pin_moves_to_new_holder(client, sso):
     _sso_login(client, sso)
     client.post("/api/auth/logout")
-    _sso_login(client, sso, sub="hashed-sub-2",
-               email="bernd@example.org", preferred_username="bernd")
+    _sso_login(
+        client, sso, sub="hashed-sub-2", email="bernd@example.org", preferred_username="bernd"
+    )
 
-    holders = User.query.filter(
-        User.pin_code_hash == hash_pin_code("123456")).all()
+    holders = User.query.filter(User.pin_code_hash == hash_pin_code("123456")).all()
     assert [u.oidc_sub for u in holders] == ["hashed-sub-2"]
 
 
 def test_custom_claim_names(client, sso, app):
-    app.config.update(OIDC_PIN_CLAIM="member_pin", OIDC_ADMIN_CLAIM="staff",
-                      OIDC_GROUPS_CLAIM="roles")
-    assert _sso_login(client, sso, member_pin="001234",
-                      staff=True).status_code == 302
+    app.config.update(
+        OIDC_PIN_CLAIM="member_pin", OIDC_ADMIN_CLAIM="staff", OIDC_GROUPS_CLAIM="roles"
+    )
+    assert _sso_login(client, sso, member_pin="001234", staff=True).status_code == 302
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.pin_code_hash == hash_pin_code("001234")
     assert user.is_admin is True
-    assert _sso_login(client, sso, roles=[
-                      "Kind"]).headers["Location"] == "/login?error=forbidden"
+    assert _sso_login(client, sso, roles=["Kind"]).headers["Location"] == "/login?error=forbidden"
 
 
 @pytest.mark.parametrize("value", [False, "false", "0", None, [], {"role": "admin"}])
 def test_admin_claim_is_not_truthiness_based(client, sso, value):
     _sso_login(client, sso, repaircafe_admin=value)
-    assert User.query.filter_by(
-        oidc_sub="hashed-sub-1").one().is_admin is False
+    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().is_admin is False
 
 
 def test_missing_optional_claims_allow_standard_provider(client, sso):
@@ -243,8 +237,7 @@ def test_missing_optional_claims_allow_standard_provider(client, sso):
 def test_invalid_or_removed_provider_pin_clears_old_value(client, sso, value):
     _sso_login(client, sso)
     _sso_login(client, sso, door_code=value)
-    assert User.query.filter_by(
-        oidc_sub="hashed-sub-1").one().pin_code_hash is None
+    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().pin_code_hash is None
 
 
 def test_local_mode_does_not_sync_provider_pin(client, sso, app):
@@ -263,9 +256,13 @@ def test_local_mode_does_not_sync_provider_pin(client, sso, app):
 def test_provider_scopes_are_configurable(app):
     from app.auth.oidc import init_oidc
 
-    app.config.update(OIDC_ISSUER="https://provider.example", OIDC_CLIENT_ID="test",
-                      OIDC_CLIENT_SECRET="test", PUBLIC_URL="https://app.example",
-                      OIDC_SCOPES="openid profile email custom")
+    app.config.update(
+        OIDC_ISSUER="https://provider.example",
+        OIDC_CLIENT_ID="test",
+        OIDC_CLIENT_SECRET="test",
+        PUBLIC_URL="https://app.example",
+        OIDC_SCOPES="openid profile email custom",
+    )
     init_oidc(app)
     assert app.extensions["oidc_client"].client_kwargs["scope"] == "openid profile email custom"
 
@@ -288,8 +285,9 @@ def test_password_login_only_for_local_admins_when_sso_enabled(client, sso):
     _local_user("helfer", is_admin=False)
     _local_user("sso_admin", is_admin=True, oidc_sub="sub-x")
 
-    def login(u): return client.post("/api/auth/login",
-                                     json={"username": u, "password": "secret"})
+    def login(u):
+        return client.post("/api/auth/login", json={"username": u, "password": "secret"})
+
     assert login("chef").status_code == 200
     client.post("/api/auth/logout")
     assert login("helfer").status_code == 403
@@ -298,6 +296,5 @@ def test_password_login_only_for_local_admins_when_sso_enabled(client, sso):
 
 def test_password_login_unrestricted_without_sso(client):
     _local_user("helfer", is_admin=False)
-    resp = client.post("/api/auth/login",
-                       json={"username": "helfer", "password": "secret"})
+    resp = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
     assert resp.status_code == 200

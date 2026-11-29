@@ -11,12 +11,12 @@ from datetime import datetime
 
 from flask import Blueprint
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, Repair, Setting
 from app.schemas import SettingCreate, SettingResponse, SettingUpdate
 from app.validation import parse_request
-from app.api.responses import error_response, json_response
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -73,9 +73,7 @@ def api_list_all_settings():
               items:
                 $ref: '#/definitions/SettingResponse'
     """
-    rows = Setting.query.order_by(
-        Setting.category, Setting.sort_order, Setting.name
-    ).all()
+    rows = Setting.query.order_by(Setting.category, Setting.sort_order, Setting.name).all()
     data = [SettingResponse.model_validate(s).model_dump(mode="json") for s in rows]
     return json_response({"reply": "done", "data": data})
 
@@ -219,7 +217,10 @@ def api_delete_setting(setting_id):
     if setting.category == SETTING_REPAIR_TYPE:
         in_use = Repair.query.filter_by(repair_type_id=setting_id).first()
         if in_use:
-            return error_response("Diese Reparaturart wird von Reparaturen verwendet und kann nicht gelöscht werden. Bitte deaktivieren Sie sie stattdessen.", 409)
+            return error_response(
+                "Diese Reparaturart wird von Reparaturen verwendet und kann nicht gelöscht werden. Bitte deaktivieren Sie sie stattdessen.",
+                409,
+            )
 
     db.session.delete(setting)
     db.session.commit()

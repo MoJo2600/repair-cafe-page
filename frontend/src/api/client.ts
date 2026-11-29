@@ -38,7 +38,8 @@ const client = new Api({
   baseUrl: '',
   customFetch: async (input, init) => {
     const response = await fetch(input, init)
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
     handleSessionStatus(url, response.status)
     return response
   },

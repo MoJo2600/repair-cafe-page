@@ -5,6 +5,7 @@ Auth decorators for protecting API endpoints.
 from functools import wraps
 
 import flask_login
+
 from app.api.responses import error_response
 
 

@@ -69,7 +69,9 @@ function activity() {
 }
 
 function wentToLockScreen() {
-  return router.replace.mock.calls.some(([target]) => (target as { name?: string }).name === 'PinLock')
+  return router.replace.mock.calls.some(
+    ([target]) => (target as { name?: string }).name === 'PinLock'
+  )
 }
 
 beforeEach(() => {

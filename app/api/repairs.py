@@ -10,6 +10,7 @@ from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
 
 from app.api.attachments import cleanup_repair_attachments
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, current_user_id
 from app.extensions import db
 from app.models import Repair, RepairAttachment, RepairLog
@@ -21,9 +22,11 @@ from app.schemas import (
     RepairLogResponse,
     RepairResponse,
     RepairSingleResponse,
-    RepairUpdate,
     RepairsTimelineResponse,
+    RepairUpdate,
 )
+from app.services import repair_service
+from app.services.app_config_service import get_app_config, is_repair_handover_enabled
 from app.services.document_service import (
     DocumentValidationError,
     attachment_path,
@@ -34,12 +37,9 @@ from app.services.document_service import (
     render_document_pdf,
     store_document_attachment,
 )
-from app.services import repair_service
-from app.services.app_config_service import get_app_config, is_repair_handover_enabled
 from app.services.repair_service import RepairRuleError
 from app.services.stats_service import weekly_status_timeline
 from app.validation import parse_request, validate_request
-from app.api.responses import error_response, json_response
 
 repairs_bp = Blueprint("repairs", __name__)
 
@@ -165,9 +165,7 @@ def api_get_repair_by_token(token):
     return json_response(
         {
             "reply": "done",
-            "data": RepairResponse.model_validate(repair).model_dump(
-                mode="json"
-            ),
+            "data": RepairResponse.model_validate(repair).model_dump(mode="json"),
         },
     )
 
@@ -576,9 +574,7 @@ def api_create_or_upload_cancellation(id: int):
             return validation_error
         assert payload is not None
         try:
-            version = pinned_version_for_role(
-                "cancellation", payload.template_version_id
-            )
+            version = pinned_version_for_role("cancellation", payload.template_version_id)
             pdf_bytes = render_document_pdf(
                 version,
                 repair=repair,

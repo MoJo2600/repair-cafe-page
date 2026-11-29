@@ -7,6 +7,7 @@ from flask import Blueprint, Response, make_response
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import DocumentTemplate, DocumentTemplateVersion, Repair
@@ -30,7 +31,6 @@ from app.services.document_service import (
     sanitize_template_html,
 )
 from app.validation import validate_request
-from app.api.responses import error_response, json_response
 
 document_templates_bp = Blueprint("document_templates", __name__)
 
@@ -46,9 +46,7 @@ def _get_template(template_id: int) -> DocumentTemplate | None:
     )
 
 
-@document_templates_bp.route(
-    "/document-templates/active/<string:role>", methods=["GET"]
-)
+@document_templates_bp.route("/document-templates/active/<string:role>", methods=["GET"])
 def get_active_document_template(role: str):
     """Get the active published version for a fixed document role.
     ---
@@ -110,9 +108,8 @@ def list_document_templates():
     )
     return json_response(payload)
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>", methods=["GET"]
-)
+
+@document_templates_bp.route("/document-templates/<int:template_id>", methods=["GET"])
 @admin_required
 def get_document_template(template_id: int):
     """Get a template and its version history.
@@ -141,9 +138,7 @@ def get_document_template(template_id: int):
     return json_response(response)
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>", methods=["PUT"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>", methods=["PUT"])
 @admin_required
 @validate_request(DocumentTemplateUpdate)
 def update_document_template(validated_data: DocumentTemplateUpdate, template_id: int):
@@ -181,9 +176,8 @@ def update_document_template(validated_data: DocumentTemplateUpdate, template_id
     )
     return json_response(response)
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/versions", methods=["POST"]
-)
+
+@document_templates_bp.route("/document-templates/<int:template_id>/versions", methods=["POST"])
 @admin_required
 @validate_request(DocumentTemplateVersionCreate)
 def create_document_template_version(
@@ -294,9 +288,7 @@ def _version_for_request(
     return version
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/preview", methods=["POST"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>/preview", methods=["POST"])
 @validate_request(DocumentRenderRequest)
 def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     """Render a signed HTML preview from a pinned version.
@@ -326,9 +318,9 @@ def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     try:
         version = _version_for_request(template_id, validated_data.version_id)
         repair = (
-            Repair.query.options(
-                joinedload(Repair.customer), joinedload(Repair.repair_type)
-            ).get(validated_data.repair_id)
+            Repair.query.options(joinedload(Repair.customer), joinedload(Repair.repair_type)).get(
+                validated_data.repair_id
+            )
             if validated_data.repair_id
             else None
         )
@@ -339,9 +331,7 @@ def preview_document(validated_data: DocumentRenderRequest, template_id: int):
             repair=repair,
             signature=validated_data.signature,
             context=(
-                validated_data.context.model_dump(mode="python")
-                if validated_data.context
-                else None
+                validated_data.context.model_dump(mode="python") if validated_data.context else None
             ),
         )
     except LookupError as exc:
@@ -356,9 +346,7 @@ def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     return response
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/render", methods=["POST"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>/render", methods=["POST"])
 @validate_request(DocumentRenderRequest)
 def render_document(validated_data: DocumentRenderRequest, template_id: int):
     """Render a PDF from a pinned version without storing an attachment.
@@ -390,9 +378,9 @@ def render_document(validated_data: DocumentRenderRequest, template_id: int):
             template_id, validated_data.version_id, require_published=True
         )
         repair = (
-            Repair.query.options(
-                joinedload(Repair.customer), joinedload(Repair.repair_type)
-            ).get(validated_data.repair_id)
+            Repair.query.options(joinedload(Repair.customer), joinedload(Repair.repair_type)).get(
+                validated_data.repair_id
+            )
             if validated_data.repair_id
             else None
         )
@@ -403,9 +391,7 @@ def render_document(validated_data: DocumentRenderRequest, template_id: int):
             repair=repair,
             signature=validated_data.signature,
             context=(
-                validated_data.context.model_dump(mode="python")
-                if validated_data.context
-                else None
+                validated_data.context.model_dump(mode="python") if validated_data.context else None
             ),
         )
     except LookupError as exc:

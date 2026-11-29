@@ -11,6 +11,7 @@ from pathlib import Path
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.api.responses import error_response
 from app.config import get_config
 from app.extensions import (
     db,
@@ -20,7 +21,6 @@ from app.extensions import (
     migrate,
 )
 from app.services.login_rate_limit import LoginRateLimiter
-from app.api.responses import error_response
 
 MIN_SECRET_KEY_LENGTH = 32
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -143,9 +143,7 @@ def load_version(app):
     """Load version from VERSION file."""
     version = "unknown"
     try:
-        version_path = os.path.join(
-            os.path.dirname(os.path.dirname(__file__)), "VERSION"
-        )
+        version_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "VERSION")
         with open(version_path) as ver:
             version = ver.readline().strip()
     except Exception as e:
@@ -201,6 +199,7 @@ def register_auth_guard(app):
 
     import flask_login
     from flask import request
+
     from app.auth.csrf import same_origin_request
     from app.services.pin_unlock_service import (
         current_pin_session,
@@ -230,8 +229,7 @@ def register_auth_guard(app):
     def require_login_for_api():
         if request.method == "OPTIONS" or not request.path.startswith("/api/"):
             return None
-        view = app.view_functions.get(
-            request.endpoint) if request.endpoint else None
+        view = app.view_functions.get(request.endpoint) if request.endpoint else None
         if view is None or getattr(view, "is_public", False):
             return None  # unknown routes fall through to 404
         if request.endpoint in lock_screen_endpoints:
@@ -281,20 +279,14 @@ def register_error_handlers(app):
             return error
         # Werkzeug's default descriptions are long sentences; use the short name
         # unless the code raising the error passed its own description.
-        message = (
-            error.description
-            if error.description != type(error).description
-            else error.name
-        )
+        message = error.description if error.description != type(error).description else error.name
         return error_response(message, error.code or 500)
 
     @app.errorhandler(Exception)
     def unexpected_error(error: Exception):
         """Any unhandled exception: roll back, log with traceback, answer 500."""
         db.session.rollback()
-        app.logger.error(
-            "Unhandled error in %s %s", request.method, request.path, exc_info=error
-        )
+        app.logger.error("Unhandled error in %s %s", request.method, request.path, exc_info=error)
         return error_response("Internal Server Error", 500)
 
     @app.after_request

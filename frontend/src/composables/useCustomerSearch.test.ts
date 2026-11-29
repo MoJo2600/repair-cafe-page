@@ -21,8 +21,12 @@ function start() {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.mocked(api.searchCustomers).mockReset().mockResolvedValue({ data: [ANNA] } as never)
-  vi.mocked(api.listCustomers).mockReset().mockResolvedValue({ data: [ANNA] } as never)
+  vi.mocked(api.searchCustomers)
+    .mockReset()
+    .mockResolvedValue({ data: [ANNA] } as never)
+  vi.mocked(api.listCustomers)
+    .mockReset()
+    .mockResolvedValue({ data: [ANNA] } as never)
 })
 
 afterEach(() => {
@@ -57,9 +61,7 @@ describe('useCustomerSearch', () => {
 
   it('ignores a result that arrives after the input changed', async () => {
     let resolve!: (value: { data: (typeof ANNA)[] }) => void
-    vi.mocked(api.searchCustomers).mockReturnValueOnce(
-      new Promise((r) => (resolve = r)) as never
-    )
+    vi.mocked(api.searchCustomers).mockReturnValueOnce(new Promise((r) => (resolve = r)) as never)
     const search = start()
 
     search.onSearchInput('Ann')

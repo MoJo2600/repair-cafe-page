@@ -86,11 +86,7 @@ const { canUseApp, lockNow, secondsUntilLock, setAutoLockForDevice } = usePinSes
 const { smAndDown } = useDisplay()
 
 const navOpen = ref(false)
-const {
-  open: qrScannerOpen,
-  requested: qrScannerRequested,
-  openScanner,
-} = useQrScanner()
+const { open: qrScannerOpen, requested: qrScannerRequested, openScanner } = useQrScanner()
 
 function formatLockCountdown(seconds: number): string {
   const minutes = Math.floor(seconds / 60)

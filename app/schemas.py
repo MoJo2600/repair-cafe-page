@@ -5,6 +5,7 @@ Pydantic schemas for request validation and response serialization
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional
 
+import email_validator
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -15,8 +16,6 @@ from pydantic import (
 )
 from pydantic.functional_serializers import PlainSerializer
 
-import email_validator
-
 # Workshop installations use local mail domains (the generated admin is
 # admin@repaircafe.local). email-validator rejects ".local" as a special-use name,
 # so every save of such a user or customer failed; its README suggests removing the
@@ -24,13 +23,13 @@ import email_validator
 if "local" in email_validator.SPECIAL_USE_DOMAIN_NAMES:
     email_validator.SPECIAL_USE_DOMAIN_NAMES.remove("local")
 
-from app.models import SettingCategory
 from app.domain.repair_status import (
     OPEN,
     STATUS_DETAILS,
     STATUSES_REQUIRING_DETAIL,
     RepairStatus,
 )
+from app.models import SettingCategory
 
 # Datetime type that always serializes as UTC ISO-8601 with 'Z' suffix.
 # Use for all created_at / updated_at fields in response schemas so the
@@ -43,7 +42,6 @@ UtcDatetime = Annotated[
         when_used="json",
     ),
 ]
-
 
 
 # ---------------------------------------------------------------------------
@@ -225,12 +223,8 @@ class RepairBase(BaseModel):
     """Base repair schema with common fields"""
 
     datum: date = Field(..., description="Date of repair intake")
-    geraet_art: str = Field(
-        ..., min_length=1, max_length=100, description="Device type"
-    )
-    defekt_besch: Optional[str] = Field(
-        None, max_length=400, description="Defect description"
-    )
+    geraet_art: str = Field(..., min_length=1, max_length=100, description="Device type")
+    defekt_besch: Optional[str] = Field(None, max_length=400, description="Defect description")
     model_config = ConfigDict(from_attributes=True)
 
     @field_validator("datum", mode="before")
@@ -270,26 +264,16 @@ class RepairUpdate(BaseModel):
 
     repair_type_id: Optional[int] = Field(None, description="FK to repair type setting")
     datum: Optional[date] = Field(None, description="Date of repair intake")
-    geraet_art: Optional[str] = Field(
-        None, min_length=1, max_length=100, description="Device type"
-    )
-    defekt_besch: Optional[str] = Field(
-        None, max_length=400, description="Defect description"
-    )
-    unterschrift_haft: Optional[bool] = Field(
-        None, description="Liability disclaimer signed"
-    )
+    geraet_art: Optional[str] = Field(None, min_length=1, max_length=100, description="Device type")
+    defekt_besch: Optional[str] = Field(None, max_length=400, description="Defect description")
+    unterschrift_haft: Optional[bool] = Field(None, description="Liability disclaimer signed")
     din_pruef: Optional[bool] = Field(None, description="DIN test performed")
     status_detail: Optional[str] = Field(
         None, max_length=100, description="Additional detail for repair status"
     )
-    reparatur_besch: Optional[str] = Field(
-        None, max_length=400, description="Repair description"
-    )
+    reparatur_besch: Optional[str] = Field(None, max_length=400, description="Repair description")
     user_id: Optional[int] = Field(None, description="Assigned reparateur (user FK)")
-    reparatur_dauer: Optional[int] = Field(
-        None, ge=0, description="Repair duration in minutes"
-    )
+    reparatur_dauer: Optional[int] = Field(None, ge=0, description="Repair duration in minutes")
     status: Optional[RepairStatus] = Field(None, description="Repair status")
 
     model_config = ConfigDict(from_attributes=True)
@@ -318,9 +302,7 @@ class RepairUpdate(BaseModel):
         allowed_details = STATUS_DETAILS[self.status]
 
         if self.status in STATUSES_REQUIRING_DETAIL and self.status_detail is None:
-            raise ValueError(
-                f"status_detail is required when status is '{self.status}'"
-            )
+            raise ValueError(f"status_detail is required when status is '{self.status}'")
 
         if self.status_detail is not None and self.status_detail not in allowed_details:
             raise ValueError(
@@ -335,46 +317,28 @@ class RepairResponse(RepairBase):
 
     id: int = Field(..., description="Repair ID")
     repair_type_id: Optional[int] = Field(None, description="FK to repair type setting")
-    repair_type: Optional["SettingResponse"] = Field(
-        None, description="Linked repair type setting"
-    )
+    repair_type: Optional["SettingResponse"] = Field(None, description="Linked repair type setting")
     customer_id: Optional[int] = Field(None, description="Linked customer ID")
-    customer: Optional["CustomerResponse"] = Field(
-        None, description="Linked customer object"
-    )
-    unterschrift_haft: Optional[bool] = Field(
-        None, description="Liability disclaimer signed"
-    )
+    customer: Optional["CustomerResponse"] = Field(None, description="Linked customer object")
+    unterschrift_haft: Optional[bool] = Field(None, description="Liability disclaimer signed")
     din_pruef: Optional[bool] = Field(None, description="DIN test performed")
     status_detail: Optional[str] = Field(
         None, max_length=100, description="Additional detail for repair status"
     )
-    reparatur_besch: Optional[str] = Field(
-        None, max_length=400, description="Repair description"
-    )
+    reparatur_besch: Optional[str] = Field(None, max_length=400, description="Repair description")
     user_id: Optional[int] = Field(None, description="Assigned reparateur (user FK)")
-    user: Optional["UserResponse"] = Field(
-        None, description="Assigned reparateur user object"
-    )
-    created_by_id: Optional[int] = Field(
-        None, description="User who created the repair record"
-    )
+    user: Optional["UserResponse"] = Field(None, description="Assigned reparateur user object")
+    created_by_id: Optional[int] = Field(None, description="User who created the repair record")
     created_by: Optional["UserResponse"] = Field(
         None, description="User who created the repair record"
     )
-    reparatur_dauer: Optional[int] = Field(
-        None, ge=0, description="Repair duration in minutes"
-    )
+    reparatur_dauer: Optional[int] = Field(None, ge=0, description="Repair duration in minutes")
     status: RepairStatus = Field(default=OPEN, description="Repair status")
-    closed_at: Optional[datetime] = Field(
-        None, description="Timestamp when the repair was closed"
-    )
+    closed_at: Optional[datetime] = Field(None, description="Timestamp when the repair was closed")
     handed_over_at: Optional[datetime] = Field(
         None, description="Timestamp when the device was handed back to the customer"
     )
-    handed_over_by_id: Optional[int] = Field(
-        None, description="User who recorded the handover"
-    )
+    handed_over_by_id: Optional[int] = Field(None, description="User who recorded the handover")
     handed_over_by: Optional["UserResponse"] = Field(
         None, description="User who recorded the handover"
     )
@@ -456,9 +420,7 @@ class RepairLogBase(BaseModel):
     status_from: Optional[str] = Field(
         None, max_length=20, description="Status before the transition"
     )
-    status_to: Optional[str] = Field(
-        None, max_length=20, description="Status after the transition"
-    )
+    status_to: Optional[str] = Field(None, max_length=20, description="Status after the transition")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -485,9 +447,7 @@ class RepairLogResponse(RepairLogBase):
     id: int = Field(..., description="Repair log ID")
     repair_id: int = Field(..., description="Repair ID this log belongs to")
     created_at: UtcDatetime = Field(..., description="When this log entry was created")
-    user: Optional["UserResponse"] = Field(
-        None, description="Assigned reparateur user object"
-    )
+    user: Optional["UserResponse"] = Field(None, description="Assigned reparateur user object")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -516,9 +476,7 @@ class VdeTestBase(BaseModel):
     electrician: Optional[str] = Field(
         None, max_length=100, description="Electrician supervising EuP test"
     )
-    pruefgeraet_name: Optional[str] = Field(
-        None, max_length=100, description="Testing device name"
-    )
+    pruefgeraet_name: Optional[str] = Field(None, max_length=100, description="Testing device name")
     pruefgeraet_serial: Optional[str] = Field(
         None, max_length=100, description="Testing device serial number"
     )
@@ -553,9 +511,7 @@ class VdeTestBase(BaseModel):
     )
 
     # Overall result
-    gesamtergebnis: bool = Field(
-        ..., description="Overall result: True=passed, False=failed"
-    )
+    gesamtergebnis: bool = Field(..., description="Overall result: True=passed, False=failed")
     bemerkungen: Optional[str] = Field(None, description="Comments/Defects")
 
     model_config = ConfigDict(from_attributes=True)
@@ -660,12 +616,8 @@ class AppConfigResponse(BaseModel):
     """Schema for application-level configuration."""
 
     org_name: str = Field("Repair Café", description="Organisation display name")
-    org_website: str = Field(
-        "", description="Organisation website URL printed on the label"
-    )
-    app_url: str = Field(
-        "", description="Application base URL used for QR code links on labels"
-    )
+    org_website: str = Field("", description="Organisation website URL printed on the label")
+    app_url: str = Field("", description="Application base URL used for QR code links on labels")
     repair_handover_enabled: bool = Field(
         False,
         description="Whether completed devices can be tracked until customer pickup",
@@ -692,9 +644,7 @@ class AppConfigUpdate(BaseModel):
 class FeaturesResponse(BaseModel):
     """Schema for server-side feature flags."""
 
-    label_printer: bool = Field(
-        False, description="Whether the label printer is enabled"
-    )
+    label_printer: bool = Field(False, description="Whether the label printer is enabled")
     repair_handover: bool = Field(
         False, description="Whether customer handover tracking is enabled"
     )
@@ -861,9 +811,7 @@ class RepairAttachmentResponse(BaseModel):
     uploaded_at: UtcDatetime
     uploaded_by_id: Optional[int] = None
     template_version_id: Optional[int] = None
-    uploaded_by: Optional["UserResponse"] = Field(
-        None, description="User who uploaded the file"
-    )
+    uploaded_by: Optional["UserResponse"] = Field(None, description="User who uploaded the file")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -920,7 +868,6 @@ class DropdownConfigResponse(BaseModel):
     repair_type: list[SettingOption]
 
 
-
 class IdResponse(APIResponse):
     """Deletes that echo the affected ID"""
 
@@ -958,6 +905,7 @@ class CustomerSearchResponse(BaseModel):
 
     reply: str = Field(..., description="Response status (done, error)")
     data: list[CustomerResponse]
+
 
 RepairListItem.model_rebuild()
 RepairListResponse.model_rebuild()

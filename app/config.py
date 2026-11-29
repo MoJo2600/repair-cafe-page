@@ -5,7 +5,6 @@ Centralized configuration for the Flask application.
 import os
 from pathlib import Path
 
-
 _PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 
 
@@ -37,9 +36,7 @@ class BaseConfig:
     # Defaults to <project_root>/data for local development; DATA_DIR=/data in Docker.
     @property
     def DATA_DIR(self) -> Path:
-        return Path(
-            os.environ.get("DATA_DIR", str(_PROJECT_ROOT / "data"))
-        ).resolve()
+        return Path(os.environ.get("DATA_DIR", str(_PROJECT_ROOT / "data"))).resolve()
 
     # Public base URL as seen by the browser, e.g. https://reparaturen.repaircafe-hemau.de
     # (behind the TLS-terminating proxy the request scheme is not reliable).
@@ -57,9 +54,7 @@ class BaseConfig:
     PIN_MODE = os.environ.get("PIN_MODE", "oidc")
     PIN_MODE_RESET_ACK = os.environ.get("PIN_MODE_RESET_ACK", "")
     OIDC_DENIED_GROUPS = [
-        g.strip()
-        for g in os.environ.get("OIDC_DENIED_GROUPS", "").split(",")
-        if g.strip()
+        g.strip() for g in os.environ.get("OIDC_DENIED_GROUPS", "").split(",") if g.strip()
     ]
 
     # PIN unlock limits (wrong PINs). Per session: the session is logged out on
@@ -77,9 +72,11 @@ class BaseConfig:
     LOGIN_RATE_WINDOW_MINUTES = int(os.environ.get("LOGIN_RATE_WINDOW_MINUTES", "15"))
 
     # Label printer (CUPS via mounted socket /run/cups/cups.sock)
-    LABEL_PRINTER_ENABLED = os.environ.get(
-        "LABEL_PRINTER_ENABLED", "false"
-    ).lower() in ("true", "1", "yes")
+    LABEL_PRINTER_ENABLED = os.environ.get("LABEL_PRINTER_ENABLED", "false").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
     LABEL_PRINTER_NAME = os.environ.get("LABEL_PRINTER_NAME", "SLP650")
 
     @property
@@ -87,7 +84,9 @@ class BaseConfig:
         # Full URL override, e.g. "sqlite://" for the test suite.
         if os.environ.get("DATABASE_URL"):
             return os.environ["DATABASE_URL"]
-        return f"mysql+pymysql://{self.USERNAME}:{self.PASSWORD}@{self.HOST}:{self.DBPORT}/{self.DB}"
+        return (
+            f"mysql+pymysql://{self.USERNAME}:{self.PASSWORD}@{self.HOST}:{self.DBPORT}/{self.DB}"
+        )
 
 
 class DevelopmentConfig(BaseConfig):
@@ -113,6 +112,5 @@ def get_config():
     elif flask_env in ("prod", "production"):
         return ProductionConfig()
     else:
-        print(
-            f"Unknown FLASK_ENV value: {flask_env}. Using production config.")
+        print(f"Unknown FLASK_ENV value: {flask_env}. Using production config.")
         return ProductionConfig()

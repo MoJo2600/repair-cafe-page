@@ -49,8 +49,8 @@ def _dt(days_ago=0, hour=10, minute=0):
 def seed(reset=False):
     from werkzeug.security import generate_password_hash
 
-    from app.extensions import db
     from app.api.attachments import cleanup_repair_attachments
+    from app.extensions import db
     from app.models import (
         Customer,
         Repair,
@@ -65,10 +65,7 @@ def seed(reset=False):
     with app.app_context():
         if reset:
             print("Resetting seeded data …")
-            repair_ids = [
-                repair_id
-                for (repair_id,) in db.session.query(Repair.id).all()
-            ]
+            repair_ids = [repair_id for (repair_id,) in db.session.query(Repair.id).all()]
             VdeTest.query.delete()
             RepairAttachment.query.delete()
             RepairLog.query.delete()
@@ -99,9 +96,7 @@ def seed(reset=False):
             pin_code_hash=hash_pin_code("111111"),
             created_at=_dt(30),
         )
-        db.session.query(User).filter_by(
-            username=admin.username
-        ).delete()  # ensure idempotent
+        db.session.query(User).filter_by(username=admin.username).delete()  # ensure idempotent
         hans = User(
             username="hans.mueller",
             vorname="Hans",

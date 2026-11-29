@@ -38,7 +38,8 @@ def ensure_admin_user(app: Flask) -> None:
         if os.environ.get("RESET_ADMIN_PASSWORD"):
             app.logger.warning(
                 "RESET_ADMIN_PASSWORD is no longer supported and ignored; run "
-                "'reset-admin-password' in the backend container instead.")
+                "'reset-admin-password' in the backend container instead."
+            )
 
         if User.query.filter_by(is_admin=True).first():
             return  # at least one admin already exists
@@ -60,8 +61,7 @@ def ensure_admin_user(app: Flask) -> None:
         app.logger.warning("  INITIAL ADMIN USER CREATED")
         app.logger.warning("  Username: admin")
         app.logger.warning("  Password: %s", password)
-        app.logger.warning(
-            "  Change this password immediately after first login!")
+        app.logger.warning("  Change this password immediately after first login!")
         app.logger.warning(border)
     except Exception as e:
         app.logger.error(f"Could not ensure admin user: {e}")

@@ -61,20 +61,14 @@ def _text(page, point, text, fontsize=9, color=COL_DARK, fontname=F_REGULAR, ali
 def _section_header(page, y, title, left=40, right=555):
     rect = pymupdf.Rect(left, y, right, y + 16)
     _filled_rect(page, rect, COL_SECTION_BG)
-    page.insert_text(
-        (left + 6, y + 12), title, fontsize=9, color=COL_SECTION_TEXT, fontname=F_BOLD
-    )
+    page.insert_text((left + 6, y + 12), title, fontsize=9, color=COL_SECTION_TEXT, fontname=F_BOLD)
     return y + 20  # next y
 
 
 def _field_row(page, y, label, value, lx=40, vx=220, right=555, row_h=17):
     """Draw one label/value row; returns next y."""
-    page.insert_text(
-        (lx, y + 12), label, fontsize=8, color=(0.4, 0.4, 0.4), fontname=F_REGULAR
-    )
-    page.insert_text(
-        (vx, y + 12), value or "—", fontsize=9, color=COL_DARK, fontname=F_REGULAR
-    )
+    page.insert_text((lx, y + 12), label, fontsize=8, color=(0.4, 0.4, 0.4), fontname=F_REGULAR)
+    page.insert_text((vx, y + 12), value or "—", fontsize=9, color=COL_DARK, fontname=F_REGULAR)
     _line(page, (lx, y + row_h), (right, y + row_h))
     return y + row_h
 
@@ -89,14 +83,10 @@ def _check_symbol(page, x, y, state, label, box_size=10):
     rect = pymupdf.Rect(x, y + 1, x + box_size, y + 1 + box_size)
     if state is True:
         _filled_rect(page, rect, COL_IO, COL_IO)
-        page.insert_text(
-            (x + 1, y + 10), "\u2713", fontsize=8, color=(1, 1, 1), fontname=F_BOLD
-        )
+        page.insert_text((x + 1, y + 10), "\u2713", fontsize=8, color=(1, 1, 1), fontname=F_BOLD)
     elif state is False:
         _filled_rect(page, rect, COL_NIO, COL_NIO)
-        page.insert_text(
-            (x + 1, y + 10), "\u2715", fontsize=8, color=(1, 1, 1), fontname=F_BOLD
-        )
+        page.insert_text((x + 1, y + 10), "\u2715", fontsize=8, color=(1, 1, 1), fontname=F_BOLD)
     else:
         _filled_rect(page, rect, (0.85, 0.85, 0.85), COL_BORDER)
         page.insert_text((x + 3, y + 10), "\u2013", fontsize=8, color=COL_NA)
@@ -170,18 +160,14 @@ def generate_vde_pdf(vde_test, repair) -> bytes:
 
     prufer_name = ""
     if vde_test.prufer_user:
-        prufer_name = (
-            f"{vde_test.prufer_user.vorname} {vde_test.prufer_user.nachname}".strip()
-        )
+        prufer_name = f"{vde_test.prufer_user.vorname} {vde_test.prufer_user.nachname}".strip()
     elif vde_test.prufer:
         prufer_name = vde_test.prufer
 
     # Two-column row helper
     def _two_col(y, l1, v1, l2, v2):
         mid = LEFT + WIDTH // 2
-        page.insert_text(
-            (LEFT, y + 12), l1, fontsize=8, color=(0.4, 0.4, 0.4), fontname=F_REGULAR
-        )
+        page.insert_text((LEFT, y + 12), l1, fontsize=8, color=(0.4, 0.4, 0.4), fontname=F_REGULAR)
         page.insert_text(
             (LEFT + 90, y + 12),
             v1 or "—",
@@ -210,9 +196,7 @@ def generate_vde_pdf(vde_test, repair) -> bytes:
         "Schutzklasse:",
         vde_test.schutzklasse or "—",
     )
-    y = _two_col(
-        y, "Prüfer:", prufer_name, "Elektrofachkraft:", vde_test.electrician or "—"
-    )
+    y = _two_col(y, "Prüfer:", prufer_name, "Elektrofachkraft:", vde_test.electrician or "—")
     y = _two_col(
         y,
         "Prüfgerät:",
@@ -236,12 +220,8 @@ def generate_vde_pdf(vde_test, repair) -> bytes:
     ]
 
     for label, state in sicht_items:
-        page.insert_text(
-            (LEFT + 4, y + 11), label, fontsize=9, color=COL_DARK, fontname=F_REGULAR
-        )
-        _check_symbol(
-            page, RIGHT - 130, y, True if state is True else None, "i.O.", box_size=10
-        )
+        page.insert_text((LEFT + 4, y + 11), label, fontsize=9, color=COL_DARK, fontname=F_REGULAR)
+        _check_symbol(page, RIGHT - 130, y, True if state is True else None, "i.O.", box_size=10)
         _check_symbol(
             page,
             RIGHT - 85,
@@ -270,12 +250,8 @@ def generate_vde_pdf(vde_test, repair) -> bytes:
     ]
 
     for label, result in el_items:
-        page.insert_text(
-            (LEFT + 4, y + 11), label, fontsize=9, color=COL_DARK, fontname=F_REGULAR
-        )
-        _check_symbol(
-            page, RIGHT - 130, y, True if result is True else None, "i.O.", box_size=10
-        )
+        page.insert_text((LEFT + 4, y + 11), label, fontsize=9, color=COL_DARK, fontname=F_REGULAR)
+        _check_symbol(page, RIGHT - 130, y, True if result is True else None, "i.O.", box_size=10)
         _check_symbol(
             page,
             RIGHT - 85,

@@ -32,7 +32,10 @@ const typography = [
     <v-row>
       <v-col cols="12" md="6">
         <v-card class="mb-4">
-          <v-card-item title="Farben: Reparaturstatus" subtitle="Nur für Status-Chips, Nummern und Statusbuttons" />
+          <v-card-item
+            title="Farben: Reparaturstatus"
+            subtitle="Nur für Status-Chips, Nummern und Statusbuttons"
+          />
           <v-card-text class="d-flex flex-wrap ga-3">
             <div v-for="status in REPAIR_STATUSES" :key="status" class="swatch">
               <v-sheet :color="getRepairStatusColor(status)" height="48" rounded class="mb-1" />
@@ -43,7 +46,10 @@ const typography = [
         </v-card>
 
         <v-card class="mb-4">
-          <v-card-item title="Farben: Rückmeldungen" subtitle="Toasts, Hinweise, Validierung, VDE-Ergebnis" />
+          <v-card-item
+            title="Farben: Rückmeldungen"
+            subtitle="Toasts, Hinweise, Validierung, VDE-Ergebnis"
+          />
           <v-card-text class="d-flex flex-column ga-2">
             <v-alert
               v-for="color in feedbackColors"
@@ -114,7 +120,9 @@ const typography = [
           <v-card-text class="d-flex flex-column ga-2">
             <div v-for="t in typography" :key="t.cls" :class="t.cls">{{ t.label }}</div>
             <v-divider class="my-2" />
-            <div>{{ formatDate(sampleDate) }} · {{ formatDateTime(sampleDate) }} · 45 Min. · #23</div>
+            <div>
+              {{ formatDate(sampleDate) }} · {{ formatDateTime(sampleDate) }} · 45 Min. · #23
+            </div>
           </v-card-text>
         </v-card>
 
@@ -147,7 +155,6 @@ const typography = [
 </template>
 
 <style scoped>
-
 .swatch {
   width: 120px;
 }

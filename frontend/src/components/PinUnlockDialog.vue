@@ -62,7 +62,10 @@ async function submit() {
   if (result.sessionEnded) {
     // Too many wrong PINs end the whole session on the server
     open.value = false
-    await router.replace({ name: 'Login', query: { error: 'pin_locked', redirect: redirectTarget(route.query) } })
+    await router.replace({
+      name: 'Login',
+      query: { error: 'pin_locked', redirect: redirectTarget(route.query) },
+    })
     return
   }
   error.value = result.error ?? 'PIN ungültig'
@@ -74,12 +77,21 @@ async function submit() {
     <v-card>
       <v-card-item prepend-icon="mdi-dialpad" title="PIN eingeben" subtitle="Helferwechsel">
         <template #append>
-          <v-btn icon="mdi-close" variant="text" aria-label="PIN-Eingabe schließen" @click="open = false" />
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            aria-label="PIN-Eingabe schließen"
+            @click="open = false"
+          />
         </template>
       </v-card-item>
 
       <v-card-text>
-        <div class="d-flex justify-center ga-3 my-4" role="status" :aria-label="`${pin.length} von 6 Ziffern`">
+        <div
+          class="d-flex justify-center ga-3 my-4"
+          role="status"
+          :aria-label="`${pin.length} von 6 Ziffern`"
+        >
           <span
             v-for="n in PIN_LENGTH"
             :key="n"
@@ -97,7 +109,9 @@ async function submit() {
             v-for="key in KEYS"
             :key="key"
             :disabled="submitting"
-            :aria-label="key === 'back' ? 'Letzte Ziffer löschen' : key === 'clear' ? 'Alles löschen' : key"
+            :aria-label="
+              key === 'back' ? 'Letzte Ziffer löschen' : key === 'clear' ? 'Alles löschen' : key
+            "
             variant="tonal"
             height="64"
             class="text-headline-small"

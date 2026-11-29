@@ -14,9 +14,7 @@ def get_app_config() -> AppConfigResponse:
     """All settings; missing keys use the schema defaults, booleans are parsed by Pydantic."""
     values = {
         row.key: row.value
-        for row in AppConfig.query.filter(
-            AppConfig.key.in_(AppConfigResponse.model_fields)
-        )
+        for row in AppConfig.query.filter(AppConfig.key.in_(AppConfigResponse.model_fields))
     }
     return AppConfigResponse(**values)
 

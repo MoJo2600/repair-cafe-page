@@ -1,0 +1,10 @@
+# Formatter settings for the backend (app/, scripts/). Used by the CI check, the
+# command line and the VS Code black/isort extensions alike.
+
+[tool.black]
+line-length = 100
+
+[tool.isort]
+profile = "black"
+line_length = 100
+known_first_party = ["app"]

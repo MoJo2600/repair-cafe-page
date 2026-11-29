@@ -285,12 +285,7 @@ onMounted(loadOrgConfig)
       </v-card-text>
       <v-card-actions class="px-4 pb-4">
         <v-spacer />
-        <v-btn
-          color="primary"
-          variant="flat"
-          :loading="featuresSaving"
-          @click="saveFeatures"
-        >
+        <v-btn color="primary" variant="flat" :loading="featuresSaving" @click="saveFeatures">
           Speichern
         </v-btn>
       </v-card-actions>

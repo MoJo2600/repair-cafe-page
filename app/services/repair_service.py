@@ -121,9 +121,7 @@ def update_repair(repair: Repair, changes: RepairUpdate, actor_id: int | None) -
     status_changes = bool(new_status) and new_status != old_status
 
     if new_status and not repair_status.can_transition(old_status, new_status):
-        raise RepairRuleError(
-            f"Invalid status transition: '{old_status}' → '{new_status}'", 409
-        )
+        raise RepairRuleError(f"Invalid status transition: '{old_status}' → '{new_status}'", 409)
 
     for field, value in update_data.items():
         # None means "not sent" for every field except the assignee
@@ -140,9 +138,10 @@ def update_repair(repair: Repair, changes: RepairUpdate, actor_id: int | None) -
 
     if repair_status.requires_repairer(new_status) and not repair.user_id:
         raise RepairRuleError("Reparateur ist für diesen Statuswechsel erforderlich", 422)
-    if repair_status.requires_description(new_status) and not (
-        repair.reparatur_besch or ""
-    ).strip():
+    if (
+        repair_status.requires_description(new_status)
+        and not (repair.reparatur_besch or "").strip()
+    ):
         raise RepairRuleError("Reparaturbeschreibung ist erforderlich", 422)
 
     if repair_status.is_closed(new_status):
@@ -201,9 +200,7 @@ def _log_change(
 def record_handover(repair: Repair, actor_id: int | None) -> None:
     """Mark a closed repair as handed back to the customer (no-op if it already is)."""
     if not repair_status.is_closed(repair.status):
-        raise RepairRuleError(
-            "Nur abgeschlossene Reparaturen können ausgehändigt werden", 409
-        )
+        raise RepairRuleError("Nur abgeschlossene Reparaturen können ausgehändigt werden", 409)
     if repair.handed_over_at is not None:
         return
     repair.handed_over_at = datetime.now(timezone.utc)

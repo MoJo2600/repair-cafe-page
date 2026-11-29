@@ -102,7 +102,12 @@ async function logout() {
       <v-divider />
       <v-list v-if="authStore.currentUser" nav aria-label="Benutzerkonto">
         <template v-if="md">
-          <v-list-item :to="{ name: 'Profile' }" class="rail-item" min-height="64" aria-label="Mein Profil">
+          <v-list-item
+            :to="{ name: 'Profile' }"
+            class="rail-item"
+            min-height="64"
+            aria-label="Mein Profil"
+          >
             <div class="d-flex flex-column align-center ga-1 py-1">
               <v-icon icon="mdi-account-circle" />
               <span class="text-body-small text-center">Profil</span>

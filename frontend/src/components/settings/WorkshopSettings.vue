@@ -167,58 +167,61 @@ onMounted(loadSettings)
       @delete="confirmDelete"
     />
 
-  <!-- Add / Edit dialog -->
-  <v-dialog v-model="formDialog" max-width="480" persistent>
-    <v-card>
-      <v-card-title>{{ editingItem ? 'Eintrag bearbeiten' : 'Neuer Eintrag' }}</v-card-title>
-      <v-card-text>
-        <v-alert v-if="formError" type="error" variant="tonal" density="compact" class="mb-4">
-          {{ formError }}
-        </v-alert>
-        <v-form ref="formRef" @submit.prevent="saveItem">
-          <v-text-field
-            v-model="form.name"
-            label="Name *"
-            :rules="[required]"
-            autofocus
-            class="mb-2"
-          />
-          <v-text-field
-            v-if="formCategory === 'test_device'"
-            v-model="form.serial_number"
-            label="Seriennummer"
-          />
-          <v-checkbox
-            v-if="editingItem"
-            v-model="form.is_active"
-            label="Aktiv"
-            density="comfortable"
-          />
-        </v-form>
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="closeDialog">Abbrechen</v-btn>
-        <v-btn color="primary" variant="flat" :loading="saving" @click="saveItem"
-          >Speichern</v-btn
-        >
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
+    <!-- Add / Edit dialog -->
+    <v-dialog v-model="formDialog" max-width="480" persistent>
+      <v-card>
+        <v-card-title>{{ editingItem ? 'Eintrag bearbeiten' : 'Neuer Eintrag' }}</v-card-title>
+        <v-card-text>
+          <v-alert v-if="formError" type="error" variant="tonal" density="compact" class="mb-4">
+            {{ formError }}
+          </v-alert>
+          <v-form ref="formRef" @submit.prevent="saveItem">
+            <v-text-field
+              v-model="form.name"
+              label="Name *"
+              :rules="[required]"
+              autofocus
+              class="mb-2"
+            />
+            <v-text-field
+              v-if="formCategory === 'test_device'"
+              v-model="form.serial_number"
+              label="Seriennummer"
+            />
+            <v-checkbox
+              v-if="editingItem"
+              v-model="form.is_active"
+              label="Aktiv"
+              density="comfortable"
+            />
+          </v-form>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="closeDialog">Abbrechen</v-btn>
+          <v-btn color="primary" variant="flat" :loading="saving" @click="saveItem"
+            >Speichern</v-btn
+          >
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
-  <!-- Delete confirm dialog -->
-  <ConfirmDialog
-    v-model="deleteDialog"
-    title="Eintrag löschen?"
-    :loading="saving"
-    @confirm="doDelete"
-    @after-leave="deletingItem = null"
-  >
-    Soll <strong>{{ deletingItem?.name }}</strong> wirklich gelöscht werden?
-    <div v-if="deletingItem?.category === 'repair_type'" class="text-body-small text-medium-emphasis mt-1">
-      Reparaturarten die bereits Reparaturen zugewiesen sind, können nicht gelöscht werden.
-      Deaktivieren Sie diese stattdessen.
-    </div>
-  </ConfirmDialog>
+    <!-- Delete confirm dialog -->
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Eintrag löschen?"
+      :loading="saving"
+      @confirm="doDelete"
+      @after-leave="deletingItem = null"
+    >
+      Soll <strong>{{ deletingItem?.name }}</strong> wirklich gelöscht werden?
+      <div
+        v-if="deletingItem?.category === 'repair_type'"
+        class="text-body-small text-medium-emphasis mt-1"
+      >
+        Reparaturarten die bereits Reparaturen zugewiesen sind, können nicht gelöscht werden.
+        Deaktivieren Sie diese stattdessen.
+      </div>
+    </ConfirmDialog>
   </div>
 </template>

@@ -2,10 +2,10 @@
 Customers API endpoints.
 """
 
-
 from flask import Blueprint, request
 from sqlalchemy import func, or_
 
+from app.api.responses import json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Customer, Repair
@@ -15,7 +15,6 @@ from app.schemas import (
     CustomerWithRepairCountResponse,
 )
 from app.validation import validate_request
-from app.api.responses import json_response
 
 customers_bp = Blueprint("customers", __name__)
 
@@ -92,9 +91,7 @@ def api_search_customers():
             or_(
                 Customer.vorname.ilike(like),
                 Customer.nachname.ilike(like),
-                (Customer.vorname + " " + Customer.nachname).ilike(
-                    like
-                ),
+                (Customer.vorname + " " + Customer.nachname).ilike(like),
                 Customer.telefon.ilike(like),
                 Customer.email.ilike(like),
             )
@@ -104,10 +101,7 @@ def api_search_customers():
         .all()
     )
 
-    data = [
-        CustomerResponse.model_validate(c).model_dump(mode="json")
-        for c in customers
-    ]
+    data = [CustomerResponse.model_validate(c).model_dump(mode="json") for c in customers]
     return json_response({"reply": "done", "data": data})
 
 

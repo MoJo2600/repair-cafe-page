@@ -3,10 +3,11 @@ import * as mdiJs from '@mdi/js'
 import { ICONS } from './icons'
 
 // Raw text of all sources (tests and the registry itself excluded)
-const sources = import.meta.glob<string>(
-  ['../**/*.{vue,ts}', '!../**/*.test.ts', '!./icons.ts'],
-  { query: '?raw', import: 'default', eager: true }
-)
+const sources = import.meta.glob<string>(['../**/*.{vue,ts}', '!../**/*.test.ts', '!./icons.ts'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
 
 // "mdi-..." icon names; not preceded by "/" (import paths like iconsets/mdi-svg)
 const ICON_NAME = /(?<![\w/])mdi-[a-z0-9]+(?:-[a-z0-9]+)*/g

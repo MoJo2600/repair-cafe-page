@@ -13,12 +13,12 @@ from flask import Blueprint, current_app, request
 from flask import send_file as flask_send_file
 from werkzeug.utils import secure_filename
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import forbidden, may_delete
 from app.extensions import db
 from app.models import ATTACHMENT_TYPES, Repair, RepairAttachment, RepairLog
-from app.services.document_service import attachment_dir
 from app.schemas import RepairAttachmentResponse
-from app.api.responses import error_response, json_response
+from app.services.document_service import attachment_dir
 
 attachments_bp = Blueprint("attachments", __name__)
 
@@ -128,7 +128,9 @@ def api_list_repair_attachments(repair_id):
     attachment_type = request.args.get("attachment_type")
     if attachment_type:
         if attachment_type not in ATTACHMENT_TYPES:
-            return error_response(f"Invalid attachment_type. Must be one of: {', '.join(ATTACHMENT_TYPES)}")
+            return error_response(
+                f"Invalid attachment_type. Must be one of: {', '.join(ATTACHMENT_TYPES)}"
+            )
         query = query.filter_by(attachment_type=attachment_type)
 
     log_id = request.args.get("log_id", type=int)
@@ -137,10 +139,7 @@ def api_list_repair_attachments(repair_id):
 
     attachments = query.order_by(RepairAttachment.uploaded_at.asc()).all()
 
-    data = [
-        RepairAttachmentResponse.model_validate(a).model_dump(mode="json")
-        for a in attachments
-    ]
+    data = [RepairAttachmentResponse.model_validate(a).model_dump(mode="json") for a in attachments]
     return json_response({"reply": "done", "data": data, "total": len(data)})
 
 
@@ -208,7 +207,9 @@ def api_upload_repair_attachments(repair_id):
 
     attachment_type = request.form.get("attachment_type", "misc")
     if attachment_type not in ATTACHMENT_TYPES:
-        return error_response(f"Invalid attachment_type. Must be one of: {', '.join(ATTACHMENT_TYPES)}")
+        return error_response(
+            f"Invalid attachment_type. Must be one of: {', '.join(ATTACHMENT_TYPES)}"
+        )
 
     log_id_raw = request.form.get("log_id")
     log_id: int | None = None
@@ -237,7 +238,9 @@ def api_upload_repair_attachments(repair_id):
         ct = _detect_type(f.stream.read(16))
         f.stream.seek(0)
         if ct is None:
-            return error_response("File type not allowed (JPEG, PNG, WebP, HEIC, PDF, MP4, MOV, WebM)")
+            return error_response(
+                "File type not allowed (JPEG, PNG, WebP, HEIC, PDF, MP4, MOV, WebM)"
+            )
         uploads.append((f, ct))
 
     # A device has exactly one photo; more photos belong to log entries
@@ -288,10 +291,7 @@ def api_upload_repair_attachments(repair_id):
     for old in replaced:
         (dest_dir / old.stored_filename).unlink(missing_ok=True)
 
-    data = [
-        RepairAttachmentResponse.model_validate(a).model_dump(mode="json")
-        for a in created
-    ]
+    data = [RepairAttachmentResponse.model_validate(a).model_dump(mode="json") for a in created]
     return json_response({"reply": "done", "data": data, "total": len(data)}, 201)
 
 
@@ -300,9 +300,7 @@ def api_upload_repair_attachments(repair_id):
 # ---------------------------------------------------------------------------
 
 
-@attachments_bp.route(
-    "/repairs/<int:repair_id>/attachments/<int:attachment_id>", methods=["GET"]
-)
+@attachments_bp.route("/repairs/<int:repair_id>/attachments/<int:attachment_id>", methods=["GET"])
 def api_get_repair_attachment(repair_id, attachment_id):
     """
     Download / serve a single attachment file
@@ -327,9 +325,7 @@ def api_get_repair_attachment(repair_id, attachment_id):
       500:
         description: Internal Server Error
     """
-    attachment = RepairAttachment.query.filter_by(
-        id=attachment_id, repair_id=repair_id
-    ).first()
+    attachment = RepairAttachment.query.filter_by(id=attachment_id, repair_id=repair_id).first()
     if not attachment:
         return error_response("Attachment not found", 404)
 
@@ -389,9 +385,7 @@ def api_delete_repair_attachment(repair_id, attachment_id):
       500:
         description: Internal Server Error
     """
-    attachment = RepairAttachment.query.filter_by(
-        id=attachment_id, repair_id=repair_id
-    ).first()
+    attachment = RepairAttachment.query.filter_by(id=attachment_id, repair_id=repair_id).first()
     if not attachment:
         return error_response("Attachment not found", 404)
     if attachment.attachment_type in {"disclaimer", "cancellation"}:

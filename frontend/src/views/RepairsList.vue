@@ -41,7 +41,12 @@
     <!-- Customer filter indicator -->
     <v-row v-if="customerFilter" class="mb-2">
       <v-col cols="auto">
-        <v-chip closable color="primary" prepend-icon="mdi-account" @click:close="clearCustomerFilter">
+        <v-chip
+          closable
+          color="primary"
+          prepend-icon="mdi-account"
+          @click:close="clearCustomerFilter"
+        >
           {{ customerFilter.name }}
         </v-chip>
       </v-col>
@@ -69,7 +74,11 @@
                 <RepairNumber :id="item.id" :status="item.status" :size="40" />
                 <div class="flex-grow-1 app-mobile-row__body">
                   <div class="text-title-medium">{{ item.geraet_art }}</div>
-                  <RepairMeta :status="item.status" :category="item.repair_type?.name" class="my-1" />
+                  <RepairMeta
+                    :status="item.status"
+                    :category="item.repair_type?.name"
+                    class="my-1"
+                  />
                   <div
                     v-if="repairHandoverEnabled && isClosedRepairStatus(item.status)"
                     class="text-body-small mt-1"
@@ -86,7 +95,9 @@
                   </div>
                   <div class="text-body-small text-medium-emphasis mt-1">
                     Angenommen am {{ formatDate(item.datum) }}
-                    <template v-if="item.closed_at"> · abgeschlossen {{ formatDate(item.closed_at) }}</template>
+                    <template v-if="item.closed_at">
+                      · abgeschlossen {{ formatDate(item.closed_at) }}</template
+                    >
                   </div>
                 </div>
                 <v-menu v-if="labelPrinterEnabled || authStore.isAdmin" location="bottom end">
@@ -179,14 +190,22 @@
             primary-label="Öffnen"
             primary-icon="mdi-open-in-new"
             :has-secondary="labelPrinterEnabled || authStore.isAdmin"
-            @primary="editRepair(item)">
+            @primary="editRepair(item)"
+          >
             <template v-if="labelPrinterEnabled || authStore.isAdmin" #secondary>
               <v-list-item
-v-if="labelPrinterEnabled" prepend-icon="mdi-printer" title="Etikett drucken"
-                @click="printLabel(item.id)" />
+                v-if="labelPrinterEnabled"
+                prepend-icon="mdi-printer"
+                title="Etikett drucken"
+                @click="printLabel(item.id)"
+              />
               <v-list-item
-v-if="authStore.isAdmin" prepend-icon="mdi-delete" title="Löschen"
-                base-color="error" @click="deleteRepair(item.id)" />
+                v-if="authStore.isAdmin"
+                prepend-icon="mdi-delete"
+                title="Löschen"
+                base-color="error"
+                @click="deleteRepair(item.id)"
+              />
             </template>
           </TableRowActions>
         </template>
@@ -196,7 +215,11 @@ v-if="authStore.isAdmin" prepend-icon="mdi-delete" title="Löschen"
         </template>
 
         <template #no-data>
-          <v-empty-state icon="mdi-clipboard-search-outline" title="Keine Reparaturen gefunden" size="56" />
+          <v-empty-state
+            icon="mdi-clipboard-search-outline"
+            title="Keine Reparaturen gefunden"
+            size="56"
+          />
         </template>
       </v-data-table>
     </v-card>
@@ -259,7 +282,6 @@ const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
 const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const { printLabel } = usePrintLabel()
 
-
 const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'closed' | 'all'>('open')
 const search = ref('')
 const customerFilter = ref<{ id: number; name: string } | null>(null)
@@ -310,9 +332,7 @@ const headers = computed(() => [
   { title: 'Reparateur', key: 'user', sortable: false },
   { title: 'Kategorie', key: 'repair_type', sortable: false },
   { title: 'Abschlussgrund', key: 'status_detail', sortable: true },
-  ...(repairHandoverEnabled.value
-    ? [{ title: 'Übergabe', key: 'handover', sortable: false }]
-    : []),
+  ...(repairHandoverEnabled.value ? [{ title: 'Übergabe', key: 'handover', sortable: false }] : []),
   { title: 'Dauer', key: 'reparatur_dauer', sortable: true },
   { title: 'Angenommen', key: 'datum', sortable: true },
   { title: 'Abgeschlossen', key: 'closed_at', sortable: true },

@@ -121,9 +121,7 @@ def test_invalid_status_or_detail_is_rejected(helper_client, helper_user, payloa
     repair_id = _create_repair(helper_client)
     _put_in_state(repair_id, "In Bearbeitung", helper_user.id)
 
-    resp = helper_client.put(
-        f"/api/repairs/{repair_id}", json={"reparatur_besch": "x", **payload}
-    )
+    resp = helper_client.put(f"/api/repairs/{repair_id}", json={"reparatur_besch": "x", **payload})
 
     assert resp.status_code == 400
     assert db.session.get(Repair, repair_id).status == "In Bearbeitung"

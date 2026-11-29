@@ -18,7 +18,9 @@ export function useCameraStream(videoEl: Ref<HTMLVideoElement | null>) {
   // Invalidates a pending getUserMedia() when stop() runs before it resolves
   let startToken = 0
 
-  async function start(constraints: MediaStreamConstraints = DEFAULT_CONSTRAINTS): Promise<boolean> {
+  async function start(
+    constraints: MediaStreamConstraints = DEFAULT_CONSTRAINTS
+  ): Promise<boolean> {
     stop()
     const token = ++startToken
     permissionDenied.value = false

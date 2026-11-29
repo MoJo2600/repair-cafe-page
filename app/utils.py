@@ -30,8 +30,7 @@ def pydantic_to_swagger(model: Type[BaseModel]) -> dict:
 
     if "properties" in schema:
         for field_name, field_info in schema["properties"].items():
-            swagger_schema["properties"][field_name] = _convert_field_schema(
-                field_info)
+            swagger_schema["properties"][field_name] = _convert_field_schema(field_info)
 
     return swagger_schema
 

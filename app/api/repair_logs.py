@@ -2,9 +2,9 @@
 Repair Logs API endpoints for tracking work sessions.
 """
 
-
 from flask import Blueprint
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import forbidden, may_delete
 from app.extensions import db
 from app.models import Repair, RepairLog
@@ -14,8 +14,6 @@ from app.schemas import (
     RepairLogUpdate,
 )
 from app.validation import validate_request
-from app.api.responses import error_response, json_response
-
 
 repair_logs_bp = Blueprint("repair_logs", __name__)
 
@@ -51,16 +49,11 @@ def api_list_repair_logs(repair_id):
 
     # Get all logs for this repair
     logs = (
-        RepairLog.query.filter_by(repair_id=repair_id)
-        .order_by(RepairLog.created_at.desc())
-        .all()
+        RepairLog.query.filter_by(repair_id=repair_id).order_by(RepairLog.created_at.desc()).all()
     )
 
     # Serialize using Pydantic
-    logs_list = [
-        RepairLogResponse.model_validate(log).model_dump(mode="json")
-        for log in logs
-    ]
+    logs_list = [RepairLogResponse.model_validate(log).model_dump(mode="json") for log in logs]
 
     return json_response({"reply": "done", "data": logs_list, "total": len(logs_list)})
 
@@ -134,9 +127,7 @@ def api_create_repair_log(validated_data, repair_id):
 def increment_repair_duration(repair_id, repair, new_log):
     if new_log.reparatur_dauer:
         repair.reparatur_dauer = (repair.reparatur_dauer or 0) + new_log.reparatur_dauer
-        Repair.query.filter_by(id=repair_id).update(
-            {"reparatur_dauer": repair.reparatur_dauer}
-        )
+        Repair.query.filter_by(id=repair_id).update({"reparatur_dauer": repair.reparatur_dauer})
 
 
 @repair_logs_bp.route("/repairs/<int:repair_id>/logs/<int:log_id>", methods=["GET"])
@@ -225,12 +216,8 @@ def api_update_repair_log(validated_data, repair_id, log_id):
     if new_duration != old_duration:
         repair = Repair.query.get(repair_id)
         if repair:
-            repair.reparatur_dauer = (
-                (repair.reparatur_dauer or 0) - old_duration + new_duration
-            )
-            Repair.query.filter_by(id=repair_id).update(
-                {"reparatur_dauer": repair.reparatur_dauer}
-            )
+            repair.reparatur_dauer = (repair.reparatur_dauer or 0) - old_duration + new_duration
+            Repair.query.filter_by(id=repair_id).update({"reparatur_dauer": repair.reparatur_dauer})
 
     db.session.commit()
 
@@ -277,12 +264,9 @@ def api_delete_repair_log(repair_id, log_id):
     if log.reparatur_dauer:
         repair = Repair.query.get(repair_id)
         if repair:
-            repair.reparatur_dauer = max(
-                0, (repair.reparatur_dauer or 0) - log.reparatur_dauer
-            )
+            repair.reparatur_dauer = max(0, (repair.reparatur_dauer or 0) - log.reparatur_dauer)
 
     db.session.delete(log)
     db.session.commit()
 
     return json_response({"reply": "done", "message": "Repair log deleted successfully"})
-

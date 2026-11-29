@@ -22,20 +22,14 @@ def upgrade():
         sa.Column("title", sa.String(200), nullable=False),
         sa.Column("role", sa.String(30), nullable=False, unique=True),
         sa.Column("active_version_id", sa.Integer(), nullable=True),
-        sa.Column(
-            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
-        ),
-        sa.Column(
-            "updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
-        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
+        sa.Column("updated_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
         sa.CheckConstraint(
             "role IN ('disclaimer', 'cancellation')",
             name="ck_document_templates_role",
         ),
     )
-    op.create_index(
-        "ix_document_templates_role", "document_templates", ["role"], unique=True
-    )
+    op.create_index("ix_document_templates_role", "document_templates", ["role"], unique=True)
     op.create_table(
         "document_template_versions",
         sa.Column("id", sa.Integer(), primary_key=True, autoincrement=True),
@@ -48,9 +42,7 @@ def upgrade():
         sa.Column("version_number", sa.Integer(), nullable=False),
         sa.Column("html", sa.Text(), nullable=False),
         sa.Column("published_at", sa.DateTime(), nullable=True),
-        sa.Column(
-            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
-        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
         sa.Column(
             "created_by_id",
             sa.Integer(),
@@ -146,9 +138,7 @@ def upgrade():
     op.execute("UPDATE document_templates SET active_version_id = 2 WHERE id = 2")
 
     with op.batch_alter_table("repair_attachments") as batch_op:
-        batch_op.add_column(
-            sa.Column("template_version_id", sa.Integer(), nullable=True)
-        )
+        batch_op.add_column(sa.Column("template_version_id", sa.Integer(), nullable=True))
         batch_op.create_foreign_key(
             "fk_repair_attachments_template_version",
             "document_template_versions",
@@ -188,14 +178,10 @@ def downgrade():
         table_name="repair_attachments",
     )
     with op.batch_alter_table("repair_attachments") as batch_op:
-        batch_op.drop_constraint(
-            "fk_repair_attachments_template_version", type_="foreignkey"
-        )
+        batch_op.drop_constraint("fk_repair_attachments_template_version", type_="foreignkey")
         batch_op.drop_column("template_version_id")
     with op.batch_alter_table("document_templates") as batch_op:
-        batch_op.drop_constraint(
-            "fk_document_templates_active_version", type_="foreignkey"
-        )
+        batch_op.drop_constraint("fk_document_templates_active_version", type_="foreignkey")
     op.drop_index(
         "ix_document_template_versions_template_id",
         table_name="document_template_versions",

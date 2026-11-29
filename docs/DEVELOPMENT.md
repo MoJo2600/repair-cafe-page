@@ -247,17 +247,33 @@ same Python and Node versions as the Docker images:
 
 | Job | Checks |
 |---|---|
-| backend | `pytest app/tests`; `frontend/openapi.json` matches `scripts/dump_openapi_spec.py` |
-| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; `pnpm test`; eslint; `pnpm build` |
+| backend | black and isort (`pyproject.toml`); `pytest app/tests`; `frontend/openapi.json` matches `scripts/dump_openapi_spec.py` |
+| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; `pnpm test`; eslint; `pnpm format:check` (Prettier); `pnpm build` |
 | audit-backend / audit-frontend | `pip-audit`, `pnpm audit --prod` for known vulnerabilities |
 
 Before pushing:
 
 ```bash
+black app scripts wsgi.py && isort app scripts wsgi.py
 python -m pytest app/tests
 python scripts/dump_openapi_spec.py && (cd frontend && pnpm generate-api)
-(cd frontend && pnpm type-check && pnpm test && pnpm exec eslint src --quiet)
+(cd frontend && pnpm type-check && pnpm test && pnpm exec eslint src --quiet && pnpm format:check)
 ```
+
+### Formatting and linting in VS Code
+
+The backend is formatted with black and isort (settings in `pyproject.toml`, versions
+pinned in `app/requirements-dev.txt` together with pytest; install with
+`pip install -r app/requirements-dev.txt`). VS Code runs both on save through the
+black and isort extensions, CI checks them.
+
+The frontend has one set of rules: Prettier formats (`frontend/.prettierrc`), ESLint
+checks (`frontend/eslint.config.js`, with formatting rules left to Prettier). VS Code
+uses the same rules through `.vscode/settings.json` and `repaircafe.code-workspace`:
+Prettier formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save and ESLint applies its fixes,
+so saving gives the same result as `pnpm format` and `pnpm lint`. This needs the
+extensions in `.vscode/extensions.json` (Vue, ESLint, Prettier, EditorConfig). Generated
+files (`src/api/generated`, `openapi.json`) are excluded in `frontend/.prettierignore`.
 
 ## Releases
 

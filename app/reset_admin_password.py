@@ -54,7 +54,9 @@ def reset_admin_password(username: str, password: str) -> bool:
         )
         db.session.add(user)
     elif user.oidc_sub:
-        raise ResetError(f"'{username}' is an SSO account; its password is managed by the identity provider")
+        raise ResetError(
+            f"'{username}' is an SSO account; its password is managed by the identity provider"
+        )
     elif not user.is_admin:
         raise ResetError(f"'{username}' is not an admin account")
 

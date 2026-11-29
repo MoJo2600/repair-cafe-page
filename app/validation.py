@@ -17,10 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 def _validation_error_response(error: ValidationError) -> Response:
-    details = [
-        f"{' -> '.join(str(x) for x in err['loc'])}: {err['msg']}"
-        for err in error.errors()
-    ]
+    details = [f"{' -> '.join(str(x) for x in err['loc'])}: {err['msg']}" for err in error.errors()]
     return error_response("Validation failed", 400, details=details)
 
 

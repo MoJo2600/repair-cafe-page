@@ -4,11 +4,11 @@ Setup-style stores (`defineStore('id', () => { … })`). Types come from the gen
 API client (`@/api/types`, see [`../api/API_TYPES.md`](../api/API_TYPES.md)); all
 requests go through `api` from `@/api/client`.
 
-| Store | File | Holds |
-|---|---|---|
-| `useAuthStore` | `authStore.ts` | current user, admin flag, PIN session (locked, auto-lock, idle timeout), login / logout / lock / unlock |
-| `useRepairStore` | `repairStore.ts` | the repair list, auto-refresh, status actions |
-| `useUserStore` | `userStore.ts` | users for assignee selects (`userOptions`), loaded once |
+| Store            | File             | Holds                                                                                                                                                                                                                     |
+| ---------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useAuthStore`   | `authStore.ts`   | current user, admin flag, PIN session (locked, auto-lock, idle timeout), login / logout / lock / unlock                                                                                                                   |
+| `useRepairStore` | `repairStore.ts` | the repair list, auto-refresh, status actions                                                                                                                                                                             |
+| `useUserStore`   | `userStore.ts`   | users for assignee selects (`userOptions`), loaded once                                                                                                                                                                   |
 | `useConfigStore` | `configStore.ts` | feature flags (`labelPrinterEnabled`, `repairHandoverEnabled`) and dropdown values (`repairTypes`), loaded once via `loadFeatures()` / `loadDropdowns()`; cleared on lock / user change and after an admin saves settings |
 
 Pure status rules (allowed transitions, detail values, colors) are not in a store but
@@ -40,7 +40,7 @@ const repairStore = useRepairStore()
 
 onMounted(async () => {
   await repairStore.fetchRepairs()
-  repairStore.startAutoRefresh()                  // background refresh every 10 s
+  repairStore.startAutoRefresh() // background refresh every 10 s
 })
 onUnmounted(() => repairStore.stopAutoRefresh())
 
@@ -59,14 +59,14 @@ repair with the lowest ID).
 
 **Actions:**
 
-| Action | Does |
-|---|---|
-| `fetchRepairs(showLoading = true)` | load the list; responses of older fetches are ignored |
+| Action                                     | Does                                                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `fetchRepairs(showLoading = true)`         | load the list; responses of older fetches are ignored                                                 |
 | `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the 10 s background refresh (skipped while the tab is hidden, caught up when it returns) |
-| `clear()` | reset everything (logout, user change) |
-| `transitionRepairStatus(input)` | status change with client-side checks (allowed transition, assignee required) |
-| `completeSuccessfulRepair(input)` | → Repariert with description and duration |
-| `completeFailedRepair(input)` | → Nicht Repariert with detail and reason |
+| `clear()`                                  | reset everything (logout, user change)                                                                |
+| `transitionRepairStatus(input)`            | status change with client-side checks (allowed transition, assignee required)                         |
+| `completeSuccessfulRepair(input)`          | → Repariert with description and duration                                                             |
+| `completeFailedRepair(input)`              | → Nicht Repariert with detail and reason                                                              |
 
 The status actions return the repair as the server stored it; use that instead of
 patching the local copy. The backend checks the same rules again, applies the side

@@ -124,7 +124,11 @@ def test_attachments_unified_log_link_svg_blocked_and_delete_cleanup(
     svg_resp = helper_client.post(
         f"/api/repairs/{repair_id}/attachments",
         data={
-            "files": (io.BytesIO(b"<svg><script>alert(1)</script></svg>"), "xss.svg", "image/svg+xml"),
+            "files": (
+                io.BytesIO(b"<svg><script>alert(1)</script></svg>"),
+                "xss.svg",
+                "image/svg+xml",
+            ),
             "attachment_type": "log_entry",
             "log_id": str(log_id),
         },

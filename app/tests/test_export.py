@@ -20,9 +20,7 @@ def test_xlsx_export_download(helper_client):
     resp = helper_client.get("/api/export")
 
     assert resp.status_code == 200
-    assert resp.mimetype == (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    )
+    assert resp.mimetype == ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     sheet = load_workbook(io.BytesIO(resp.data)).active
     rows = list(sheet.iter_rows(values_only=True))
     header, first = rows[0], rows[1]

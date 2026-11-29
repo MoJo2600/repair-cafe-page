@@ -69,11 +69,14 @@ async function save() {
 
   saving.value = true
   try {
-    const response = await api.updateRepairLog({ repairId: repairId, logId: log.id }, {
-      user_id: userId.value ?? undefined,
-      reparatur_besch: description.value,
-      reparatur_dauer: duration.value ?? 0,
-    })
+    const response = await api.updateRepairLog(
+      { repairId: repairId, logId: log.id },
+      {
+        user_id: userId.value ?? undefined,
+        reparatur_besch: description.value,
+        reparatur_dauer: duration.value ?? 0,
+      }
+    )
     if (response.reply === 'done') {
       toast.success('Logeintrag aktualisiert')
       open.value = false
@@ -190,8 +193,8 @@ async function remove() {
       :loading="deleting"
       @confirm="remove"
     >
-      Soll dieser Logeintrag wirklich gelöscht werden? Diese Aktion kann nicht rückgängig
-      gemacht werden.
+      Soll dieser Logeintrag wirklich gelöscht werden? Diese Aktion kann nicht rückgängig gemacht
+      werden.
     </ConfirmDialog>
   </ResponsiveDialog>
 </template>

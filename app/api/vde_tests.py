@@ -2,9 +2,9 @@
 VDE Tests API endpoints for electrical safety testing.
 """
 
-
 from flask import Blueprint, Response
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api
 from app.extensions import db
 from app.models import Repair, User, VdeTest
@@ -15,7 +15,6 @@ from app.schemas import (
 )
 from app.services.vde_pdf_service import generate_vde_pdf
 from app.validation import parse_request
-from app.api.responses import error_response, json_response
 
 vde_tests_bp = Blueprint("vde_tests", __name__)
 
@@ -50,17 +49,10 @@ def api_list_vde_tests(repair_id):
         return error_response("Repair not found", 404)
 
     # Get all VDE tests for this repair
-    tests = (
-        VdeTest.query.filter_by(repair_id=repair_id)
-        .order_by(VdeTest.created_at.desc())
-        .all()
-    )
+    tests = VdeTest.query.filter_by(repair_id=repair_id).order_by(VdeTest.created_at.desc()).all()
 
     # Serialize using Pydantic
-    tests_list = [
-        VdeTestResponse.model_validate(test).model_dump(mode="json")
-        for test in tests
-    ]
+    tests_list = [VdeTestResponse.model_validate(test).model_dump(mode="json") for test in tests]
 
     return json_response({"reply": "done", "data": tests_list, "total": len(tests_list)})
 
@@ -178,9 +170,7 @@ def api_get_vde_test(repair_id, test_id):
     return json_response({"reply": "done", "data": test_response})
 
 
-@vde_tests_bp.route(
-    "/repairs/<int:repair_id>/vde-tests/<int:test_id>/pdf", methods=["GET"]
-)
+@vde_tests_bp.route("/repairs/<int:repair_id>/vde-tests/<int:test_id>/pdf", methods=["GET"])
 @login_required_api
 def api_get_vde_test_pdf(repair_id, test_id):
     """Download a VDE Prüfprotokoll as PDF for the given test.

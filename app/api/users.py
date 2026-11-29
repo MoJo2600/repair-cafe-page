@@ -2,16 +2,15 @@
 Users API endpoints (Reparateur accounts).
 """
 
-
 from flask import Blueprint
 from werkzeug.security import generate_password_hash
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import User
 from app.schemas import UserCreate, UserResponse, UserUpdate
 from app.validation import parse_request
-from app.api.responses import error_response, json_response
 
 users_bp = Blueprint("users", __name__)
 
@@ -162,9 +161,7 @@ def api_update_user(user_id):
         return err
 
     if body.username is not None:
-        if User.query.filter(
-            User.username == body.username, User.id != user_id
-        ).first():
+        if User.query.filter(User.username == body.username, User.id != user_id).first():
             return error_response("Username already in use", 409)
         user.username = body.username
     if body.vorname is not None:
@@ -172,9 +169,7 @@ def api_update_user(user_id):
     if body.nachname is not None:
         user.nachname = body.nachname
     if body.email is not None:
-        conflict = User.query.filter(
-            User.email == body.email, User.id != user_id
-        ).first()
+        conflict = User.query.filter(User.email == body.email, User.id != user_id).first()
         if conflict:
             return error_response("Email already in use", 409)
         user.email = body.email

@@ -74,7 +74,12 @@ function subtitle(item: SettingResponse): string {
       </template>
     </v-data-table>
     <v-list v-else lines="two">
-      <v-list-item v-for="item in items" :key="item.id" :title="item.name" :subtitle="subtitle(item)">
+      <v-list-item
+        v-for="item in items"
+        :key="item.id"
+        :title="item.name"
+        :subtitle="subtitle(item)"
+      >
         <template #prepend>
           <v-icon
             :icon="item.is_active ? 'mdi-check-circle' : 'mdi-cancel'"

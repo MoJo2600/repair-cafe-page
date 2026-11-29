@@ -11,10 +11,7 @@ from alembic.operations import Operations
 def test_document_template_migration_upgrades_and_downgrades():
     engine = sa.create_engine("sqlite://")
     migration_path = (
-        Path(__file__).parents[1]
-        / "migrations"
-        / "versions"
-        / "016_document_templates.py"
+        Path(__file__).parents[1] / "migrations" / "versions" / "016_document_templates.py"
     )
     spec = importlib.util.spec_from_file_location("document_migration", migration_path)
     assert spec and spec.loader
@@ -54,10 +51,7 @@ def test_document_template_migration_upgrades_and_downgrades():
             "document_templates",
             "document_template_versions",
         }.issubset(inspector.get_table_names())
-        attachment_columns = {
-            item["name"]
-            for item in inspector.get_columns("repair_attachments")
-        }
+        attachment_columns = {item["name"] for item in inspector.get_columns("repair_attachments")}
         assert "template_version_id" in attachment_columns
         roles = connection.execute(
             sa.text("SELECT role, active_version_id FROM document_templates")
@@ -69,6 +63,5 @@ def test_document_template_migration_upgrades_and_downgrades():
         assert "document_templates" not in remaining
         assert "document_template_versions" not in remaining
         assert "template_version_id" not in {
-            item["name"]
-            for item in sa.inspect(connection).get_columns("repair_attachments")
+            item["name"] for item in sa.inspect(connection).get_columns("repair_attachments")
         }

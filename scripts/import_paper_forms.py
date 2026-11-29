@@ -46,10 +46,25 @@ from pathlib import Path
 import requests
 
 REQUIRED_COLUMNS = [
-    "pdf_file", "datum", "vorname", "nachname", "telefon", "email", "kategorie",
-    "geraet_art", "defekt_besch", "ergebnis", "status_detail", "reparatur_besch",
-    "din_pruef", "reparateure_raw", "reparateure", "dauer_min",
-    "haftung_unterschrieben", "unsicher", "notiz",
+    "pdf_file",
+    "datum",
+    "vorname",
+    "nachname",
+    "telefon",
+    "email",
+    "kategorie",
+    "geraet_art",
+    "defekt_besch",
+    "ergebnis",
+    "status_detail",
+    "reparatur_besch",
+    "din_pruef",
+    "reparateure_raw",
+    "reparateure",
+    "dauer_min",
+    "haftung_unterschrieben",
+    "unsicher",
+    "notiz",
 ]
 STATUS_DETAILS = {
     "Offen": set(),
@@ -64,6 +79,7 @@ NO = {"nein", "n", "no", "false", "0", ""}
 
 
 # ── CSV helpers ─────────────────────────────────────────────────────────────
+
 
 def read_csv(path: Path) -> list[dict]:
     with path.open(encoding="utf-8-sig", newline="") as f:
@@ -133,6 +149,7 @@ class Manifest:
 
 # ── API client ──────────────────────────────────────────────────────────────
 
+
 class Api:
     """Session-based client. Redirects are never followed: a redirect from an
     API endpoint means a proxy (e.g. Cloudflare Access) or a wrong URL."""
@@ -146,8 +163,9 @@ class Api:
         cf_id = os.environ.get("RC_CF_ACCESS_CLIENT_ID")
         cf_secret = os.environ.get("RC_CF_ACCESS_CLIENT_SECRET")
         if cf_id and cf_secret:
-            self.s.headers.update({"CF-Access-Client-Id": cf_id,
-                                   "CF-Access-Client-Secret": cf_secret})
+            self.s.headers.update(
+                {"CF-Access-Client-Id": cf_id, "CF-Access-Client-Secret": cf_secret}
+            )
         cf_cookie = os.environ.get("RC_CF_AUTHORIZATION")
         if cf_cookie:
             host = requests.utils.urlparse(base_url).hostname
@@ -156,19 +174,25 @@ class Api:
     def _check(self, resp: requests.Response, what: str) -> dict:
         if resp.is_redirect:
             location = resp.headers.get("Location", "")
-            hint = ("Cloudflare Access blockiert den Zugriff: RC_CF_AUTHORIZATION oder "
-                    "RC_CF_ACCESS_CLIENT_ID/_SECRET setzen (siehe --help)."
-                    if "cloudflareaccess.com" in location
-                    else "RC_URL prüfen (https, ohne /api).")
-            raise RuntimeError(f"{what}: Weiterleitung (HTTP {resp.status_code}) nach "
-                               f"{location[:120]} — {hint}")
+            hint = (
+                "Cloudflare Access blockiert den Zugriff: RC_CF_AUTHORIZATION oder "
+                "RC_CF_ACCESS_CLIENT_ID/_SECRET setzen (siehe --help)."
+                if "cloudflareaccess.com" in location
+                else "RC_URL prüfen (https, ohne /api)."
+            )
+            raise RuntimeError(
+                f"{what}: Weiterleitung (HTTP {resp.status_code}) nach "
+                f"{location[:120]} — {hint}"
+            )
         if resp.status_code >= 400:
             raise RuntimeError(f"{what}: HTTP {resp.status_code} {resp.text[:300]}")
         if not resp.content:
             return {}
         if "json" not in resp.headers.get("Content-Type", ""):
-            raise RuntimeError(f"{what}: keine JSON-Antwort (HTTP {resp.status_code}, "
-                               f"{resp.headers.get('Content-Type')}): {resp.text[:200]!r}")
+            raise RuntimeError(
+                f"{what}: keine JSON-Antwort (HTTP {resp.status_code}, "
+                f"{resp.headers.get('Content-Type')}): {resp.text[:200]!r}"
+            )
         return resp.json()
 
     def _req(self, method: str, path: str, what: str, **kw) -> dict:
@@ -189,11 +213,13 @@ class Api:
 
     def upload_pdf(self, path: str, pdf: Path):
         with pdf.open("rb") as f:
-            return self._req("POST", path, f"POST {path}",
-                             files={"file": (pdf.name, f, "application/pdf")})
+            return self._req(
+                "POST", path, f"POST {path}", files={"file": (pdf.name, f, "application/pdf")}
+            )
 
 
 # ── Validation ──────────────────────────────────────────────────────────────
+
 
 def validate(rows, keys, repairer_map, repair_types, user_ids, pdf_dir):
     """Return (errors, warnings, prepared rows)."""
@@ -221,8 +247,15 @@ def validate(rows, keys, repairer_map, repair_types, user_ids, pdf_dir):
                 errors.append(f"{where}: {field} fehlt (ggf. '-' eintragen)")
         if not row["geraet_art"]:
             errors.append(f"{where}: geraet_art fehlt (ggf. 'Unbekannt')")
-        for field, limit in (("geraet_art", 100), ("defekt_besch", 400), ("reparatur_besch", 400),
-                             ("telefon", 40), ("email", 100), ("vorname", 100), ("nachname", 100)):
+        for field, limit in (
+            ("geraet_art", 100),
+            ("defekt_besch", 400),
+            ("reparatur_besch", 400),
+            ("telefon", 40),
+            ("email", 100),
+            ("vorname", 100),
+            ("nachname", 100),
+        ):
             if len(row[field]) > limit:
                 errors.append(f"{where}: {field} länger als {limit} Zeichen")
         if row["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", row["email"]):
@@ -230,18 +263,24 @@ def validate(rows, keys, repairer_map, repair_types, user_ids, pdf_dir):
 
         rt = repair_types.get(row["kategorie"].lower())
         if rt is None:
-            errors.append(f"{where}: kategorie '{row['kategorie']}' unbekannt "
-                          f"(erlaubt: {', '.join(sorted(repair_types))})")
+            errors.append(
+                f"{where}: kategorie '{row['kategorie']}' unbekannt "
+                f"(erlaubt: {', '.join(sorted(repair_types))})"
+            )
         p["repair_type_id"] = rt
 
         ergebnis = row["ergebnis"]
         if ergebnis not in STATUS_DETAILS:
             errors.append(f"{where}: ergebnis muss Repariert, Nicht Repariert oder Offen sein")
         elif row["status_detail"] and row["status_detail"] not in STATUS_DETAILS[ergebnis]:
-            errors.append(f"{where}: status_detail '{row['status_detail']}' passt nicht zu {ergebnis}")
+            errors.append(
+                f"{where}: status_detail '{row['status_detail']}' passt nicht zu {ergebnis}"
+            )
         elif ergebnis == "Nicht Repariert" and not row["status_detail"]:
-            errors.append(f"{where}: Nicht Repariert braucht status_detail "
-                          "(Nicht moeglich / Abbruch / Wartezeit zu lang)")
+            errors.append(
+                f"{where}: Nicht Repariert braucht status_detail "
+                "(Nicht moeglich / Abbruch / Wartezeit zu lang)"
+            )
 
         users = []
         names = split_names(row["reparateure"])
@@ -270,8 +309,10 @@ def validate(rows, keys, repairer_map, repair_types, user_ids, pdf_dir):
         p["pdf"] = pdf
 
         if row["unsicher"]:
-            errors.append(f"{where}: Spalte 'unsicher' ist nicht leer ({row['unsicher']}) — "
-                          "prüfen und leeren")
+            errors.append(
+                f"{where}: Spalte 'unsicher' ist nicht leer ({row['unsicher']}) — "
+                "prüfen und leeren"
+            )
         p["row"] = row
         prepared.append(p)
     return errors, warnings, prepared
@@ -279,14 +320,18 @@ def validate(rows, keys, repairer_map, repair_types, user_ids, pdf_dir):
 
 # ── Import ──────────────────────────────────────────────────────────────────
 
+
 def find_customer(api: Api, cache: dict, row: dict) -> int | None:
     name_key = (row["vorname"].lower(), row["nachname"].lower())
     if name_key in cache:
         return cache[name_key]
     hits = api.get("/customers/search", q=row["nachname"]).get("data", [])
-    exact = [c for c in hits
-             if (c.get("vorname") or "").lower() == name_key[0]
-             and (c.get("nachname") or "").lower() == name_key[1]]
+    exact = [
+        c
+        for c in hits
+        if (c.get("vorname") or "").lower() == name_key[0]
+        and (c.get("nachname") or "").lower() == name_key[1]
+    ]
     if not exact:
         return None
     digits = re.sub(r"\D", "", row["telefon"])
@@ -322,8 +367,9 @@ def import_row(api: Api, p: dict, manifest: Manifest, customers: dict) -> None:
         rid = str(res["id"])
         new_cid = res.get("data", {}).get("customer_id")
         customers[(row["vorname"].lower(), row["nachname"].lower())] = new_cid
-        entry.update(repair_id=rid, step="created",
-                     new_customer_id="" if customer_id else str(new_cid or ""))
+        entry.update(
+            repair_id=rid, step="created", new_customer_id="" if customer_id else str(new_cid or "")
+        )
         manifest.save(entry)
 
     if done <= STEPS.index("disclaimer"):
@@ -351,12 +397,15 @@ def import_row(api: Api, p: dict, manifest: Manifest, customers: dict) -> None:
             besch = text
             if i == 0 and row["reparateure_raw"]:
                 besch = f"{text} [Papierzettel – Repariert von: {row['reparateure_raw']}]"
-            api.post(f"/repairs/{rid}/logs", {
-                "repair_id": int(rid),
-                "user_id": uid,
-                "reparatur_dauer": p["dauer"] if i == 0 else 0,
-                "reparatur_besch": besch[:400],
-            })
+            api.post(
+                f"/repairs/{rid}/logs",
+                {
+                    "repair_id": int(rid),
+                    "user_id": uid,
+                    "reparatur_dauer": p["dauer"] if i == 0 else 0,
+                    "reparatur_besch": besch[:400],
+                },
+            )
         entry["step"] = "logs"
         manifest.save(entry)
 
@@ -372,7 +421,9 @@ def import_row(api: Api, p: dict, manifest: Manifest, customers: dict) -> None:
 
 def write_fix_sql(manifest: Manifest, path: Path) -> None:
     ids = sorted(int(e["repair_id"]) for e in manifest.rows.values() if e["repair_id"])
-    cids = sorted({int(e["new_customer_id"]) for e in manifest.rows.values() if e["new_customer_id"]})
+    cids = sorted(
+        {int(e["new_customer_id"]) for e in manifest.rows.values() if e["new_customer_id"]}
+    )
     if not ids:
         return
     id_list = ", ".join(map(str, ids))
@@ -399,18 +450,25 @@ def write_fix_sql(manifest: Manifest, path: Path) -> None:
         ]
     path.write_text("\n".join(sql) + "\n", encoding="utf-8")
     print(f"→ {path} geschrieben ({len(ids)} Reparaturen). Ausführen mit:")
-    print(f"  docker compose exec -T db sh -c 'mariadb -u root -p\"$MYSQL_ROOT_PASSWORD\" "
-          f"\"$MYSQL_DATABASE\"' < {path}")
+    print(
+        f'  docker compose exec -T db sh -c \'mariadb -u root -p"$MYSQL_ROOT_PASSWORD" '
+        f'"$MYSQL_DATABASE"\' < {path}'
+    )
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--csv", type=Path, default=Path("tmp/import/repairs.csv"))
     ap.add_argument("--repairers", type=Path, default=Path("tmp/import/repairers.csv"))
     ap.add_argument("--pdf-dir", type=Path, default=Path("tmp"))
     ap.add_argument("--check", action="store_true", help="only validate, write nothing")
-    ap.add_argument("--offline", action="store_true",
-                    help="with --check: skip server lookups (categories/users not verified)")
+    ap.add_argument(
+        "--offline",
+        action="store_true",
+        help="with --check: skip server lookups (categories/users not verified)",
+    )
     ap.add_argument("--limit", type=int, default=0, help="import at most N not yet finished rows")
     args = ap.parse_args()
 
@@ -423,13 +481,29 @@ def main() -> int:
 
     api = None
     if args.offline:
-        repair_types = {k: 0 for k in ("audio", "elektro", "fahrrad", "möbel", "pc", "spielzeug",
-                                       "schleifarbeiten", "telekom", "textil", "video", "sonstiges")}
+        repair_types = {
+            k: 0
+            for k in (
+                "audio",
+                "elektro",
+                "fahrrad",
+                "möbel",
+                "pc",
+                "spielzeug",
+                "schleifarbeiten",
+                "telekom",
+                "textil",
+                "video",
+                "sonstiges",
+            )
+        }
         user_ids = None
     else:
         url, user, pw = (os.environ.get(k) for k in ("RC_URL", "RC_USER", "RC_PASSWORD"))
         if not (url and user and pw):
-            print("RC_URL, RC_USER und RC_PASSWORD setzen (oder --check --offline).", file=sys.stderr)
+            print(
+                "RC_URL, RC_USER und RC_PASSWORD setzen (oder --check --offline).", file=sys.stderr
+            )
             return 2
         api = Api(url)
         try:
@@ -442,7 +516,9 @@ def main() -> int:
         repair_types = {s["name"].lower(): s["id"] for s in settings.get("repair_type", [])}
         user_ids = {u["id"] for u in users}
 
-    errors, warnings, prepared = validate(rows, keys, repairer_map, repair_types, user_ids, args.pdf_dir)
+    errors, warnings, prepared = validate(
+        rows, keys, repairer_map, repair_types, user_ids, args.pdf_dir
+    )
     for w in warnings:
         print("WARNUNG", w)
     for e in errors:

@@ -25,9 +25,7 @@ def upgrade():
 
     with op.batch_alter_table("repairs") as batch_op:
         batch_op.add_column(sa.Column("handed_over_at", sa.DateTime(), nullable=True))
-        batch_op.add_column(
-            sa.Column("handed_over_by_id", sa.Integer(), nullable=True)
-        )
+        batch_op.add_column(sa.Column("handed_over_by_id", sa.Integer(), nullable=True))
         batch_op.create_foreign_key(
             "fk_repairs_handed_over_by_id_users",
             "users",
@@ -36,28 +34,22 @@ def upgrade():
             ondelete="SET NULL",
         )
 
-    op.execute(
-        """
+    op.execute("""
         UPDATE repairs
         SET handed_over_at = COALESCE(closed_at, CURRENT_TIMESTAMP)
         WHERE status IN ('Repariert', 'Nicht Repariert')
-        """
-    )
-    op.execute(
-        """
+        """)
+    op.execute("""
         UPDATE repairs
         SET status_detail = NULL
         WHERE status = 'In Bearbeitung'
           AND status_detail = 'Ersatzteilbesorgung'
-        """
-    )
+        """)
 
 
 def downgrade():
     with op.batch_alter_table("repairs") as batch_op:
-        batch_op.drop_constraint(
-            "fk_repairs_handed_over_by_id_users", type_="foreignkey"
-        )
+        batch_op.drop_constraint("fk_repairs_handed_over_by_id_users", type_="foreignkey")
         batch_op.drop_column("handed_over_by_id")
         batch_op.drop_column("handed_over_at")
     op.execute("DELETE FROM app_config WHERE key = 'repair_handover_enabled'")
