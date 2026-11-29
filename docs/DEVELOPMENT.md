@@ -232,6 +232,10 @@ Conventions:
   ([`stores/README.md`](../frontend/src/stores/README.md)).
 - Confirmations before deleting or replacing something use `ConfirmDialog`, other
   dialogs `ResponsiveDialog`.
+- Icons are SVGs from `@mdi/js`, written as usual (`icon="mdi-plus"`). Only icons
+  listed in `src/plugins/icons.ts` are bundled: add a new one there (import + entry);
+  `icons.test.ts` fails for any `mdi-...` name that is missing. Browse names at
+  https://pictogrammers.com/library/mdi/.
 - Tests sit next to the code as `*.test.ts`. They mock `@/api/client` (and
   `vue-router` where needed) and run stores and composables directly, without
   mounting components.
@@ -261,7 +265,10 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 (`feat:`, `fix:`, `chore:`, …). On `main`, Release Please keeps a release PR open that
 bumps `VERSION`, `frontend/package.json` and `CHANGELOG.md`. Merging it tags the
 release and publishes multi-arch images to GHCR as `:<version>` and `:latest`. Every
-push to `main` also publishes `:dev` images. Dependabot opens dependency updates.
+push to `main` also publishes `:dev` images. Dependabot opens dependency updates weekly
+(`.github/dependabot.yml`): per ecosystem one PR for minor and patch updates and one for
+major updates. When it bumps the Python or Node base image, update `python-version` /
+`node-version` in `.github/workflows/ci.yml` in the same PR.
 
 ## AI assistant context
 

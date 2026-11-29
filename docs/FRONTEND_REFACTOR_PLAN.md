@@ -79,7 +79,7 @@ stale fetches with a revision counter.
 | **UI rework** | Workshop/touch focus (shared PC + tablets); consistent look via docs/STYLEGUIDE.md | done: overview, repair page, app shell, style guide + shared ui components applied to all pages, new repair flow, dashboard / lock screen with PIN keypad, lint rules; checked in the browser |
 | **P2 – API layer** | Item 6, item 11 (backend writes the status log); see P2 plan below | done, checked in the browser |
 | **P3 – checks** | Vitest + happy-dom in CI: status rules, repair store actions, PIN/idle lock (done). Open: dialog tests with `@vue/test-utils` (configure `server.deps.inline: ['vuetify']`); clear `any` warnings; lint rule for SFC block order | in progress |
-| **Housekeeping** | Dependabot: group frontend npm updates into one PR so the lockfile is updated once (CI already runs on Node 26 like the Docker image) | open |
+| **Housekeeping** | Dependabot groups npm and pip updates (minor+patch in one PR, majors in a second) so each lock file changes once; CI runs on Node 26 like the Docker image | done |
 | **Architecture review 2026-11** | Shared stores/composables (config, print label, confirm dialog, customer search, handover), lock redirect in one place, settings page split, lazy QR scanner and template editor, active-only polling paused in hidden tabs | done; `LogRepairWorkPage` / `CreateRepairPage` templates (wizard steps as components) still open |
 
 ## P0 changes

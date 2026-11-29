@@ -15,7 +15,7 @@
     "generate-api": "swagger-typescript-api generate -p ./openapi.json -o ./src/api/generated --modular --extract-request-params --extract-request-body --unwrap-response-data"
   },
   "dependencies": {
-    "@mdi/font": "^7.4.47",
+    "@mdi/js": "^7.4.47",
     "@tiptap/extension-text-align": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
     "@tiptap/vue-3": "^3.35.0",
