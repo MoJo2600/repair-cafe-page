@@ -9,7 +9,7 @@ import { isRepairReadyForPickup, normalizeRepairStatus } from '@/domain/repairSt
 import { errorMessage } from '@/utils/errors'
 import type { RepairListItem } from '@/api/types'
 import RepairCard from '@/components/RepairCard.vue'
-import QrScannerDialog from '@/components/QrScannerDialog.vue'
+import { useQrScanner } from '@/composables/useQrScanner'
 import CountBadge from '@/components/ui/CountBadge.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
 import RepairNumber from '@/components/ui/RepairNumber.vue'
@@ -86,7 +86,7 @@ onUnmounted(() => {
 
 // ── Start repair (assign repairer, Offen -> In Bearbeitung) ──────────────────
 const startRepairDialog = shallowRef(false)
-const scannerOpen = shallowRef(false)
+const { openScanner } = useQrScanner()
 const selectedRepair = ref<RepairListItem | null>(null)
 const startingRepair = shallowRef(false)
 const startRepairUserId = ref<number | null>(null)
@@ -181,9 +181,7 @@ async function confirmStartRepair(userId: number) {
     <v-fab v-if="!mdAndUp" icon="mdi-plus" color="success" size="large" location="bottom end" app
       aria-label="Neue Reparatur" @click="router.push('/create-repair')" />
     <v-fab v-if="!mdAndUp" class="scanner-fab" icon="mdi-qrcode-scan" color="primary" size="large" location="bottom end"
-      app aria-label="QR-Code scannen" @click="scannerOpen = true" />
-
-    <QrScannerDialog v-model="scannerOpen" />
+      app aria-label="QR-Code scannen" @click="openScanner" />
 
     <ReparateurRequiredDialog v-model="startRepairDialog" v-model:user-id="startRepairUserId" title="Reparatur starten"
       message="Für den Wechsel von 'Offen' zu 'In Bearbeitung' muss ein Reparateur angegeben werden."

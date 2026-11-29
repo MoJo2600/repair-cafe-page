@@ -56,7 +56,7 @@ message meant for the UI.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/list` | login | all repairs, each with its latest log entry |
+| GET | `/api/list` | login | all repairs, each with its latest log entry; `?active=true`: only Offen, In Bearbeitung and (with handover tracking) those waiting for pickup; `?customer_id=` filters by customer |
 | POST | `/api/repairs` | login | create (intake, optional signature) |
 | GET | `/api/repairs/by-token/<token>` | login | repair by QR token |
 | PUT | `/api/repairs/<id>` | login | update; status rules in [ARCHITECTURE.md](ARCHITECTURE.md#repair-status-model) |

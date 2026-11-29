@@ -9,10 +9,13 @@ and rolls back when a RepairRuleError is raised.
 import secrets
 from datetime import datetime, timezone
 
+from sqlalchemy import and_, or_
+
 from app.domain import repair_status
 from app.extensions import db
 from app.models import Customer, Repair, RepairLog, Setting, User
 from app.schemas import RepairCreate, RepairUpdate
+from app.services.app_config_service import is_repair_handover_enabled
 
 
 class RepairRuleError(Exception):
@@ -22,6 +25,28 @@ class RepairRuleError(Exception):
         super().__init__(message)
         self.message = message
         self.status = status
+
+
+# ---------------------------------------------------------------------------
+# Queries
+# ---------------------------------------------------------------------------
+
+
+def active_repairs_filter():
+    """
+    SQL condition for repairs the workshop still deals with: Offen and In
+    Bearbeitung, plus closed repairs waiting for pickup when handover tracking is on.
+    """
+    condition = Repair.status.in_([repair_status.OPEN, repair_status.IN_PROGRESS])
+    if is_repair_handover_enabled():
+        condition = or_(
+            condition,
+            and_(
+                Repair.status.in_(repair_status.CLOSED_STATUSES),
+                Repair.handed_over_at.is_(None),
+            ),
+        )
+    return condition
 
 
 # ---------------------------------------------------------------------------

@@ -209,7 +209,7 @@ frontend/src/
 ├── api/           client.ts (the generated client + session handling), generated/, documents.ts
 ├── components/    feature components (dialogs, cards, timeline, …)
 │   └── ui/        shared building blocks from the style guide (StatusChip, PersonLabel, …)
-├── composables/   useRepairDetail, usePinSession, usePrintLabel, useCameraStream, useToast, …
+├── composables/   useRepairDetail, usePinSession, usePrintLabel, useQrScanner, useCustomerSearch, …
 ├── domain/        repair status rules and categories
 ├── plugins/       Vuetify theme
 ├── router/        routes and the login / PIN-lock guard

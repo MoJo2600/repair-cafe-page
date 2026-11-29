@@ -70,7 +70,8 @@ export const useRepairStore = defineStore("repair", () => {
     error.value = null;
 
     try {
-      const response = await api.listRepairs();
+      // Only what the overview shows: open, in progress, waiting for pickup
+      const response = await api.listRepairs({ active: true });
       if (response.data && revision === fetchRevision) {
         repairs.value = response.data;
       }
@@ -90,13 +91,20 @@ export const useRepairStore = defineStore("repair", () => {
     if (autoRefreshInterval !== null) {
       return; // Already running
     }
-    // No loading spinner during background refreshes
+    // No loading spinner during background refreshes; hidden tabs skip them
     autoRefreshInterval = window.setInterval(() => {
-      void fetchRepairs(false);
+      if (document.visibilityState === "visible") void fetchRepairs(false);
     }, AUTO_REFRESH_INTERVAL_MS);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+  }
+
+  /** Catch up right away when the tab comes back. */
+  function refreshWhenVisible() {
+    if (document.visibilityState === "visible") void fetchRepairs(false);
   }
 
   function stopAutoRefresh() {
+    document.removeEventListener("visibilitychange", refreshWhenVisible);
     if (autoRefreshInterval !== null) {
       clearInterval(autoRefreshInterval);
       autoRefreshInterval = null;

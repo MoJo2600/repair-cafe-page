@@ -9,10 +9,10 @@ import { documentUrl } from '@/api/documents'
 import { sessionFetch } from '@/api/session'
 import type { CustomerResponse, DocumentTemplateResponse, RepairCreate } from '@/api/types'
 import { useToast } from '@/composables/useToast'
+import { useCustomerSearch } from '@/composables/useCustomerSearch'
 import { useConfigStore } from '@/stores/configStore'
 import { usePrintLabel } from '@/composables/usePrintLabel'
 import { errorMessage } from '@/utils/errors'
-import { personName } from '@/utils/person'
 import { todayApiDate } from '@/utils/date'
 import DevicePhotoCapture from '@/components/DevicePhotoCapture.vue'
 import DocumentPreview from '@/components/DocumentPreview.vue'
@@ -83,72 +83,17 @@ function onRepairTypeChange(id: number | null) {
 }
 
 // ── Customer search (step 1) ─────────────────────────────────────────────────
-const customerSearchQuery = shallowRef('')
-const customerSearchResults = ref<CustomerResponse[]>([])
-const customerSearchLoading = shallowRef(false)
-const customerMenuOpen = shallowRef(false)
+const {
+  query: customerSearchQuery,
+  results: customerSearchResults,
+  loading: customerSearchLoading,
+  menuOpen: customerMenuOpen,
+  loadAll: loadAllCustomers,
+  onSearchInput: onCustomerSearchInput,
+  reset: resetCustomerSearch,
+  itemProps: customerItemProps,
+} = useCustomerSearch()
 const selectedCustomerId = ref<number | null>(null)
-let customerSearchTimer: ReturnType<typeof setTimeout> | null = null
-let customerSearchRequest = 0
-
-async function loadAllCustomers() {
-  if (customerSearchQuery.value.length >= 2) return
-  if (customerSearchResults.value.length > 0) {
-    customerMenuOpen.value = true
-    return
-  }
-  const requestId = ++customerSearchRequest
-  customerSearchLoading.value = true
-  try {
-    const response = await api.listCustomers()
-    if (requestId === customerSearchRequest) {
-      customerSearchResults.value = response.data ?? []
-    }
-  } catch (err) {
-    if (requestId === customerSearchRequest) {
-      customerSearchResults.value = []
-      toast.error(errorMessage(err, 'Kunden konnten nicht geladen werden'))
-    }
-  } finally {
-    if (requestId === customerSearchRequest) customerSearchLoading.value = false
-  }
-  if (requestId === customerSearchRequest && customerSearchResults.value.length > 0) {
-    await nextTick()
-    customerMenuOpen.value = true
-  }
-}
-
-function onCustomerSearchInput(query: string) {
-  customerSearchQuery.value = query
-  if (customerSearchTimer) clearTimeout(customerSearchTimer)
-  const requestId = ++customerSearchRequest
-  customerSearchLoading.value = false
-  if (!query || query.length < 2) {
-    if (!query) void loadAllCustomers()
-    else customerSearchResults.value = []
-    return
-  }
-  customerSearchTimer = setTimeout(async () => {
-    customerSearchLoading.value = true
-    try {
-      const response = await api.searchCustomers({ q: query })
-      if (requestId === customerSearchRequest) customerSearchResults.value = response.data
-    } catch (err) {
-      if (requestId === customerSearchRequest) {
-        customerSearchResults.value = []
-        toast.error(errorMessage(err, 'Kunden konnten nicht gesucht werden'))
-      }
-    } finally {
-      if (requestId === customerSearchRequest) customerSearchLoading.value = false
-    }
-  }, 300)
-}
-
-const customerItemProps = (c: CustomerResponse) => ({
-  title: personName(c),
-  subtitle: [c.telefon, c.email].filter(Boolean).join(' · '),
-  prependIcon: 'mdi-account',
-})
 
 function selectCustomer(customer: CustomerResponse | null) {
   selectedCustomerId.value = customer?.id ?? null
@@ -399,8 +344,7 @@ function createAnother() {
   uploadedPdfFile.value = null
   uploadedPdfError.value = ''
   selectedCustomerId.value = null
-  customerSearchQuery.value = ''
-  customerSearchResults.value = []
+  resetCustomerSearch()
   createdRepairId.value = null
   createdRepairQrToken.value = null
   void loadActiveDisclaimer()

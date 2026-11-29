@@ -3,6 +3,8 @@
 from collections import defaultdict
 from datetime import date, timedelta
 
+from sqlalchemy import func
+
 from app.domain import repair_status
 from app.extensions import db
 from app.models import Repair
@@ -12,16 +14,18 @@ from app.schemas import RepairsTimelinePoint
 def weekly_status_timeline(days: int = 365) -> list[RepairsTimelinePoint]:
     """Repairs per ISO calendar week (German "KW") and status, by intake date."""
     cutoff = date.today() - timedelta(days=days)
+    # Counted per day in SQL (at most one row per day and status), grouped into
+    # ISO weeks in Python: database-agnostic and correct at year boundaries
     rows = (
-        db.session.query(Repair.datum, Repair.status)
+        db.session.query(Repair.datum, Repair.status, func.count(Repair.id))
         .filter(Repair.datum >= cutoff)
+        .group_by(Repair.datum, Repair.status)
         .all()
     )
-    # Grouped in Python: database-agnostic and correct at year boundaries
     counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    for row in rows:
-        iso_year, iso_week, _ = row.datum.isocalendar()
-        counts[f"{iso_year}-{iso_week:02d}"][row.status] += 1
+    for day, status, count in rows:
+        iso_year, iso_week, _ = day.isocalendar()
+        counts[f"{iso_year}-{iso_week:02d}"][status] += count
 
     points = []
     for week_key in sorted(counts):

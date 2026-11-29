@@ -175,7 +175,9 @@ class Repair(db.Model):
     repair_type_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("settings.id", ondelete="SET NULL"), nullable=True
     )
-    datum: Mapped[date] = mapped_column(db.Date, nullable=False, default=datetime.today)
+    datum: Mapped[date] = mapped_column(
+        db.Date, nullable=False, default=datetime.today, index=True
+    )
     geraet_art: Mapped[str] = mapped_column(db.String(100), nullable=False)
     defekt_besch: Mapped[Optional[str]] = mapped_column(db.String(400))
     unterschrift_haft: Mapped[Optional[bool]] = mapped_column(db.Boolean)
@@ -189,7 +191,9 @@ class Repair(db.Model):
     reparatur_dauer: Mapped[Optional[int]] = mapped_column(
         db.SmallInteger, default=0, server_default="0"
     )
-    status: Mapped[str] = mapped_column(db.String(20), nullable=False, default=OPEN)
+    status: Mapped[str] = mapped_column(
+        db.String(20), nullable=False, default=OPEN, index=True
+    )
     closed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_by_id: Mapped[Optional[int]] = mapped_column(

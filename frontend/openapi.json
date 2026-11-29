@@ -3600,6 +3600,13 @@
             "name": "customer_id",
             "required": false,
             "type": "integer"
+          },
+          {
+            "description": "Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over",
+            "in": "query",
+            "name": "active",
+            "required": false,
+            "type": "boolean"
           }
         ],
         "responses": {

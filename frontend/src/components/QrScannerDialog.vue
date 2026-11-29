@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, shallowRef, watch } from 'vue'
+import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import jsQR from 'jsqr'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
@@ -27,6 +27,12 @@ watch(open, (isOpen) => {
   } else {
     stop()
   }
+})
+
+// App.vue mounts the dialog lazily, already open on first use: the watcher above
+// does not fire for that, so start once the dialog is rendered
+onMounted(() => {
+  if (open.value) void start()
 })
 
 async function start() {

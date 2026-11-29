@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef } from 'vue'
 import { api } from '@/api/client'
 import { sessionFetch } from '@/api/session'
 import type { DocumentTemplateResponse, DocumentTemplateVersionResponse } from '@/api/types'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
+import { downloadBlob } from '@/utils/files'
 import DocumentPreview from '@/components/DocumentPreview.vue'
-import DocumentTemplateEditor from '@/components/DocumentTemplateEditor.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
+
+// tiptap is large and only needed in the editor dialog: load it on first open
+const DocumentTemplateEditor = defineAsyncComponent(
+  () => import('@/components/DocumentTemplateEditor.vue')
+)
 
 const toast = useToast()
 const templates = ref<DocumentTemplateResponse[]>([])
@@ -141,13 +146,7 @@ async function printBlank(template: DocumentTemplateResponse) {
       }
     )
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const pdf = await response.blob()
-    const url = URL.createObjectURL(pdf)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${template.role}_leer.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(await response.blob(), `${template.role}_leer.pdf`)
   } catch (error) {
     toast.error(
       'Leeres Dokument konnte nicht erstellt werden: ' + errorMessage(error, 'Unbekannter Fehler')

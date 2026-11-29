@@ -29,7 +29,9 @@ Idle lock, heartbeats and cross-tab sync are driven by `usePinSession()` in `App
 
 ## repairStore
 
-The list from `GET /api/list`; every item carries its latest log entry (`latest_log`).
+The active repairs from `GET /api/list?active=true` (Offen, In Bearbeitung and, with
+handover tracking, those waiting for pickup); every item carries its latest log entry
+(`latest_log`). The full list (RepairsList page) is loaded by the page itself.
 
 ```ts
 import { useRepairStore } from '@/stores/repairStore'
@@ -60,7 +62,7 @@ repair with the lowest ID).
 | Action | Does |
 |---|---|
 | `fetchRepairs(showLoading = true)` | load the list; responses of older fetches are ignored |
-| `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the 10 s background refresh |
+| `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the 10 s background refresh (skipped while the tab is hidden, caught up when it returns) |
 | `clear()` | reset everything (logout, user change) |
 | `transitionRepairStatus(input)` | status change with client-side checks (allowed transition, assignee required) |
 | `completeSuccessfulRepair(input)` | → Repariert with description and duration |

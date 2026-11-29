@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { api } from '@/api/client'
 import { attachmentUrl } from '@/api/documents'
-import type { VdeTestCreate } from '@/api/types'
 import { onMounted, ref, shallowRef, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -16,6 +15,9 @@ import {
 import { useUserStore } from '@/stores/userStore'
 import { useConfigStore } from '@/stores/configStore'
 import { usePrintLabel } from '@/composables/usePrintLabel'
+import { useRepairHandover } from '@/composables/useRepairHandover'
+import { toVdeTestCreate } from '@/domain/vdeTest'
+import { downloadBlob } from '@/utils/files'
 import { useRepairDetail } from '@/composables/useRepairDetail'
 import { useRepairStatusTransition } from '@/composables/useRepairStatusTransition'
 import { useToast } from '@/composables/useToast'
@@ -218,34 +220,12 @@ function printLabel() {
   if (repair.value) void printRepairLabel(repair.value.id)
 }
 const savingVde = shallowRef(false)
-const savingHandover = shallowRef(false)
+const { savingHandover, toggleHandover } = useRepairHandover(repair, reloadLogs)
 const visibleThreadEntries = computed(() =>
   repairHandoverEnabled.value
     ? threadEntries.value
     : threadEntries.value.filter((entry) => entry.type !== 'handover_change')
 )
-
-async function toggleHandover() {
-  if (!repair.value) return
-  savingHandover.value = true
-  const resetting = Boolean(repair.value.handed_over_at)
-  try {
-    const response = resetting
-      ? await api.resetRepairHandover({ id: repair.value.id })
-      : await api.recordRepairHandover({ id: repair.value.id })
-    repair.value = response.data
-    await reloadLogs()
-    toast.success(
-      resetting
-        ? 'Gerät ist wieder zur Abholung bereit'
-        : 'Ausgabe an den Kunden wurde protokolliert'
-    )
-  } catch (err) {
-    toast.error('Fehler beim Speichern der Ausgabe: ' + errorMessage(err, 'Unbekannter Fehler'))
-  } finally {
-    savingHandover.value = false
-  }
-}
 
 const quickActions = computed(() => [
   {
@@ -301,12 +281,7 @@ async function downloadVdePdf(testId: number) {
   const repairId = repair.value.id
   try {
     const pdf = await api.getVdeTestPdf({ repairId, testId }, { format: 'blob' })
-    const url = URL.createObjectURL(pdf)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `vde_pruefprotokoll_${repairId}_${testId}.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(pdf, `vde_pruefprotokoll_${repairId}_${testId}.pdf`)
   } catch {
     toast.error('Fehler beim Erzeugen des PDF')
   }
@@ -316,30 +291,9 @@ async function handleVdeSubmit(payload: VdeFormData) {
   if (!repair.value) return
   savingVde.value = true
   try {
-    const vdePayload: Omit<VdeTestCreate, 'repair_id'> = {
-      // The datetime-local input gives a local-time string; convert to UTC ISO so
-      // the backend stores UTC just like auto-generated created_at timestamps.
-      created_at: payload.created_at ? new Date(payload.created_at).toISOString() : undefined,
-      prufer_user_id: payload.prufer_user_id ?? undefined,
-      electrician: payload.electrician || undefined,
-      pruefgeraet_name: payload.pruefgeraet_name || undefined,
-      pruefgeraet_serial: payload.pruefgeraet_serial || undefined,
-      sichtpruefung_gehaeuse: payload.sichtpruefung_gehaeuse ?? undefined,
-      sichtpruefung_kabel: payload.sichtpruefung_kabel ?? undefined,
-      sichtpruefung_stecker: payload.sichtpruefung_stecker ?? undefined,
-      sichtpruefung_zugentlastung: payload.sichtpruefung_zugentlastung ?? undefined,
-      sichtpruefung_sicherheit: payload.sichtpruefung_sicherheit ?? undefined,
-      schutzklasse: payload.schutzklasse || undefined,
-      schutzleiter_pruefung: payload.schutzleiter_pruefung ?? undefined,
-      isolationspruefung: payload.isolationspruefung ?? undefined,
-      ableitstrom_pruefung: payload.ableitstrom_pruefung ?? undefined,
-      gesamtergebnis: payload.gesamtergebnis!,
-      bemerkungen: payload.bemerkungen || undefined,
-    }
-
     const vdeResponse = await api.createVdeTest(
       { repairId: repair.value.id },
-      { repair_id: repair.value.id, ...vdePayload }
+      toVdeTestCreate(repair.value.id, payload)
     )
     if (vdeResponse.reply !== 'done') {
       toast.error('Fehler beim Speichern des VDE Tests')

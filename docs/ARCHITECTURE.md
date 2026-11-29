@@ -208,7 +208,8 @@ repair after login.
 State:
 
 - `authStore` — current user, PIN session, lock state.
-- `repairStore` — the repair list, refreshed every 10 s, plus the status actions
+- `repairStore` — the active repairs (`GET /api/list?active=true`), refreshed every 10 s
+  while the tab is visible, plus the status actions
   ([`stores/README.md`](../frontend/src/stores/README.md)).
 - `usePinSession()` — idle lock, activity heartbeats and cross-tab sync
   (BroadcastChannel).

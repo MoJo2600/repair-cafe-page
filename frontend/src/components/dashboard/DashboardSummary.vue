@@ -61,7 +61,10 @@ function onVisibilityChange() {
 
 onMounted(() => {
   void load()
-  refreshTimer = window.setInterval(() => void load(), REFRESH_MS)
+  // Hidden tabs skip the refresh; onVisibilityChange catches up when they return
+  refreshTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') void load()
+  }, REFRESH_MS)
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
 onUnmounted(() => {

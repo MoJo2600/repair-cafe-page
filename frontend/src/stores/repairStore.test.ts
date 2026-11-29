@@ -160,3 +160,29 @@ describe('list', () => {
     expect(store.inProgressRepairs.map((r) => r.id)).toEqual([4])
   })
 })
+
+describe('auto refresh', () => {
+  it('polls only the active repairs, and only while the tab is visible', async () => {
+    vi.useFakeTimers()
+    const store = useRepairStore()
+    let visibility: DocumentVisibilityState = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+
+    store.startAutoRefresh()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(api.listRepairs).toHaveBeenCalledTimes(1)
+    expect(api.listRepairs).toHaveBeenCalledWith({ active: true })
+
+    visibility = 'hidden'
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(api.listRepairs).toHaveBeenCalledTimes(1)
+
+    // Coming back catches up at once
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(api.listRepairs).toHaveBeenCalledTimes(2)
+
+    store.stopAutoRefresh()
+    vi.useRealTimers()
+  })
+})

@@ -92,6 +92,13 @@ def api_list_repairs():
         required: false
         type: integer
         description: Filter repairs by customer ID
+      - name: active
+        in: query
+        required: false
+        type: boolean
+        description: >-
+          Only repairs the workshop still deals with: Offen, In Bearbeitung and,
+          with handover tracking enabled, closed repairs not yet handed over
     responses:
       200:
         description: List of all repairs
@@ -110,21 +117,19 @@ def api_list_repairs():
     )
     if customer_id is not None:
         query = query.filter(Repair.customer_id == customer_id)
+    if request.args.get("active", "").lower() in ("1", "true"):
+        query = query.filter(repair_service.active_repairs_filter())
     repairs = query.all()
     repair_ids = [repair.id for repair in repairs]
     latest_logs = _latest_logs_by_repair(repair_ids)
     device_photos = _device_photo_ids_by_repair(repair_ids)
     # Serialize using Pydantic (omit raw base64 signature payload from list polling)
-    repairs_list = [
-        RepairListItem.model_validate(
-            {
-                **RepairResponse.model_validate(repair).model_dump(),
-                "latest_log": latest_logs.get(repair.id),
-                "device_photo_id": device_photos.get(repair.id),
-            }
-        ).model_dump(mode="json")
-        for repair in repairs
-    ]
+    repairs_list = []
+    for repair in repairs:
+        item = RepairListItem.model_validate(repair)
+        item.latest_log = latest_logs.get(repair.id)
+        item.device_photo_id = device_photos.get(repair.id)
+        repairs_list.append(item.model_dump(mode="json"))
     return json_response({"reply": "done", "data": repairs_list, "count": len(repairs_list)})
 
 

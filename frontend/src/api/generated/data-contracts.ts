@@ -1522,6 +1522,8 @@ export interface PublishDocumentTemplateVersionParams {
 export interface ListRepairsParams {
   /** Filter repairs by customer ID */
   customer_id?: number;
+  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over */
+  active?: boolean;
 }
 
 export interface GetRepairByQrTokenParams {
