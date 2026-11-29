@@ -14,6 +14,7 @@ from werkzeug.utils import secure_filename
 
 from app.api.attachments import cleanup_repair_attachments
 from app.auth.decorators import admin_required
+from app.domain import repair_status
 from app.extensions import db
 from app.models import AppConfig, Customer, Repair, RepairAttachment, RepairLog, Setting, User
 from app.schemas import (
@@ -87,7 +88,7 @@ def _log_repair_change(repair: Repair, old_status: str, old_user_id: int | None)
     actor_id = flask_login.current_user.id if flask_login.current_user.is_authenticated else None
 
     if repair.status != old_status:
-        closed = repair.status in {"Repariert", "Nicht Repariert"}
+        closed = repair_status.is_closed(repair.status)
         db.session.add(
             RepairLog(
                 repair_id=repair.id,
@@ -276,29 +277,20 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
     try:
         repair = Repair.query.get_or_404(id)
 
-        STATUS_TRANSITIONS: dict[str, list[str]] = {
-            "Offen": ["In Bearbeitung"],
-            "In Bearbeitung": ["Offen", "Repariert", "Nicht Repariert"],
-            "Repariert": ["Offen", "In Bearbeitung"],
-            "Nicht Repariert": ["Offen", "In Bearbeitung"],
-        }
-
         update_data = validated_data.model_dump(exclude_unset=True)
         old_status = repair.status
         old_user_id = repair.user_id
         new_status = update_data.get("status")
 
         # 1. Validate that the status transition is allowed
-        if new_status and new_status != old_status:
-            allowed = STATUS_TRANSITIONS.get(old_status, [])
-            if new_status not in allowed:
-                return Response(
-                    json.dumps(
-                        {"error": f"Invalid status transition: '{old_status}' → '{new_status}'"}
-                    ),
-                    status=409,
-                    mimetype="application/json",
-                )
+        if new_status and not repair_status.can_transition(old_status, new_status):
+            return Response(
+                json.dumps(
+                    {"error": f"Invalid status transition: '{old_status}' → '{new_status}'"}
+                ),
+                status=409,
+                mimetype="application/json",
+            )
 
         # 2. Apply field updates
         for field, value in update_data.items():
@@ -311,7 +303,8 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
 
         # 3. Business rule validation on the post-update state
         if new_status and new_status != old_status:
-            if new_status == "In Bearbeitung" and not repair.user_id:
+            if repair_status.requires_repairer(new_status) and not repair.user_id:
+                db.session.rollback()  # discard the field updates applied above
                 return Response(
                     json.dumps(
                         {"error": "Reparateur ist für diesen Statuswechsel erforderlich"}
@@ -319,8 +312,10 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
                     status=422,
                     mimetype="application/json",
                 )
-            closed_statuses = {"Repariert", "Nicht Repariert"}
-            if new_status in closed_statuses and not (repair.reparatur_besch or "").strip():
+            if repair_status.requires_description(new_status) and not (
+                repair.reparatur_besch or ""
+            ).strip():
+                db.session.rollback()  # discard the field updates applied above
                 return Response(
                     json.dumps({"error": "Reparaturbeschreibung ist erforderlich"}),
                     status=422,
@@ -329,8 +324,7 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
 
         # 4. Side-effects: manage closed_at and user_id based on the transition
         if new_status and new_status != old_status:
-            closed_statuses = {"Repariert", "Nicht Repariert"}
-            if new_status in closed_statuses:
+            if repair_status.is_closed(new_status):
                 if repair.closed_at is None:
                     repair.closed_at = datetime.now(timezone.utc)
             else:
@@ -338,7 +332,7 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
                 repair.closed_at = None
                 repair.handed_over_at = None
                 repair.handed_over_by_id = None
-                if new_status == "Offen":
+                if new_status == repair_status.OPEN:
                     repair.user_id = None
 
         _log_repair_change(repair, old_status, old_user_id)
@@ -396,7 +390,7 @@ def api_record_repair_handover(id: int):
                 mimetype="application/json",
             )
         repair = Repair.query.get_or_404(id)
-        if repair.status not in {"Repariert", "Nicht Repariert"}:
+        if not repair_status.is_closed(repair.status):
             return Response(
                 json.dumps(
                     {"reply": "error", "error": "Nur abgeschlossene Reparaturen können ausgehändigt werden"}
@@ -1157,10 +1151,10 @@ def api_repairs_timeline():
         RepairsTimelinePoint(
             week=w,
             label=_week_label(w),
-            offen=data_map[w].get("Offen", 0),
-            in_bearbeitung=data_map[w].get("In Bearbeitung", 0),
-            abgeschlossen=data_map[w].get("Repariert", 0),
-            nicht_repariert=data_map[w].get("Nicht Repariert", 0),
+            offen=data_map[w].get(repair_status.OPEN, 0),
+            in_bearbeitung=data_map[w].get(repair_status.IN_PROGRESS, 0),
+            abgeschlossen=data_map[w].get(repair_status.REPAIRED, 0),
+            nicht_repariert=data_map[w].get(repair_status.NOT_REPAIRED, 0),
         )
         for w in weeks_ordered
     ]

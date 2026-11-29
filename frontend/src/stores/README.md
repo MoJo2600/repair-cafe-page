@@ -61,9 +61,12 @@ repair with the lowest ID).
 | `fetchRepairs(showLoading = true)` | load the list; responses of older fetches are ignored |
 | `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the 10 s background refresh |
 | `clear()` | reset everything (logout, user change) |
-| `transitionRepairStatus(input)` | status change with client-side checks (allowed transition, assignee required); reopening from In Bearbeitung clears the assignee |
+| `transitionRepairStatus(input)` | status change with client-side checks (allowed transition, assignee required) |
 | `completeSuccessfulRepair(input)` | → Repariert with description and duration |
 | `completeFailedRepair(input)` | → Nicht Repariert with detail and reason |
 
-The backend checks the same rules again and writes the status / assignee log entries
+The status actions return the repair as the server stored it; use that instead of
+patching the local copy. The backend checks the same rules again, applies the side
+effects (back to Offen clears the assignee, reopening clears `closed_at` and the
+handover) and writes the status / assignee log entries
 itself.

@@ -78,7 +78,7 @@ stale fetches with a revision counter.
 | **P1 – structure** | Items 8 → 7 → 9 → 13 → 10 (toast first; later steps use it) | done (+ VForm refs and `markLocked` from 12), checked in the browser |
 | **UI rework** | Workshop/touch focus (shared PC + tablets); consistent look via docs/STYLEGUIDE.md | done: overview, repair page, app shell, style guide + shared ui components applied to all pages, new repair flow, dashboard / lock screen with PIN keypad, lint rules; checked in the browser |
 | **P2 – API layer** | Item 6, item 11 (backend writes the status log); see P2 plan below | done, checked in the browser |
-| **P3 – checks** | Vitest + `@vue/test-utils` (status transitions, PIN/idle lock, dialogs) — configure `server.deps.inline: ['vuetify']`; clear `any` warnings; lint rule for SFC block order | open |
+| **P3 – checks** | Vitest + happy-dom in CI: status rules, repair store actions, PIN/idle lock (done). Open: dialog tests with `@vue/test-utils` (configure `server.deps.inline: ['vuetify']`); clear `any` warnings; lint rule for SFC block order | in progress |
 | **Housekeeping** | Dependabot: group frontend npm updates into one PR so the lockfile is updated once; run CI on Node 26 like the Docker image | open |
 
 ## P0 changes

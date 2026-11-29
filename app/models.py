@@ -9,6 +9,7 @@ import flask_login
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.domain.repair_status import OPEN
 from app.extensions import db
 
 
@@ -181,7 +182,7 @@ class Repair(db.Model):
     reparatur_dauer: Mapped[Optional[int]] = mapped_column(
         db.SmallInteger, default=0, server_default="0"
     )
-    status: Mapped[str] = mapped_column(db.String(20), nullable=False, default="Offen")
+    status: Mapped[str] = mapped_column(db.String(20), nullable=False, default=OPEN)
     closed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_by_id: Mapped[Optional[int]] = mapped_column(

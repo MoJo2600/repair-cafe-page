@@ -1,21 +1,34 @@
 /*
- * Repair status rules (pure, no state). The backend enforces the same rules in
- * PUT /api/repairs/{id}; keep both in sync.
+ * Repair status rules (pure, no state). The backend has the same rules in
+ * app/domain/repair_status.py and enforces them in PUT /api/repairs/{id};
+ * repairStatus.test.ts and app/tests/test_repair_status_rules.py check both
+ * against the same table.
  */
-import type { RepairLog } from "@/api/types";
+import type { Repair, RepairLog } from "@/api/types";
+
+/** The status values, generated from the API schema. */
+export type RepairStatus = NonNullable<Repair["status"]>;
 
 export const REPAIR_STATUSES = [
   "Offen",
   "In Bearbeitung",
   "Repariert",
   "Nicht Repariert",
-] as const;
+] as const satisfies readonly RepairStatus[];
+
+// Fails to compile when the API gains a status that is missing above.
+type MissingStatus = Exclude<RepairStatus, (typeof REPAIR_STATUSES)[number]>;
+const _allStatusesListed: MissingStatus extends never ? true : never = true;
+void _allStatusesListed;
+
+/** Status detail for a repair the customer cancelled; needs their signature. */
+export const CANCELLED_STATUS_DETAIL = "Abbruch";
 
 export const REPAIR_STATUS_DETAIL_OPTIONS: Record<RepairStatus, string[]> = {
   Offen: [],
   "In Bearbeitung": [],
   Repariert: [],
-  "Nicht Repariert": ["Nicht moeglich", "Abbruch", "Wartezeit zu lang"],
+  "Nicht Repariert": ["Nicht moeglich", CANCELLED_STATUS_DETAIL, "Wartezeit zu lang"],
 };
 
 export const OPEN_REPAIR_STATUSES: RepairStatus[] = ["Offen", "In Bearbeitung"];
@@ -23,8 +36,6 @@ export const CLOSED_REPAIR_STATUSES: RepairStatus[] = [
   "Repariert",
   "Nicht Repariert",
 ];
-
-export type RepairStatus = (typeof REPAIR_STATUSES)[number];
 
 export function normalizeRepairStatus(status?: string): RepairStatus {
   if ((REPAIR_STATUSES as readonly string[]).includes(status || "")) {
@@ -142,4 +153,26 @@ export function requiresReparateurForTransition(
   toStatus: RepairStatus,
 ): boolean {
   return fromStatus === "Offen" && toStatus === "In Bearbeitung";
+}
+
+/** The usual next step offered first: start work, then finish it. */
+export function preferredNextStatus(current?: string): RepairStatus | null {
+  switch (normalizeRepairStatus(current)) {
+    case "Offen":
+      return "In Bearbeitung";
+    case "In Bearbeitung":
+      return "Repariert";
+    default:
+      return null;
+  }
+}
+
+/** A VDE test is due before closing as Repariert and when the customer cancels. */
+export function requiresVdeTestFor(status?: string, statusDetail?: string): boolean {
+  return normalizeRepairStatus(status) === "Repariert" || statusDetail === CANCELLED_STATUS_DETAIL;
+}
+
+/** Cancelling a repair needs the customer's signature on the cancellation form. */
+export function requiresCancellationSignature(statusDetail?: string): boolean {
+  return statusDetail === CANCELLED_STATUS_DETAIL;
 }

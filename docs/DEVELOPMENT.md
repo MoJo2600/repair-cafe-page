@@ -192,6 +192,7 @@ cd frontend
 pnpm dev           # Vite dev server on 5173 (dev-start.sh runs this)
 pnpm build         # production build → frontend/dist/
 pnpm type-check    # vue-tsc
+pnpm test          # Vitest (src/**/*.test.ts, happy-dom)
 pnpm lint          # eslint --fix
 pnpm format        # prettier
 pnpm generate-api  # regenerate src/api/generated/ from openapi.json
@@ -222,6 +223,9 @@ Conventions:
   `/styleguide`.
 - Repair state shared between pages lives in the repair store
   ([`stores/README.md`](../frontend/src/stores/README.md)).
+- Tests sit next to the code as `*.test.ts`. They mock `@/api/client` (and
+  `vue-router` where needed) and run stores and composables directly, without
+  mounting components.
 
 ## CI
 
@@ -231,7 +235,7 @@ same Python and Node versions as the Docker images:
 | Job | Checks |
 |---|---|
 | backend | `pytest app/tests`; `frontend/openapi.json` matches `scripts/dump_openapi_spec.py` |
-| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; eslint; `pnpm build` |
+| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; `pnpm test`; eslint; `pnpm build` |
 | audit-backend / audit-frontend | `pip-audit`, `pnpm audit --prod` for known vulnerabilities |
 
 Before pushing:
@@ -239,7 +243,7 @@ Before pushing:
 ```bash
 python -m pytest app/tests
 python scripts/dump_openapi_spec.py && (cd frontend && pnpm generate-api)
-(cd frontend && pnpm type-check && pnpm exec eslint src --quiet)
+(cd frontend && pnpm type-check && pnpm test && pnpm exec eslint src --quiet)
 ```
 
 ## Releases

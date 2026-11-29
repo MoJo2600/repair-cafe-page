@@ -1222,7 +1222,12 @@
         "status": {
           "default": "Offen",
           "description": "Repair status",
-          "pattern": "^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$",
+          "enum": [
+            "Offen",
+            "In Bearbeitung",
+            "Repariert",
+            "Nicht Repariert"
+          ],
           "type": "string"
         },
         "status_detail": {
@@ -1635,7 +1640,12 @@
         "status": {
           "default": "Offen",
           "description": "Repair status",
-          "pattern": "^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$",
+          "enum": [
+            "Offen",
+            "In Bearbeitung",
+            "Repariert",
+            "Nicht Repariert"
+          ],
           "type": "string"
         },
         "status_detail": {
@@ -1755,7 +1765,12 @@
         "status": {
           "default": null,
           "description": "Repair status",
-          "pattern": "^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$",
+          "enum": [
+            "Offen",
+            "In Bearbeitung",
+            "Repariert",
+            "Nicht Repariert"
+          ],
           "type": "string",
           "x-nullable": true
         },

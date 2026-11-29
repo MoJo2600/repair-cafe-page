@@ -51,7 +51,7 @@ function initialForm() {
     repair_type: null as { id: number; name: string } | null,
     geraet_art: '',
     defekt_besch: '',
-    status: 'Offen',
+    status: 'Offen' as const,
   }
 }
 

@@ -11,6 +11,7 @@ from werkzeug.security import check_password_hash
 
 from app.auth.decorators import login_required_api, public_endpoint
 from app.auth.oidc import oidc_enabled
+from app.domain import repair_status
 from app.extensions import db, login_manager
 from app.models import AppConfig, Repair, Setting
 from app.models import User as DBUser
@@ -443,14 +444,14 @@ def api_pin_dashboard_summary():
         .all()
     )
     total = sum(counts.values())
-    repaired = counts.get("Repariert", 0)
-    not_repaired = counts.get("Nicht Repariert", 0)
+    repaired = counts.get(repair_status.REPAIRED, 0)
+    not_repaired = counts.get(repair_status.NOT_REPAIRED, 0)
     denominator = repaired + not_repaired
 
     next_open_row = (
         db.session.query(Repair.id, Setting.name)
         .outerjoin(Setting, Repair.repair_type_id == Setting.id)
-        .filter(Repair.status == "Offen")
+        .filter(Repair.status == repair_status.OPEN)
         .order_by(Repair.id.asc())
         .first()
     )
@@ -460,7 +461,7 @@ def api_pin_dashboard_summary():
     in_progress_rows = (
         db.session.query(Repair.id, Setting.name)
         .outerjoin(Setting, Repair.repair_type_id == Setting.id)
-        .filter(Repair.status == "In Bearbeitung")
+        .filter(Repair.status == repair_status.IN_PROGRESS)
         .order_by(Repair.id.asc())
         .all()
     )
@@ -480,7 +481,7 @@ def api_pin_dashboard_summary():
             db.session.query(Repair.id, Setting.name)
             .outerjoin(Setting, Repair.repair_type_id == Setting.id)
             .filter(
-                Repair.status.in_(["Repariert", "Nicht Repariert"]),
+                Repair.status.in_(repair_status.CLOSED_STATUSES),
                 Repair.handed_over_at.is_(None),
             )
             .order_by(Repair.closed_at.asc(), Repair.id.asc())
@@ -522,18 +523,18 @@ def api_pin_dashboard_summary():
             RepairsTimelinePoint(
                 week=week_key,
                 label=label,
-                offen=weekly_counts[week_key].get("Offen", 0),
-                in_bearbeitung=weekly_counts[week_key].get("In Bearbeitung", 0),
-                abgeschlossen=weekly_counts[week_key].get("Repariert", 0),
-                nicht_repariert=weekly_counts[week_key].get("Nicht Repariert", 0),
+                offen=weekly_counts[week_key].get(repair_status.OPEN, 0),
+                in_bearbeitung=weekly_counts[week_key].get(repair_status.IN_PROGRESS, 0),
+                abgeschlossen=weekly_counts[week_key].get(repair_status.REPAIRED, 0),
+                nicht_repariert=weekly_counts[week_key].get(repair_status.NOT_REPAIRED, 0),
             )
         )
     result = PinDashboardSummaryResponse(
         total_repairs=total,
-        open_repairs=counts.get("Offen", 0),
+        open_repairs=counts.get(repair_status.OPEN, 0),
         next_repair_id=next_repair_id,
         next_repair_category=next_repair_category,
-        in_progress_repairs=counts.get("In Bearbeitung", 0),
+        in_progress_repairs=counts.get(repair_status.IN_PROGRESS, 0),
         in_progress_items=in_progress_items,
         repair_handover_enabled=repair_handover_enabled,
         ready_for_pickup_count=len(ready_for_pickup_items),

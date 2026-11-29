@@ -54,6 +54,7 @@ jobs:
             exit 1
           }
       - run: pnpm type-check
+      - run: pnpm test
       - run: pnpm exec eslint src --quiet
       - run: pnpm build
 

@@ -641,9 +641,8 @@ export interface RepairListItem {
   /**
    * Repair status
    * @default "Offen"
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert";
   /**
    * Additional detail for repair status
    * @maxLength 100
@@ -901,9 +900,8 @@ export interface RepairResponse {
   /**
    * Repair status
    * @default "Offen"
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert";
   /**
    * Additional detail for repair status
    * @maxLength 100
@@ -984,9 +982,8 @@ export interface RepairUpdate {
   /**
    * Repair status
    * @default null
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string | null;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert" | null;
   /**
    * Additional detail for repair status
    * @maxLength 100

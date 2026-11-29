@@ -1,7 +1,7 @@
 import { api } from "@/api/client";
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
-import type { RepairListItem, RepairUpdate } from "@/api/types";
+import type { Repair, RepairListItem, RepairUpdate } from "@/api/types";
 import {
   canTransitionStatus,
   requiresReparateurForTransition,
@@ -111,7 +111,17 @@ export const useRepairStore = defineStore("repair", () => {
     error.value = null
   }
 
-  async function transitionRepairStatus(input: RepairStatusTransitionInput) {
+  /** Save a status change, refresh the list and return the repair as the server stored it. */
+  async function saveStatusUpdate(repairId: number, updates: RepairUpdate): Promise<Repair> {
+    const response = await api.updateRepair({ id: repairId }, updates);
+    await fetchRepairs(false);
+    if (!response.data) {
+      throw new Error("Server returned no repair");
+    }
+    return response.data;
+  }
+
+  async function transitionRepairStatus(input: RepairStatusTransitionInput): Promise<Repair> {
     const { repairId, fromStatus, toStatus, statusDetail, user_id } = input;
 
     if (!canTransitionStatus(fromStatus, toStatus)) {
@@ -124,25 +134,18 @@ export const useRepairStore = defineStore("repair", () => {
       throw new Error("Reparateur ist für diesen Statuswechsel erforderlich");
     }
 
-    const updates: RepairUpdate = {
+    // Side effects (back to Offen clears the repairer, reopening clears
+    // closed_at and the handover) are applied by the backend.
+    return saveStatusUpdate(repairId, {
       status: toStatus,
       status_detail: statusDetail || undefined,
-    };
-
-    // Business rule: reopening a repair clears the assigned repairer.
-    if (fromStatus === "In Bearbeitung" && toStatus === "Offen") {
-      updates.user_id = null;
-    } else if (user_id) {
-      updates.user_id = user_id;
-    }
-
-    await api.updateRepair({ id: repairId }, updates);
-    await fetchRepairs(false);
+      user_id: user_id || undefined,
+    });
   }
 
   async function completeSuccessfulRepair(
     input: CompleteSuccessfulRepairInput,
-  ) {
+  ): Promise<Repair> {
     const {
       repairId,
       fromStatus,
@@ -168,17 +171,16 @@ export const useRepairStore = defineStore("repair", () => {
       throw new Error("Reparaturdauer muss 0 oder groesser sein");
     }
 
-    await api.updateRepair({ id: repairId }, {
+    return saveStatusUpdate(repairId, {
       status: toStatus,
       status_detail: statusDetail || undefined,
       user_id: user_id || undefined,
       reparatur_besch: repairDescription.trim(),
       reparatur_dauer: repairDuration,
     });
-    await fetchRepairs(false);
   }
 
-  async function completeFailedRepair(input: CompleteFailedRepairInput) {
+  async function completeFailedRepair(input: CompleteFailedRepairInput): Promise<Repair> {
     const { repairId, fromStatus, statusDetail, user_id, repairDescription, repairDuration } =
       input;
 
@@ -194,14 +196,13 @@ export const useRepairStore = defineStore("repair", () => {
       throw new Error("Begründung ist erforderlich");
     }
 
-    await api.updateRepair({ id: repairId }, {
+    return saveStatusUpdate(repairId, {
       status: toStatus,
       status_detail: statusDetail || undefined,
       user_id: user_id || undefined,
       reparatur_besch: repairDescription.trim(),
       reparatur_dauer: repairDuration ?? undefined,
     });
-    await fetchRepairs(false);
   }
 
   return {

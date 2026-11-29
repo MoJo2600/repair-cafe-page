@@ -15,6 +15,13 @@ from pydantic import (
 )
 from pydantic.functional_serializers import PlainSerializer
 
+from app.domain.repair_status import (
+    OPEN,
+    STATUS_DETAILS,
+    STATUSES_REQUIRING_DETAIL,
+    RepairStatus,
+)
+
 # Datetime type that always serializes as UTC ISO-8601 with 'Z' suffix.
 # Use for all created_at / updated_at fields in response schemas so the
 # browser correctly interprets the value as UTC instead of local time.
@@ -27,19 +34,6 @@ UtcDatetime = Annotated[
     ),
 ]
 
-VALID_REPAIR_STATUSES = {
-    "Offen",
-    "In Bearbeitung",
-    "Repariert",
-    "Nicht Repariert",
-}
-
-VALID_STATUS_DETAILS = {
-    "Offen": set(),
-    "In Bearbeitung": set(),
-    "Repariert": set(),
-    "Nicht Repariert": {"Nicht moeglich", "Abbruch", "Wartezeit zu lang"},
-}
 
 
 # ---------------------------------------------------------------------------
@@ -286,11 +280,7 @@ class RepairUpdate(BaseModel):
     reparatur_dauer: Optional[int] = Field(
         None, ge=0, description="Repair duration in minutes"
     )
-    status: Optional[str] = Field(
-        None,
-        pattern="^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$",
-        description="Repair status",
-    )
+    status: Optional[RepairStatus] = Field(None, description="Repair status")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -298,16 +288,6 @@ class RepairUpdate(BaseModel):
     @classmethod
     def parse_date(cls, value):
         return _parse_date_value(value, allow_none=True)
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, value):
-        """Validate status against canonical set."""
-        if value is None:
-            return value
-        if value not in VALID_REPAIR_STATUSES:
-            raise ValueError(f"Invalid status: {value}")
-        return value
 
     @field_validator("status_detail")
     @classmethod
@@ -325,11 +305,11 @@ class RepairUpdate(BaseModel):
                 raise ValueError("status must be provided when status_detail is set")
             return self
 
-        allowed_details = VALID_STATUS_DETAILS[self.status]
+        allowed_details = STATUS_DETAILS[self.status]
 
-        if self.status == "Nicht Repariert" and self.status_detail is None:
+        if self.status in STATUSES_REQUIRING_DETAIL and self.status_detail is None:
             raise ValueError(
-                "status_detail is required when status is 'Nicht Repariert'"
+                f"status_detail is required when status is '{self.status}'"
             )
 
         if self.status_detail is not None and self.status_detail not in allowed_details:
@@ -375,11 +355,7 @@ class RepairResponse(RepairBase):
     reparatur_dauer: Optional[int] = Field(
         None, ge=0, description="Repair duration in minutes"
     )
-    status: str = Field(
-        default="Offen",
-        pattern="^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$",
-        description="Repair status",
-    )
+    status: RepairStatus = Field(default=OPEN, description="Repair status")
     closed_at: Optional[datetime] = Field(
         None, description="Timestamp when the repair was closed"
     )

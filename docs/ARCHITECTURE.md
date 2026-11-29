@@ -135,7 +135,7 @@ Allowed transitions:
 |---|---|
 | Offen | In Bearbeitung |
 | In Bearbeitung | Offen, Repariert, Nicht Repariert |
-| Repariert | Offen, In Bearbeitung, Nicht Repariert |
+| Repariert | Offen, In Bearbeitung |
 | Nicht Repariert | Offen, In Bearbeitung |
 
 Rules enforced by `PUT /api/repairs/<id>`:
@@ -158,10 +158,13 @@ The feature is disabled by default and can be enabled by administrators under
 honor the setting. When enabled, the dashboard and PIN lock screen also show the
 anonymous repair IDs and categories of devices ready for pickup.
 
-The rules exist twice and must stay in sync: `app/schemas.py`
-(`VALID_REPAIR_STATUSES`, `VALID_STATUS_DETAILS`), `app/api/repairs.py`
-(`STATUS_TRANSITIONS`) and `frontend/src/domain/repairStatus.ts`. To add a detail value,
-change all three and add tests.
+The rules live in `app/domain/repair_status.py` (statuses, details, transitions, closed
+statuses); the schemas, the repair API and the dashboard use only that module. The status
+values reach the frontend as an enum in the OpenAPI spec, so the generated client types
+`status` as a union. The frontend keeps its copy of details and transitions in
+`frontend/src/domain/repairStatus.ts`. To change a rule, change both files;
+`app/tests/test_repair_status_rules.py` and `frontend/src/domain/repairStatus.test.ts`
+check the same full table.
 
 ## Frontend
 

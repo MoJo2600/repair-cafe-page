@@ -201,6 +201,7 @@ import DevicePhotoCapture from '@/components/DevicePhotoCapture.vue'
 import { asFormData } from '@/api/client'
 import RepairMeta from '@/components/ui/RepairMeta.vue'
 import { formatDate, formatDateTime } from '@/utils/date'
+import { isClosedRepairStatus } from '@/domain/repairStatus'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
 
@@ -239,9 +240,7 @@ const emit = defineEmits<{
 
 const toast = useToast()
 
-const isClosed = computed(
-  () => props.repairData.status === 'Repariert' || props.repairData.status === 'Nicht Repariert'
-)
+const isClosed = computed(() => isClosedRepairStatus(props.repairData.status))
 const durationLabel = computed(() => {
   if (props.repairData.reparatur_dauer) {
     return { label: 'Reparaturdauer', value: `${props.repairData.reparatur_dauer} Min.` }

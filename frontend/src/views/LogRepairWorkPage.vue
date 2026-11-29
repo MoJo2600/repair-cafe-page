@@ -10,6 +10,7 @@ import {
   getRepairStatusColor,
   getRepairStatusDetailOptions,
   getRepairStatusIcon,
+  isClosedRepairStatus,
   normalizeRepairStatus,
 } from '@/domain/repairStatus'
 import { useUserStore } from '@/stores/userStore'
@@ -274,7 +275,7 @@ const quickActions = computed(() => [
     run: openVdeDialog,
   },
   ...(repairHandoverEnabled.value &&
-  ['Repariert', 'Nicht Repariert'].includes(repair.value?.status ?? '')
+  isClosedRepairStatus(repair.value?.status)
     ? [
         {
           key: 'handover',
