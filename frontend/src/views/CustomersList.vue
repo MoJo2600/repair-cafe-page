@@ -173,28 +173,22 @@ color="primary" variant="elevated" :loading="saving" :disabled="!editFormValid"
         </v-dialog>
 
         <!-- Delete Confirmation Dialog -->
-        <v-dialog v-model="deleteDialog" max-width="420">
-            <v-card>
-                <v-card-title class="text-title-large">
-                    <v-icon color="error" class="mr-2">mdi-account-remove</v-icon>
-                    Kunden löschen?
-                </v-card-title>
-                <v-card-text>
-                    Möchten Sie diesen Kunden wirklich löschen? Bestehende Reparaturen bleiben erhalten,
-                    werden aber nicht mehr mit diesem Kunden verknüpft.
-                </v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn variant="text" :disabled="deleting" @click="deleteDialog = false">Abbrechen</v-btn>
-                    <v-btn color="error" variant="elevated" :loading="deleting" @click="confirmDelete">Löschen</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <ConfirmDialog
+            v-model="deleteDialog"
+            title="Kunden löschen?"
+            icon="mdi-account-remove"
+            :loading="deleting"
+            @confirm="confirmDelete"
+        >
+            Möchten Sie diesen Kunden wirklich löschen? Bestehende Reparaturen bleiben erhalten,
+            werden aber nicht mehr mit diesem Kunden verknüpft.
+        </ConfirmDialog>
 
     </v-container>
 </template>
 
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'

@@ -9,6 +9,7 @@ requests go through `api` from `@/api/client`.
 | `useAuthStore` | `authStore.ts` | current user, admin flag, PIN session (locked, auto-lock, idle timeout), login / logout / lock / unlock |
 | `useRepairStore` | `repairStore.ts` | the repair list, auto-refresh, status actions |
 | `useUserStore` | `userStore.ts` | users for assignee selects (`userOptions`), loaded once |
+| `useConfigStore` | `configStore.ts` | feature flags (`labelPrinterEnabled`, `repairHandoverEnabled`) and dropdown values (`repairTypes`), loaded once via `loadFeatures()` / `loadDropdowns()`; cleared on lock / user change and after an admin saves settings |
 
 Pure status rules (allowed transitions, detail values, colors) are not in a store but
 in `@/domain/repairStatus.ts`. Per-repair detail data (logs, VDE tests, attachments) is

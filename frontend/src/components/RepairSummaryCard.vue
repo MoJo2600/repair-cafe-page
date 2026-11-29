@@ -203,6 +203,7 @@ import RepairMeta from '@/components/ui/RepairMeta.vue'
 import { formatDate, formatDateTime } from '@/utils/date'
 import { isClosedRepairStatus } from '@/domain/repairStatus'
 import { useToast } from '@/composables/useToast'
+import { useConfigStore } from '@/stores/configStore'
 import { errorMessage } from '@/utils/errors'
 
 // A repair being created: no ids yet, and unselected fields are null.
@@ -282,7 +283,8 @@ async function savePhoto() {
 // ── Edit dialog ───────────────────────────────────────────────────────
 const editDialog = ref(false)
 const saving = ref(false)
-const repairTypes = ref<Array<{ id: number; name: string }>>([])
+const configStore = useConfigStore()
+const repairTypes = computed(() => configStore.repairTypes)
 const editForm = ref({ datum: '', repair_type_id: null as number | null, geraet_art: '', defekt_besch: '' })
 
 function openEditDialog() {
@@ -292,13 +294,8 @@ function openEditDialog() {
     geraet_art: props.repairData.geraet_art ?? '',
     defekt_besch: props.repairData.defekt_besch ?? '',
   }
-  if (repairTypes.value.length === 0) {
-    api.getDropdownConfig()
-      .then((c) => {
-        if (c.repair_type) repairTypes.value = c.repair_type
-      })
-      .catch(() => { })
-  }
+  // The category select stays empty if loading fails
+  configStore.loadDropdowns().catch(() => {})
   editDialog.value = true
 }
 

@@ -27,6 +27,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import User  # noqa: E402
+from app.startup import run_startup_tasks  # noqa: E402
 
 
 @pytest.fixture
@@ -34,6 +35,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     app = create_app("development")
     app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+    run_startup_tasks(app)
     with app.app_context():
         yield app
         db.session.remove()

@@ -235,3 +235,43 @@ describe('device auto-lock preference', () => {
     expect(FakeChannel.instances[0].sent).toContain('session-changed')
   })
 })
+
+describe('lock screen redirect', () => {
+  it('opens the lock screen once when the server reports the session as locked', async () => {
+    const auth = loggedIn()
+    start()
+
+    auth.markLocked()
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(0)
+
+    const lockRedirects = router.replace.mock.calls.filter(
+      ([target]) => (target as { name?: string }).name === 'PinLock'
+    )
+    expect(lockRedirects).toHaveLength(1)
+  })
+
+  it('stays on the lock screen when already there', async () => {
+    const auth = loggedIn()
+    route.name = 'PinLock'
+    start()
+
+    auth.markLocked()
+    await nextTick()
+
+    expect(wentToLockScreen()).toBe(false)
+  })
+
+  it('an idle lock redirects once and notifies other tabs', async () => {
+    loggedIn()
+    start()
+
+    await vi.advanceTimersByTimeAsync(IDLE_SECONDS * 1000)
+
+    const lockRedirects = router.replace.mock.calls.filter(
+      ([target]) => (target as { name?: string }).name === 'PinLock'
+    )
+    expect(lockRedirects).toHaveLength(1)
+    expect(FakeChannel.instances[0].sent).toContain('session-changed')
+  })
+})

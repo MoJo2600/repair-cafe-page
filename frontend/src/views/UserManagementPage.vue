@@ -120,26 +120,24 @@ v-model="form.is_admin" label="Administrator" hide-details
         </v-dialog>
 
         <!-- Deactivate confirmation -->
-        <v-dialog v-model="deactivateDialog" max-width="420">
-            <v-card>
-                <v-card-title>Benutzer deaktivieren</v-card-title>
-                <v-card-text>
-                    Benutzer <strong>{{ deactivateTarget?.username }}</strong> wirklich deaktivieren?
-                    Der Benutzer kann sich danach nicht mehr anmelden.
-                </v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn variant="text" @click="deactivateDialog = false">Abbrechen</v-btn>
-                    <v-btn color="warning" :loading="saving" @click="doDeactivate">Deaktivieren</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <ConfirmDialog
+            v-model="deactivateDialog"
+            title="Benutzer deaktivieren"
+            confirm-label="Deaktivieren"
+            color="warning"
+            :loading="saving"
+            @confirm="doDeactivate"
+        >
+            Benutzer <strong>{{ deactivateTarget?.username }}</strong> wirklich deaktivieren?
+            Der Benutzer kann sich danach nicht mehr anmelden.
+        </ConfirmDialog>
 
     </v-container>
 </template>
 
 <script setup lang="ts">
 import PageHeader from "@/components/ui/PageHeader.vue";
+import ConfirmDialog from "@/components/ConfirmDialog.vue";
 import StatusChip from "@/components/ui/StatusChip.vue";
 import TableRowActions from "@/components/ui/TableRowActions.vue";
 import { personName } from "@/utils/person";

@@ -3,7 +3,6 @@ Centralized configuration for the Flask application.
 """
 
 import os
-import secrets
 from pathlib import Path
 
 
@@ -33,21 +32,6 @@ class BaseConfig:
         "pool_pre_ping": True,
         "pool_recycle": 3600,
     }
-
-    # Email
-    @property
-    def EMAIL_ENABLED(self) -> bool:
-        return os.environ.get("EMAIL_ENABLED", "false").lower() in (
-            "true",
-            "1",
-            "yes",
-        )
-
-    MAIL_SENDER = os.environ.get("MAIL_SENDER")
-    MAIL_SENDER_NAME = os.environ.get("MAIL_SENDER_NAME", "RepairCafe")
-    EXPORT_MAIL_RECEIVER = os.environ.get("EXPORT_MAIL_RECEIVER")
-    MAIL_TOKEN = os.environ.get("MAIL_TOKEN")
-    ZIP_PASSWORD = os.environ.get("ZIP_PASSWORD")
 
     # Configurable storage directory
     # Defaults to <project_root>/data for local development; DATA_DIR=/data in Docker.

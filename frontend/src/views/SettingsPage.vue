@@ -341,46 +341,42 @@
     </v-dialog>
 
     <!-- Delete confirm dialog -->
-    <v-dialog v-model="deleteDialog" max-width="380" @after-leave="deletingItem = null">
-      <v-card>
-        <v-card-title>Eintrag löschen?</v-card-title>
-        <v-card-text>
-          <span v-if="deletingItem?.category === 'repair_type'">
-            Soll <strong>{{ deletingItem?.name }}</strong> wirklich gelöscht werden?<br />
-            <span class="text-body-small text-medium-emphasis">
-              Reparaturarten die bereits Reparaturen zugewiesen sind, können nicht gelöscht werden.
-              Deaktivieren Sie diese stattdessen.
-            </span>
-          </span>
-          <span v-else>
-            Soll <strong>{{ deletingItem?.name }}</strong> wirklich gelöscht werden?
-          </span>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="deleteDialog = false">Abbrechen</v-btn>
-          <v-btn color="error" :loading="saving" @click="doDelete">Löschen</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Eintrag löschen?"
+      :loading="saving"
+      @confirm="doDelete"
+      @after-leave="deletingItem = null"
+    >
+      Soll <strong>{{ deletingItem?.name }}</strong> wirklich gelöscht werden?
+      <div v-if="deletingItem?.category === 'repair_type'" class="text-body-small text-medium-emphasis mt-1">
+        Reparaturarten die bereits Reparaturen zugewiesen sind, können nicht gelöscht werden.
+        Deaktivieren Sie diese stattdessen.
+      </div>
+    </ConfirmDialog>
   </v-container>
 </template>
 
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import DocumentTemplatesSettings from '@/components/DocumentTemplatesSettings.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 import { api } from '@/api/client'
+import { useConfigStore } from '@/stores/configStore'
 import { errorMessage } from '@/utils/errors'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 import { CELEBRATION_SOUND_URL } from '@/composables/useCelebration'
 import type { VForm } from 'vuetify/components'
-import type { SettingResponse } from '../api/generated/data-contracts'
+import type { SettingCreate, SettingResponse } from '@/api/types'
+
+type SettingCategory = SettingCreate['category']
 import { useToast } from '@/composables/useToast'
 
 const toast = useToast()
+const configStore = useConfigStore()
 const { smAndDown } = useDisplay()
 const activeSection = ref<'general' | 'documents' | 'workshop'>('general')
 
@@ -408,7 +404,7 @@ const loading = ref(false)
 const saving = ref(false)
 
 const formDialog = ref(false)
-const formCategory = ref<string>('repair_type')
+const formCategory = ref<SettingCategory>('repair_type')
 const editingItem = ref<SettingResponse | null>(null)
 const formError = ref<string | null>(null)
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
@@ -467,6 +463,7 @@ async function saveOrg() {
       app_url: cfg.app_url ?? '',
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
+    configStore.clear()
     toast.success('Organisation gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der Organisation'))
@@ -482,6 +479,7 @@ async function saveFeatures() {
       repair_handover_enabled: orgForm.value.repair_handover_enabled,
     })
     orgForm.value.repair_handover_enabled = cfg.repair_handover_enabled ?? false
+    configStore.clear()
     toast.success('Optionale Funktionen gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der optionalen Funktionen'))
@@ -506,7 +504,7 @@ async function loadSettings() {
 
 // ── Create / Edit ─────────────────────────────────────────────────────────────
 
-function openCreate(category: string) {
+function openCreate(category: SettingCategory) {
   editingItem.value = null
   formCategory.value = category
   form.value = { name: '', serial_number: '', is_active: true }
@@ -516,7 +514,7 @@ function openCreate(category: string) {
 
 function openEdit(item: SettingResponse) {
   editingItem.value = item
-  formCategory.value = item.category
+  formCategory.value = item.category as SettingCategory
   form.value = {
     name: item.name,
     serial_number: item.serial_number ?? '',
@@ -560,6 +558,7 @@ async function saveItem() {
       settings.value.push(res.data)
       toast.success('Eintrag hinzugefügt')
     }
+    configStore.clear()
     closeDialog()
   } catch (err: unknown) {
     const msg = (err as { body?: { error?: string } })?.body?.error ?? 'Fehler beim Speichern'
@@ -582,6 +581,7 @@ async function doDelete() {
   try {
     await api.deleteSetting({ settingId: deletingItem.value.id })
     settings.value = settings.value.filter((s) => s.id !== deletingItem.value!.id)
+    configStore.clear()
     toast.success('Eintrag gelöscht')
     deleteDialog.value = false
   } catch (err: unknown) {

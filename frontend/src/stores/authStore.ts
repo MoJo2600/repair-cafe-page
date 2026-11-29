@@ -2,14 +2,7 @@ import { api } from '@/api/client'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { UserResponse } from '@/api/types'
-
-function messageFromError(error: unknown, fallback: string): string {
-  if (!error || typeof error !== 'object') return fallback
-  const candidate = error as { body?: { error?: unknown }; message?: unknown }
-  if (typeof candidate.body?.error === 'string') return candidate.body.error
-  if (typeof candidate.message === 'string') return candidate.message
-  return fallback
-}
+import { errorMessage } from '@/utils/errors'
 
 export const useAuthStore = defineStore('auth', () => {
   const currentUser = ref<UserResponse | null>(null)
@@ -65,7 +58,7 @@ export const useAuthStore = defineStore('auth', () => {
       sessionChecked.value = true
       return { success: true }
     } catch (err: unknown) {
-      const message = messageFromError(err, 'Login failed')
+      const message = errorMessage(err, 'Login failed')
       return { success: false, error: message }
     } finally {
       loading.value = false
@@ -113,7 +106,7 @@ export const useAuthStore = defineStore('auth', () => {
       sessionChecked.value = true
       return { success: currentUser.value !== null }
     } catch (err: unknown) {
-      const error = messageFromError(err, 'PIN ungültig')
+      const error = errorMessage(err, 'PIN ungültig')
       // Too many wrong PINs end the whole browser session on the server
       const stillEligible = await fetchMe()
       return { success: false, error, sessionEnded: !stillEligible }

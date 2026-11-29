@@ -61,28 +61,18 @@
       </v-btn>
     </section>
 
-    <v-dialog v-model="confirmDialog" max-width="440" :persistent="generating">
-      <v-card>
-        <v-card-title class="text-wrap">PIN ersetzen?</v-card-title>
-        <v-card-text
-          >Die bisherige PIN wird ungueltig. Die neue PIN wird nur einmal angezeigt.</v-card-text
-        >
-        <v-card-actions class="flex-wrap">
-          <v-spacer />
-          <v-btn variant="text" :disabled="generating" @click="confirmDialog = false"
-            >Abbrechen</v-btn
-          >
-          <v-btn
-            color="primary"
-            prepend-icon="mdi-refresh"
-            :loading="generating"
-            @click="generate(true)"
-          >
-            PIN ersetzen
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <ConfirmDialog
+      v-model="confirmDialog"
+      title="PIN ersetzen?"
+      confirm-label="PIN ersetzen"
+      confirm-icon="mdi-refresh"
+      color="primary"
+      :loading="generating"
+      max-width="440"
+      @confirm="generate(true)"
+    >
+      Die bisherige PIN wird ungueltig. Die neue PIN wird nur einmal angezeigt.
+    </ConfirmDialog>
 
     <v-dialog :model-value="Boolean(newPin)" max-width="440" @update:model-value="clearPin">
       <v-card>
@@ -124,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import { personName } from '@/utils/person'
 import { api } from '@/api/client'

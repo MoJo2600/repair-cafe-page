@@ -87,12 +87,6 @@ def create_app(config_name=None):
     version = load_version(app)
     app.config["VERSION"] = version
 
-    # Print email status
-    if app.config["EMAIL_ENABLED"]:
-        print("Mail enabled")
-    else:
-        print("Mail disabled")
-
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
@@ -141,22 +135,6 @@ def create_app(config_name=None):
 
     # Register error handlers
     register_error_handlers(app)
-
-    # Optionally create tables on startup (disabled by default)
-    if os.environ.get("CREATE_TABLES_ON_STARTUP") == "1":
-        with app.app_context():
-            db.create_all()
-
-    # Ensure at least one admin user exists on every startup.
-    # Safe to run repeatedly — is a no-op when an admin already exists.
-    with app.app_context():
-        ensure_admin_user(app)
-        from app.services.document_service import ensure_system_document_templates
-
-        ensure_system_document_templates()
-        from app.services.pin_service import reconcile_pin_mode
-
-        reconcile_pin_mode()
 
     return app
 
@@ -327,42 +305,3 @@ def register_error_handlers(app):
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
         return response
-
-
-def ensure_admin_user(app):
-    """Create a default admin user if no admin exists, logging the generated password prominently."""
-    try:
-        from werkzeug.security import generate_password_hash
-
-        from app.models import User
-
-        if os.environ.get("RESET_ADMIN_PASSWORD"):
-            app.logger.warning(
-                "RESET_ADMIN_PASSWORD is no longer supported and ignored; run "
-                "'reset-admin-password' in the backend container instead.")
-
-        if User.query.filter_by(is_admin=True).first():
-            return  # at least one admin already exists
-
-        password = secrets.token_urlsafe(16)
-        admin = User(
-            username="admin",
-            vorname="Admin",
-            nachname="",
-            email="admin@repaircafe.local",
-            password_hash=generate_password_hash(password),
-            is_admin=True,
-        )
-        db.session.add(admin)
-        db.session.commit()
-
-        border = "=" * 72
-        app.logger.warning(border)
-        app.logger.warning("  INITIAL ADMIN USER CREATED")
-        app.logger.warning("  Username: admin")
-        app.logger.warning("  Password: %s", password)
-        app.logger.warning(
-            "  Change this password immediately after first login!")
-        app.logger.warning(border)
-    except Exception as e:
-        app.logger.error(f"Could not ensure admin user: {e}")

@@ -21,7 +21,7 @@ self-hosted with Docker on a Raspberry Pi or any Linux server.
   PC by PIN (workshop network only)
 - **Admin settings** — dropdown values, test devices, organisation name, logo,
   disclaimer / cancellation templates, celebration sound
-- **Dashboard and statistics**, XLSX export, optional scheduled CSV export by e-mail
+- **Dashboard and statistics**, XLSX export
 
 ## Quick start
 

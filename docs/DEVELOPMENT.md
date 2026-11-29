@@ -45,7 +45,7 @@ or open `repaircafe.code-workspace` and run **Tasks: Run Build Task**
 (`Ctrl+Shift+B` → **Full Stack: Start All**).
 
 The script starts (or reuses) the MariaDB container, waits for it, creates the
-database if needed, applies pending migrations, and starts:
+database if needed, applies pending migrations, runs the startup tasks, and starts:
 
 | Service | URL |
 |---|---|
@@ -94,14 +94,17 @@ cd app
 export MYSQL_DATABASE=repaircafepage_dev FLASK_ENV=development
 python run_migrations.py
 python seed_dev.py            # --reset deletes the development data first
+python run_startup_tasks.py   # admin, built-in document templates, PIN mode check
 ```
 
 ## Backend
 
 ```
 app/
-├── __init__.py        app factory: config, extensions, blueprints, auth guard, admin bootstrap
-├── run.py             creates the app (entry for flask run); optional scheduler
+├── __init__.py        app factory: config, extensions, blueprints, auth guard, error handlers
+├── startup.py         startup tasks: admin bootstrap, document templates, PIN mode check
+├── run_migrations.py, run_startup_tasks.py   run before the server (entrypoint, dev-start.sh)
+├── run.py             creates the app (entry for flask run and wsgi.py)
 ├── config.py          configuration from environment variables
 ├── extensions.py      db, login manager, CORS, Swagger (registers schema definitions)
 ├── models.py          SQLAlchemy models
@@ -111,9 +114,8 @@ app/
 ├── api/               JSON API blueprints (repairs, logs, attachments, VDE tests,
 │                      customers, users, settings, config, health)
 ├── auth/              login, OIDC, PIN session routes, decorators, CSRF check
-├── web/routes.py      XLSX export, e-mail export
+├── web/routes.py      XLSX export
 ├── services/          PDFs, VDE protocol, labels, e-mail, export, PINs, rate limits
-├── tasks/             APScheduler job (e-mail export)
 ├── migrations/        Alembic environment and versions/
 ├── tests/             pytest suite
 ├── seed_dev.py        development test data
@@ -207,7 +209,7 @@ frontend/src/
 ├── api/           client.ts (the generated client + session handling), generated/, documents.ts
 ├── components/    feature components (dialogs, cards, timeline, …)
 │   └── ui/        shared building blocks from the style guide (StatusChip, PersonLabel, …)
-├── composables/   useRepairDetail, usePinSession, useCameraStream, useToast, …
+├── composables/   useRepairDetail, usePinSession, usePrintLabel, useCameraStream, useToast, …
 ├── domain/        repair status rules and categories
 ├── plugins/       Vuetify theme
 ├── router/        routes and the login / PIN-lock guard
@@ -225,8 +227,11 @@ Conventions:
 - UI follows [STYLEGUIDE.md](STYLEGUIDE.md) and uses the components in
   `components/ui/`. ESLint enforces part of it. Admins can see all building blocks at
   `/styleguide`.
-- Repair state shared between pages lives in the repair store
+- Repair state shared between pages lives in the repair store, feature flags and
+  dropdown values in the config store
   ([`stores/README.md`](../frontend/src/stores/README.md)).
+- Confirmations before deleting or replacing something use `ConfirmDialog`, other
+  dialogs `ResponsiveDialog`.
 - Tests sit next to the code as `*.test.ts`. They mock `@/api/client` (and
   `vue-router` where needed) and run stores and composables directly, without
   mounting components.

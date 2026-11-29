@@ -1848,8 +1848,11 @@
     "SettingCreate": {
       "properties": {
         "category": {
-          "maxLength": 50,
-          "minLength": 1,
+          "description": "Dropdown the value belongs to",
+          "enum": [
+            "repair_type",
+            "test_device"
+          ],
           "type": "string"
         },
         "name": {

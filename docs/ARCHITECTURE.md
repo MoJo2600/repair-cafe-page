@@ -26,9 +26,17 @@ serves no HTML pages.
 ## Backend
 
 Flask app factory in `app/__init__.py`. On creation it loads the configuration,
-initializes SQLAlchemy, Flask-Login, Swagger and the OIDC client, attaches the PDF and
-label services, registers the blueprints (all under `/api`), and then ensures an admin
-exists and the PIN mode matches the database.
+initializes SQLAlchemy, Flask-Login, Swagger and the OIDC client, attaches the label
+service and registers the blueprints (all under `/api`) and the error handlers. It does
+not write to the database.
+
+On every container start, `entrypoint.backend.sh` runs, before Gunicorn:
+
+1. `run_migrations.py` — Alembic upgrade to head.
+2. `run_startup_tasks.py` (`app/startup.py`) — creates an admin with a generated
+   password if none exists, creates the built-in document templates, and checks that the
+   PIN mode in the database matches `PIN_MODE`. An unacknowledged PIN mode change stops
+   the start.
 
 Production runs `wsgi.py` in Gunicorn with **one worker and four threads**. The login
 rate limiter keeps its counters in that worker's memory.
@@ -78,11 +86,9 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |
-| `services/export_service.py`, `web/routes.py` | XLSX export, CSV for the e-mail export |
-| `services/email_service.py` | sends the export as password-protected ZIP via Mailtrap |
+| `services/export_service.py`, `web/routes.py` | XLSX export (`GET /api/export`) |
 | `services/pin_service.py`, `pin_unlock_service.py` | PIN hashing, PIN mode, lock / unlock, limits |
 | `services/login_rate_limit.py` | password login limits |
-| `tasks/scheduler.py` | APScheduler job for the monthly e-mail export (only with `START_SCHEDULER=1`) |
 
 ## Data model
 

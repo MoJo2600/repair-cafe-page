@@ -202,29 +202,23 @@ v-if="authStore.isAdmin" prepend-icon="mdi-delete" title="Löschen"
     </v-card>
 
     <!-- Delete Confirmation Dialog -->
-    <v-dialog v-model="deleteDialog" max-width="420">
-      <v-card>
-        <v-card-title class="text-title-large">
-          <v-icon color="error" class="mr-2">mdi-delete-alert</v-icon>
-          Reparatur löschen?
-        </v-card-title>
-        <v-card-text>
-          Möchten Sie die Reparatur <strong>#{{ deleteTargetId }}</strong> wirklich löschen? Diese
-          Aktion kann nicht rückgängig gemacht werden.
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="deleting" @click="deleteDialog = false">Abbrechen</v-btn>
-          <v-btn color="error" variant="elevated" :loading="deleting" @click="confirmDelete">Löschen</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Reparatur löschen?"
+      icon="mdi-delete-alert"
+      :loading="deleting"
+      @confirm="confirmDelete"
+    >
+      Möchten Sie die Reparatur <strong>#{{ deleteTargetId }}</strong> wirklich löschen? Diese
+      Aktion kann nicht rückgängig gemacht werden.
+    </ConfirmDialog>
   </v-container>
 </template>
 
 <script setup lang="ts">
 import RepairNumber from '@/components/ui/RepairNumber.vue'
 import RepairMeta from '@/components/ui/RepairMeta.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
 import { personName } from '@/utils/person'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -236,6 +230,8 @@ import { api } from '@/api/client'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useConfigStore } from '@/stores/configStore'
+import { usePrintLabel } from '@/composables/usePrintLabel'
 import type { Repair } from '@/api/types'
 import { formatDate, formatDateTime } from '@/utils/date'
 import {
@@ -258,9 +254,10 @@ const repairs = ref<Repair[]>([])
 const loading = ref(false)
 const totalCount = ref(0)
 
-const labelPrinterEnabled = ref(false)
-const repairHandoverEnabled = ref(false)
-const printingLabelId = ref<number | null>(null)
+const configStore = useConfigStore()
+const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
+const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
+const { printLabel } = usePrintLabel()
 
 
 const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'closed' | 'all'>('open')
@@ -374,19 +371,6 @@ const confirmDelete = async () => {
   }
 }
 
-const printLabel = async (id: number) => {
-  printingLabelId.value = id
-  try {
-    const result = await api.printRepairLabel({ id: id }, {})
-    toast.success(result.message || 'Label gedruckt')
-  } catch (err: any) {
-    const msg = err?.body?.error || err?.message || 'Fehler beim Drucken'
-    toast.error(msg)
-  } finally {
-    printingLabelId.value = null
-  }
-}
-
 function clearCustomerFilter() {
   customerFilter.value = null
   loadRepairs()
@@ -411,10 +395,9 @@ onMounted(() => {
     filterStatus.value = route.query.status
   }
   loadRepairs(customerId)
-  api.getFeatures()
-    .then((f) => {
-      labelPrinterEnabled.value = f.label_printer ?? false
-      repairHandoverEnabled.value = f.repair_handover ?? false
+  configStore
+    .loadFeatures()
+    .then(() => {
       if (
         !repairHandoverEnabled.value &&
         (filterStatus.value === 'pickup' || filterStatus.value === 'handed_over')

@@ -1,9 +1,8 @@
 """
-Export service: repairs as CSV (e-mail export) or XLSX (download).
+Export service: repairs as XLSX (download).
 """
 
-import csv
-from io import BytesIO, StringIO
+from io import BytesIO
 
 from openpyxl import Workbook
 
@@ -20,17 +19,6 @@ def _repair_rows(repairs) -> tuple[list[str], list[dict]]:
 
 class ExportService:
     """Service for handling data export operations."""
-
-    @staticmethod
-    def repairs_to_csv(repairs) -> str:
-        """Convert repair records to CSV text (header row + one row per repair)."""
-        columns, rows = _repair_rows(repairs)
-        buffer = StringIO()
-        if columns:
-            writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(rows)
-        return buffer.getvalue()
 
     @staticmethod
     def repairs_to_xlsx(repairs) -> BytesIO:

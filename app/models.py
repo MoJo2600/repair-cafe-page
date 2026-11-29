@@ -3,7 +3,7 @@ SQLAlchemy models for RepairCafe application
 """
 
 from datetime import date, datetime
-from typing import Optional
+from typing import Literal, Optional, get_args
 
 import flask_login
 from sqlalchemy import event, inspect
@@ -108,6 +108,13 @@ class AppConfig(db.Model):
 
     def __repr__(self):
         return f"<AppConfig {self.key}={self.value!r}>"
+
+
+# Setting categories: admin-managed dropdown values
+SETTING_REPAIR_TYPE = "repair_type"
+SETTING_TEST_DEVICE = "test_device"
+SettingCategory = Literal["repair_type", "test_device"]
+assert get_args(SettingCategory) == (SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE)
 
 
 class Setting(db.Model):

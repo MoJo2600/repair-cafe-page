@@ -61,7 +61,7 @@ def test_logged_in_user_can_list_repairs(helper_client):
 
 @pytest.mark.parametrize(
     "method,url",
-    [("GET", "/api/export"), ("GET", "/api/mailexport"), ("POST", "/api/users")],
+    [("GET", "/api/export"), ("POST", "/api/users")],
 )
 def test_admin_endpoints_reject_helpers(helper_client, method, url):
     assert helper_client.open(url, method=method, json={}).status_code == 403

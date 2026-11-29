@@ -9,8 +9,11 @@ import { documentUrl } from '@/api/documents'
 import { sessionFetch } from '@/api/session'
 import type { CustomerResponse, DocumentTemplateResponse, RepairCreate } from '@/api/types'
 import { useToast } from '@/composables/useToast'
+import { useConfigStore } from '@/stores/configStore'
+import { usePrintLabel } from '@/composables/usePrintLabel'
 import { errorMessage } from '@/utils/errors'
 import { personName } from '@/utils/person'
+import { todayApiDate } from '@/utils/date'
 import DevicePhotoCapture from '@/components/DevicePhotoCapture.vue'
 import DocumentPreview from '@/components/DocumentPreview.vue'
 import RepairSummaryCard from '@/components/RepairSummaryCard.vue'
@@ -37,15 +40,9 @@ const STEPS = [
 const step = shallowRef(1)
 
 // ── Form state ───────────────────────────────────────────────────────────────
-function today(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
-
 function initialForm() {
   return {
-    datum: today(),
+    datum: todayApiDate(),
     customer: { vorname: '', nachname: '', telefon: '', email: '' },
     repair_type_id: null as number | null,
     repair_type: null as { id: number; name: string } | null,
@@ -57,8 +54,9 @@ function initialForm() {
 
 const formData = ref(initialForm())
 const devicePhoto = ref<File | null>(null)
-const repairTypes = ref<Array<{ id: number; name: string }>>([])
-const labelPrinterEnabled = shallowRef(false)
+const configStore = useConfigStore()
+const repairTypes = computed(() => configStore.repairTypes)
+const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
 const vPasswordManagerIgnore: Directive<HTMLElement> = {
   mounted(root) {
     const input = root.matches('input') ? root : root.querySelector('input')
@@ -75,13 +73,8 @@ const requiredRule = (message: string) => (v: unknown) => !!v || message
 const emailRules = [(v: string) => !v || /.+@.+\..+/.test(v) || 'E-Mail-Adresse ist ungültig']
 
 onMounted(async () => {
-  const [features, dropdowns] = await Promise.allSettled([
-    api.getFeatures(),
-    api.getDropdownConfig(),
-  ])
-  labelPrinterEnabled.value =
-    features.status === 'fulfilled' ? (features.value.label_printer ?? false) : false
-  repairTypes.value = dropdowns.status === 'fulfilled' ? dropdowns.value.repair_type : []
+  // Failures leave the printer button hidden and the category list empty
+  await Promise.allSettled([configStore.loadFeatures(), configStore.loadDropdowns()])
   await loadActiveDisclaimer()
 })
 
@@ -383,23 +376,14 @@ async function submit() {
 }
 
 // ── Done (step 5) ────────────────────────────────────────────────────────────
-const printingLabel = shallowRef(false)
+const { printLabel: printRepairLabel, printing: printingLabel } = usePrintLabel()
+
+function printLabel() {
+  if (createdRepairId.value !== null) void printRepairLabel(createdRepairId.value)
+}
 const createdDisclaimerUrl = computed(() =>
   createdRepairId.value !== null ? documentUrl(createdRepairId.value, 'disclaimer') : null
 )
-
-async function printLabel() {
-  if (createdRepairId.value === null) return
-  printingLabel.value = true
-  try {
-    const result = await api.printRepairLabel({ id: createdRepairId.value }, {})
-    toast.success(result.message || 'Etikett gedruckt')
-  } catch (err) {
-    toast.error('Fehler beim Drucken: ' + errorMessage(err, 'Unbekannter Fehler'))
-  } finally {
-    printingLabel.value = false
-  }
-}
 
 function openCreatedRepair() {
   if (createdRepairQrToken.value) void router.push(`/edit/${createdRepairQrToken.value}`)

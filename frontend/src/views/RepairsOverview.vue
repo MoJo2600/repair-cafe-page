@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useToast } from '@/composables/useToast'
 import { useRepairStore } from '@/stores/repairStore'
+import { useConfigStore } from '@/stores/configStore'
 import { isRepairReadyForPickup, normalizeRepairStatus } from '@/domain/repairStatus'
-import { api } from '@/api/client'
 import { errorMessage } from '@/utils/errors'
 import type { RepairListItem } from '@/api/types'
 import RepairCard from '@/components/RepairCard.vue'
@@ -24,7 +24,8 @@ const toast = useToast()
 const { mdAndUp } = useDisplay()
 
 type SectionKey = 'in_progress' | 'open' | 'pickup'
-const repairHandoverEnabled = shallowRef(false)
+const configStore = useConfigStore()
+const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const readyForPickupRepairs = computed(() =>
   repairHandoverEnabled.value
     ? repairStore.repairs
@@ -70,14 +71,12 @@ const initialLoading = computed(() => repairStore.loading && repairStore.repairs
 
 const nextRepair = computed(() => repairStore.nextRepair)
 onMounted(async () => {
-  const [, features] = await Promise.all([
+  await Promise.all([
     repairStore.fetchRepairs(),
-    api.getFeatures().catch((err) => {
+    configStore.loadFeatures().catch((err) => {
       toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))
-      return null
     }),
   ])
-  repairHandoverEnabled.value = features?.repair_handover ?? false
   repairStore.startAutoRefresh()
 })
 

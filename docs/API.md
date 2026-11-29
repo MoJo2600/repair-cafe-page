@@ -126,11 +126,9 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/export` | admin | all repairs as XLSX |
-| GET | `/api/mailexport` | admin | send the CSV export by e-mail (needs `EMAIL_ENABLED`) |
 | GET | `/api/healthz` | public | health check |
 
-`/api/export` and `/api/mailexport` are not in the OpenAPI spec and have no button in
-the UI yet.
+`/api/export` is not in the OpenAPI spec and has no button in the UI yet.
 
 ## Generated client
 

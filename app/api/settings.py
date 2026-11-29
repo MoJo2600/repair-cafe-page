@@ -13,7 +13,7 @@ from flask import Blueprint
 
 from app.auth.decorators import admin_required
 from app.extensions import db
-from app.models import Repair, Setting
+from app.models import SETTING_REPAIR_TYPE, Repair, Setting
 from app.schemas import SettingCreate, SettingResponse, SettingUpdate
 from app.validation import parse_request
 from app.api.responses import error_response, json_response
@@ -216,7 +216,7 @@ def api_delete_setting(setting_id):
         return error_response("Not found", 404)
 
     # Prevent deletion of repair_type settings that are referenced by any repair
-    if setting.category == "repair_type":
+    if setting.category == SETTING_REPAIR_TYPE:
         in_use = Repair.query.filter_by(repair_type_id=setting_id).first()
         if in_use:
             return error_response("Diese Reparaturart wird von Reparaturen verwendet und kann nicht gelöscht werden. Bitte deaktivieren Sie sie stattdessen.", 409)

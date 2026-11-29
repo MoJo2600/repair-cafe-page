@@ -227,6 +227,7 @@ v-model="form.gesamtergebnis" inline density="compact" hide-details="auto"
 
 <script setup lang="ts">
 import { personName } from '@/utils/person'
+import { toLocalDateTimeInput } from '@/utils/date'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import { computed, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
@@ -290,19 +291,9 @@ const userItems = computed(() =>
     }))
 )
 
-function getCurrentDateTime(): string {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    const hours = String(now.getHours()).padStart(2, '0')
-    const minutes = String(now.getMinutes()).padStart(2, '0')
-    return `${year}-${month}-${day}T${hours}:${minutes}`
-}
-
 function createEmptyForm(): VdeFormData {
     return {
-        created_at: getCurrentDateTime(),
+        created_at: toLocalDateTimeInput(new Date()),
         prufer_user_id: props.initialPruferUserId ?? null,
         electrician: '',
         pruefgeraet_name: '',

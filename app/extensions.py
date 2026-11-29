@@ -6,7 +6,6 @@ Extensions are initialized here and imported by other modules.
 import os
 
 import flask_login
-from apscheduler.schedulers.background import BackgroundScheduler
 from flasgger import Swagger
 from flask_cors import CORS
 from flask_migrate import Migrate
@@ -16,7 +15,6 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 migrate = Migrate()
 login_manager = flask_login.LoginManager()
-scheduler = BackgroundScheduler()
 
 
 def init_cors(app):

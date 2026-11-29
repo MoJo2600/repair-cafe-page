@@ -11,7 +11,7 @@ from PIL import Image, UnidentifiedImageError
 
 from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
-from app.models import AppConfig, Setting
+from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
     AppConfigUpdate,
     FeaturesResponse,
@@ -60,7 +60,7 @@ def get_dropdown_config():
           $ref: '#/definitions/DropdownConfigResponse'
     """
     repair_types = (
-        Setting.query.filter_by(category="repair_type", is_active=True)
+        Setting.query.filter_by(category=SETTING_REPAIR_TYPE, is_active=True)
         .order_by(Setting.sort_order, Setting.name)
         .all()
     )
@@ -87,7 +87,7 @@ def get_pruefgeraete():
             $ref: '#/definitions/PruefgeraetResponse'
     """
     devices = (
-        Setting.query.filter_by(category="test_device", is_active=True)
+        Setting.query.filter_by(category=SETTING_TEST_DEVICE, is_active=True)
         .order_by(Setting.sort_order, Setting.name)
         .all()
     )
@@ -334,55 +334,7 @@ def update_app_config():
         return err
     assert body is not None
 
-    from datetime import datetime
-
-    now = datetime.utcnow()
-
-    if body.org_name is not None:
-        row = db.session.get(AppConfig, "org_name")
-        if row:
-            row.value = body.org_name
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="org_name", value=body.org_name, updated_at=now)
-            )
-
-    if body.org_website is not None:
-        row = db.session.get(AppConfig, "org_website")
-        if row:
-            row.value = body.org_website
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="org_website", value=body.org_website, updated_at=now)
-            )
-
-    if body.app_url is not None:
-        row = db.session.get(AppConfig, "app_url")
-        if row:
-            row.value = body.app_url
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="app_url", value=body.app_url, updated_at=now)
-            )
-
-    if body.repair_handover_enabled is not None:
-        value = "true" if body.repair_handover_enabled else "false"
-        row = db.session.get(AppConfig, "repair_handover_enabled")
-        if row:
-            row.value = value
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(
-                    key="repair_handover_enabled",
-                    value=value,
-                    updated_at=now,
-                )
-            )
-
+    app_config_service.update_app_config(body)
     db.session.commit()
 
     return json_response(app_config_service.get_app_config().model_dump())

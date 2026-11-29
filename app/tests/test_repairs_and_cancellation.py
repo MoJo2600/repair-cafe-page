@@ -171,3 +171,5 @@ def test_legacy_endpoints_removed(helper_client):
     assert helper_client.get("/api/config/cancellation").status_code == 404
     # Unused chart endpoint, replaced by the dashboard stats
     assert helper_client.get("/api/stat-data/repairs").status_code == 404
+    # Legacy e-mail export, removed together with the scheduler
+    assert helper_client.get("/api/mailexport").status_code == 404

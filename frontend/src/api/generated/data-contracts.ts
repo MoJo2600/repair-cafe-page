@@ -1035,11 +1035,8 @@ export interface RepairsTimelineResponse {
 }
 
 export interface SettingCreate {
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  category: string;
+  /** Dropdown the value belongs to */
+  category: "repair_type" | "test_device";
   /**
    * @minLength 1
    * @maxLength 200

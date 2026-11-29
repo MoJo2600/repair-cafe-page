@@ -15,6 +15,7 @@ from pydantic import (
 )
 from pydantic.functional_serializers import PlainSerializer
 
+from app.models import SettingCategory
 from app.domain.repair_status import (
     OPEN,
     STATUS_DETAILS,
@@ -607,7 +608,7 @@ class PruefgeraetResponse(BaseModel):
 class SettingCreate(BaseModel):
     """Schema for creating a new setting entry."""
 
-    category: str = Field(..., min_length=1, max_length=50)
+    category: SettingCategory = Field(..., description="Dropdown the value belongs to")
     name: str = Field(..., min_length=1, max_length=200)
     serial_number: Optional[str] = Field(None, max_length=100)
     sort_order: int = 0

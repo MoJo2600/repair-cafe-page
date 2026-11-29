@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { toApiDate } from '@/utils/date'
 
 /**
  * Date field in German format, independent of the browser language (docs/STYLEGUIDE.md).
@@ -7,12 +8,10 @@ import { computed } from 'vue'
  */
 const date = defineModel<string>({ required: true })
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 const value = computed<Date | null>({
   get: () => (date.value ? new Date(`${date.value.slice(0, 10)}T00:00:00`) : null),
   set: (d) => {
-    date.value = d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : ''
+    date.value = d ? toApiDate(d) : ''
   },
 })
 </script>

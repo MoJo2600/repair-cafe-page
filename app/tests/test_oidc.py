@@ -185,7 +185,7 @@ def test_existing_local_repairer_is_adopted_by_email(client, sso):
 
 
 def test_local_admin_is_never_adopted(client, sso):
-    # create_app already ensured a local "admin"; give it the member's e-mail
+    # the startup tasks already created a local "admin"; give it the member's e-mail
     admin = User.query.filter_by(username="admin").one()
     admin.email = "anna@example.org"
     db.session.commit()

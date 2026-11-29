@@ -14,6 +14,8 @@ import {
   normalizeRepairStatus,
 } from '@/domain/repairStatus'
 import { useUserStore } from '@/stores/userStore'
+import { useConfigStore } from '@/stores/configStore'
+import { usePrintLabel } from '@/composables/usePrintLabel'
 import { useRepairDetail } from '@/composables/useRepairDetail'
 import { useRepairStatusTransition } from '@/composables/useRepairStatusTransition'
 import { useToast } from '@/composables/useToast'
@@ -90,8 +92,9 @@ watch(selectedRepairStatus, (newStatus) => {
 
 // ── Data that does not depend on the opened repair ────────────────────────────
 const pruefgeraete = ref<PruefgeraetResponse[]>([])
-const labelPrinterEnabled = shallowRef(false)
-const repairHandoverEnabled = shallowRef(false)
+const configStore = useConfigStore()
+const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
+const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 
 onMounted(() => {
   void Promise.all([
@@ -104,12 +107,8 @@ onMounted(() => {
         toast.error(errorMessage(err, 'Prüfgeräte konnten nicht geladen werden'))
       ),
     userStore.loaded ? Promise.resolve() : userStore.fetchUsers(),
-    api
-      .getFeatures()
-      .then((f) => {
-        labelPrinterEnabled.value = f.label_printer ?? false
-        repairHandoverEnabled.value = f.repair_handover ?? false
-      })
+    configStore
+      .loadFeatures()
       .catch((err) =>
         toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))
       ),
@@ -213,7 +212,11 @@ function onLogsChanged() {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
-const printingLabel = shallowRef(false)
+const { printLabel: printRepairLabel, printing: printingLabel } = usePrintLabel()
+
+function printLabel() {
+  if (repair.value) void printRepairLabel(repair.value.id)
+}
 const savingVde = shallowRef(false)
 const savingHandover = shallowRef(false)
 const visibleThreadEntries = computed(() =>
@@ -241,19 +244,6 @@ async function toggleHandover() {
     toast.error('Fehler beim Speichern der Ausgabe: ' + errorMessage(err, 'Unbekannter Fehler'))
   } finally {
     savingHandover.value = false
-  }
-}
-
-async function printLabel() {
-  if (!repair.value) return
-  printingLabel.value = true
-  try {
-    const result = await api.printRepairLabel({ id: repair.value.id }, {})
-    toast.success(result.message || 'Label gedruckt')
-  } catch (err) {
-    toast.error(errorMessage(err, 'Fehler beim Drucken'))
-  } finally {
-    printingLabel.value = false
   }
 }
 

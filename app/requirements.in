@@ -11,9 +11,6 @@ flask-migrate
 alembic
 pymysql
 openpyxl
-apscheduler
-mailtrap
-pyzipper
 pillow
 PyMuPDF
 flasgger

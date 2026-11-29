@@ -88,13 +88,6 @@ otherwise Docker creates an empty directory in place of the socket. Setup guide:
 If you don't use a printer and the host has no CUPS, remove the
 `/run/cups/cups.sock` volume line from `compose.yaml`.
 
-### Scheduled e-mail export
-
-`EMAIL_ENABLED=true` with the Mailtrap settings enables `GET /api/mailexport`
-(admin only), which sends all repairs as CSV in a password-protected ZIP. The
-built-in schedule (third Saturday of the month, 20:00) only runs when the backend is
-started with `START_SCHEDULER=1`; the supplied `compose.yaml` does not set it.
-
 ## Configuration changes
 
 The backend reads its environment only at container creation. After editing `.env`:

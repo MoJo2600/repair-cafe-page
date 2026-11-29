@@ -38,7 +38,6 @@ The `MYSQL_*` values create the database and user on the first start of an empty
 | `SESSION_COOKIE_SECURE` | `true` in production, `false` in development | `true` for HTTPS. Over plain HTTP set `false` (compose default), or the session cookie is never sent back |
 | `DATA_DIR` | `<repo>/data` (container: `/data`) | persistent attachments, logo, celebration sound |
 | `CORS_ORIGINS` | empty | comma-separated exact origins for a separately hosted frontend. Not needed with the nginx / Vite proxy; not forwarded by `compose.yaml` |
-| `START_SCHEDULER` | unset | `1` starts the background scheduler (monthly e-mail export) |
 | `CREATE_TABLES_ON_STARTUP` | unset | `1` runs `db.create_all()` on start. Not needed; migrations create the schema |
 
 ## Login (OIDC / SSO)
@@ -87,14 +86,3 @@ Setup: [CUPS_NETWORK_SETUP.md](CUPS_NETWORK_SETUP.md).
 | `LABEL_PRINTER_ENABLED` | `false` | shows the print button and enables `POST /api/repairs/<id>/print-label` |
 | `LABEL_PRINTER_NAME` | `SLP650` | CUPS queue name on the host (`lpstat -p`) |
 | `CUPS_SERVER` | unset | read by `lp` itself: send jobs directly to a CUPS server on the LAN (e.g. `192.168.178.223:631`) instead of the host socket |
-
-## E-mail export (Mailtrap)
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `EMAIL_ENABLED` | `false` | enables `GET /api/mailexport` and the scheduled export |
-| `MAIL_TOKEN` | — | Mailtrap API token |
-| `MAIL_SENDER` | — | verified sender address |
-| `MAIL_SENDER_NAME` | `RepairCafe` | sender name |
-| `EXPORT_MAIL_RECEIVER` | — | recipient of the export |
-| `ZIP_PASSWORD` | `password` | password of the ZIP attachment — always set it when e-mail is enabled |
