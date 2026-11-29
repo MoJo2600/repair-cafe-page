@@ -80,7 +80,7 @@ stale fetches with a revision counter.
 | **P2 – API layer** | Item 6, item 11 (backend writes the status log); see P2 plan below | done, checked in the browser |
 | **P3 – checks** | Vitest + happy-dom in CI: status rules, repair store actions, PIN/idle lock (done). Open: dialog tests with `@vue/test-utils` (configure `server.deps.inline: ['vuetify']`); clear `any` warnings; lint rule for SFC block order | in progress |
 | **Housekeeping** | Dependabot groups npm and pip updates (minor+patch in one PR, majors in a second) so each lock file changes once; CI runs on Node 26 like the Docker image | done |
-| **Architecture review 2026-11** | Shared stores/composables (config, print label, confirm dialog, customer search, handover), lock redirect in one place, settings page split, lazy QR scanner and template editor, active-only polling paused in hidden tabs | done; `LogRepairWorkPage` / `CreateRepairPage` templates (wizard steps as components) still open |
+| **Architecture review 2026-11** | Shared stores/composables (config, print label, confirm dialog, customer search, handover), lock redirect in one place, settings page split, lazy QR scanner and template editor, active-only polling paused in hidden tabs | done; also wizard steps as components (`components/create-repair/`, `CreateRepairPage` 665 → ~330 lines) and the status panel / mobile action bar of `LogRepairWorkPage` (`components/repair-work/`, 673 → ~520 lines) |
 
 ## P0 changes
 

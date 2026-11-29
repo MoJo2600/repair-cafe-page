@@ -47,7 +47,7 @@ def ensure_admin_user(app: Flask) -> None:
         admin = User(
             username="admin",
             vorname="Admin",
-            nachname="",
+            nachname="Administrator",  # the user form requires a last name
             email="admin@repaircafe.local",
             password_hash=generate_password_hash(password),
             is_admin=True,

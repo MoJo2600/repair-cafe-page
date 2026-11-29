@@ -34,7 +34,9 @@ def test_startup_tasks_prepare_the_database(bare_app):
     run_startup_tasks(bare_app)
 
     with bare_app.app_context():
-        assert User.query.filter_by(username="admin", is_admin=True).count() == 1
+        admin = User.query.filter_by(username="admin", is_admin=True).one()
+        # The user edit form requires every name field
+        assert admin.vorname and admin.nachname
         assert {t.role for t in DocumentTemplate.query} == {"disclaimer", "cancellation"}
         assert db.session.get(PinState, 1).mode == bare_app.config["PIN_MODE"]
 

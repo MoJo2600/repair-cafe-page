@@ -34,6 +34,9 @@ import RepairCompletionDialog from '@/components/RepairCompletionDialog.vue'
 import RepairNotRepairableDialog from '@/components/RepairNotRepairableDialog.vue'
 import AbbruchSignatureDialog from '@/components/AbbruchSignatureDialog.vue'
 import VdeTestDialog, { type VdeFormData } from '@/components/VdeTestDialog.vue'
+import RepairStatusPanel from '@/components/repair-work/RepairStatusPanel.vue'
+import RepairMobileActionBar from '@/components/repair-work/RepairMobileActionBar.vue'
+import type { QuickAction } from '@/components/repair-work/types'
 
 const router = useRouter()
 const route = useRoute()
@@ -105,15 +108,11 @@ onMounted(() => {
       .then((devices) => {
         pruefgeraete.value = devices
       })
-      .catch((err) =>
-        toast.error(errorMessage(err, 'Prüfgeräte konnten nicht geladen werden'))
-      ),
+      .catch((err) => toast.error(errorMessage(err, 'Prüfgeräte konnten nicht geladen werden'))),
     userStore.loaded ? Promise.resolve() : userStore.fetchUsers(),
     configStore
       .loadFeatures()
-      .catch((err) =>
-        toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))
-      ),
+      .catch((err) => toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))),
   ])
 })
 
@@ -191,10 +190,6 @@ const {
   },
 })
 
-const otherForwardNextStatuses = computed(() =>
-  forwardNextStatuses.value.filter((status) => status !== bestNextStatus.value)
-)
-
 // ── Child component events ────────────────────────────────────────────────────
 function onRepairFieldsUpdated(fields: Partial<Repair>) {
   if (repair.value) repair.value = { ...repair.value, ...fields }
@@ -227,7 +222,7 @@ const visibleThreadEntries = computed(() =>
     : threadEntries.value.filter((entry) => entry.type !== 'handover_change')
 )
 
-const quickActions = computed(() => [
+const quickActions = computed<QuickAction[]>(() => [
   {
     key: 'log',
     title: 'Neuer Logeintrag',
@@ -244,15 +239,16 @@ const quickActions = computed(() => [
     loading: false,
     run: openVdeDialog,
   },
-  ...(repairHandoverEnabled.value &&
-  isClosedRepairStatus(repair.value?.status)
+  ...(repairHandoverEnabled.value && isClosedRepairStatus(repair.value?.status)
     ? [
         {
           key: 'handover',
           title: repair.value?.handed_over_at
             ? 'Zur Abholung zurücksetzen'
             : 'An Kunden ausgehändigt',
-          icon: repair.value?.handed_over_at ? 'mdi-package-variant-closed-remove' : 'mdi-package-check',
+          icon: repair.value?.handed_over_at
+            ? 'mdi-package-variant-closed-remove'
+            : 'mdi-package-check',
           loading: savingHandover.value,
           run: () => void toggleHandover(),
         },
@@ -418,158 +414,31 @@ async function handleVdeSubmit(payload: VdeFormData) {
 
         <!-- Side panel (md+): stays in view while scrolling -->
         <v-col v-if="mdAndUp" cols="12" md="4" class="side-panel">
-          <v-card>
-            <v-card-item title="Status" prepend-icon="mdi-swap-horizontal" />
-            <v-card-text class="d-flex flex-column ga-2">
-              <v-alert
-                :color="getRepairStatusColor(repair.status)"
-                :icon="getRepairStatusIcon(repair.status)"
-                variant="tonal"
-                density="comfortable"
-                class="current-status-alert mb-2"
-              >
-                <div class="text-body-small">Aktueller Status</div>
-                <div class="text-title-large font-weight-bold">{{ repair.status }}</div>
-              </v-alert>
-
-              <template v-if="forwardNextStatuses.length">
-                <div class="status-section-label">
-                  <v-icon icon="mdi-arrow-right" size="small" />
-                  Vorwärts im Ablauf
-                </div>
-                <v-btn
-                  v-for="status in forwardNextStatuses"
-                  :key="status"
-                  :color="getRepairStatusColor(status)"
-                  :prepend-icon="getRepairStatusIcon(status)"
-                  :loading="savingStatus && status === bestNextStatus"
-                  :disabled="savingStatus"
-                  :variant="status === bestNextStatus ? 'flat' : 'tonal'"
-                  size="large"
-                  block
-                  @click="handleCloseRepair(status)"
-                >
-                  {{ status }}
-                </v-btn>
-              </template>
-
-              <template v-if="backwardNextStatuses.length">
-                <div
-                  class="status-section-label status-section-label--backward"
-                  :class="{ 'mt-2': forwardNextStatuses.length }"
-                >
-                  <v-icon icon="mdi-arrow-left" size="small" />
-                  Zurück im Ablauf
-                </div>
-                <v-btn
-                  v-for="status in backwardNextStatuses"
-                  :key="status"
-                  :color="getRepairStatusColor(status)"
-                  :prepend-icon="getRepairStatusIcon(status)"
-                  :disabled="savingStatus"
-                  variant="outlined"
-                  block
-                  @click="handleCloseRepair(status)"
-                >
-                  {{ status }}
-                </v-btn>
-              </template>
-            </v-card-text>
-
-            <v-divider />
-            <v-card-text>
-              <RepairAssigneeSelect
-                :repair-id="repair.id"
-                :assignee-id="repair.user_id ?? null"
-                @assigned="onAssigned"
-              />
-            </v-card-text>
-
-            <v-divider />
-            <v-card-text class="d-flex flex-column ga-2">
-              <v-btn
-                v-for="action in quickActions"
-                :key="action.key"
-                :prepend-icon="action.icon"
-                :loading="action.loading"
-                variant="tonal"
-                color="primary"
-                size="large"
-                block
-                @click="action.run"
-              >
-                {{ action.title }}
-              </v-btn>
-            </v-card-text>
-          </v-card>
+          <RepairStatusPanel
+            :repair-id="repair.id"
+            :status="repair.status"
+            :assignee-id="repair.user_id ?? null"
+            :forward-statuses="forwardNextStatuses"
+            :backward-statuses="backwardNextStatuses"
+            :best-next-status="bestNextStatus"
+            :saving-status="savingStatus"
+            :actions="quickActions"
+            @transition="handleCloseRepair"
+            @assigned="onAssigned"
+          />
         </v-col>
       </v-row>
 
       <!-- Small screens: actions within thumb reach -->
-      <div v-if="!mdAndUp" class="app-action-bar action-bar d-flex align-center ga-2 pa-3">
-        <v-btn
-          v-if="bestNextStatus"
-          :color="getRepairStatusColor(bestNextStatus)"
-          :prepend-icon="getRepairStatusIcon(bestNextStatus)"
-          :loading="savingStatus"
-          size="large"
-          variant="flat"
-          class="flex-grow-1"
-          @click="handleCloseRepair(bestNextStatus)"
-        >
-          Weiter: {{ bestNextStatus }}
-        </v-btn>
-        <v-btn
-          icon="mdi-note-plus"
-          size="large"
-          variant="tonal"
-          color="primary"
-          aria-label="Neuer Logeintrag"
-          @click="logDialog = true"
-        />
-        <v-menu location="top end">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              icon="mdi-dots-vertical"
-              size="large"
-              variant="tonal"
-              aria-label="Weitere Aktionen"
-            />
-          </template>
-          <v-list>
-            <v-list-subheader v-if="otherForwardNextStatuses.length">
-              Weitere Vorwärts-Schritte
-            </v-list-subheader>
-            <v-list-item
-              v-for="status in otherForwardNextStatuses"
-              :key="status"
-              :prepend-icon="getRepairStatusIcon(status)"
-              :title="status"
-              @click="handleCloseRepair(status)"
-            />
-            <v-divider v-if="otherForwardNextStatuses.length" />
-            <v-list-subheader v-if="backwardNextStatuses.length">
-              Zurück im Ablauf
-            </v-list-subheader>
-            <v-list-item
-              v-for="status in backwardNextStatuses"
-              :key="status"
-              prepend-icon="mdi-arrow-left"
-              :title="status"
-              @click="handleCloseRepair(status)"
-            />
-            <v-divider v-if="otherForwardNextStatuses.length || backwardNextStatuses.length" />
-            <v-list-item
-              v-for="action in quickActions.filter((a) => a.key !== 'log')"
-              :key="action.key"
-              :prepend-icon="action.icon"
-              :title="action.title"
-              @click="action.run"
-            />
-          </v-list>
-        </v-menu>
-      </div>
+      <RepairMobileActionBar
+        v-if="!mdAndUp"
+        :forward-statuses="forwardNextStatuses"
+        :backward-statuses="backwardNextStatuses"
+        :best-next-status="bestNextStatus"
+        :saving-status="savingStatus"
+        :actions="quickActions"
+        @transition="handleCloseRepair"
+      />
     </template>
 
     <template v-if="repair">
@@ -644,30 +513,8 @@ async function handleVdeSubmit(payload: VdeFormData) {
   top: calc(var(--v-layout-top, 0px) + 16px);
 }
 
-.status-section-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.status-section-label--backward {
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-}
-
-.current-status-alert :deep(.v-alert__icon) {
-  font-size: 32px;
-}
-
 .mobile-current-status {
   padding-left: 12px;
   border-left: 4px solid currentColor;
-}
-
-/* Sits above the app footer (Vuetify sets --v-layout-bottom on v-main) */
-.action-bar {
-  margin: 0 -16px;
 }
 </style>
