@@ -112,7 +112,7 @@ export function calculateRepairDurationFromLogs(logs: RepairLog[]): number {
 const STATUS_TRANSITIONS: Record<RepairStatus, RepairStatus[]> = {
   Offen: ["In Bearbeitung"],
   "In Bearbeitung": ["Offen", "Repariert", "Nicht Repariert"],
-  Repariert: ["Offen", "In Bearbeitung", "Nicht Repariert"],
+  Repariert: ["Offen", "In Bearbeitung"],
   "Nicht Repariert": ["Offen", "In Bearbeitung"],
 };
 
@@ -124,6 +124,17 @@ export function canTransitionStatus(
     return true;
   }
   return STATUS_TRANSITIONS[fromStatus].includes(toStatus);
+}
+
+export function isForwardRepairStatusTransition(
+  fromStatus: RepairStatus,
+  toStatus: RepairStatus,
+): boolean {
+  return (
+    (fromStatus === "Offen" && toStatus === "In Bearbeitung") ||
+    (fromStatus === "In Bearbeitung" &&
+      (toStatus === "Repariert" || toStatus === "Nicht Repariert"))
+  );
 }
 
 export function requiresReparateurForTransition(

@@ -279,7 +279,7 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
         STATUS_TRANSITIONS: dict[str, list[str]] = {
             "Offen": ["In Bearbeitung"],
             "In Bearbeitung": ["Offen", "Repariert", "Nicht Repariert"],
-            "Repariert": ["Offen", "In Bearbeitung", "Nicht Repariert"],
+            "Repariert": ["Offen", "In Bearbeitung"],
             "Nicht Repariert": ["Offen", "In Bearbeitung"],
         }
 

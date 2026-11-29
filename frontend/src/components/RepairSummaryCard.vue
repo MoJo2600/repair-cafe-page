@@ -18,7 +18,7 @@
       <div class="summary-body">
         <v-card-item>
           <template #prepend>
-            <RepairNumber :id="repairData.id" :status="repairData.status" />
+            <RepairNumber :id="repairData.id" :status="showStatus ? repairData.status : null" />
           </template>
           <v-card-title class="text-headline-small text-wrap">{{ repairData.geraet_art }}</v-card-title>
           <v-card-subtitle v-if="repairData.datum">
@@ -30,7 +30,11 @@
         </v-card-item>
 
         <v-card-text>
-          <RepairMeta :status="repairData.status" :category="repairData.repair_type?.name" class="mb-4" />
+          <RepairMeta
+            :status="showStatus ? repairData.status : null"
+            :category="repairData.repair_type?.name"
+            class="mb-4"
+          />
 
           <div class="text-title-small text-medium-emphasis">Beschreibung des Defekts</div>
           <p class="text-body-large mb-4">{{ repairData.defekt_besch || '–' }}</p>
@@ -212,11 +216,14 @@ interface Props {
   vdeTests?: VdeTestResponse[]
   loggedDuration?: number
   handoverEnabled?: boolean
+  /** Hide status when the surrounding view provides a dedicated status panel. */
+  showStatus?: boolean
   /** Device photo; without one the category placeholder is shown. */
   photoUrl?: string | null
 }
 
 const props = defineProps<Props>()
+const showStatus = computed(() => props.showStatus !== false)
 const emit = defineEmits<{
   /** A new device photo was saved; the owner should reload the attachments. */
   photoChanged: []

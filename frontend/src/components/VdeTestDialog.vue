@@ -214,7 +214,7 @@ v-model="form.gesamtergebnis" inline density="compact" hide-details="auto"
             </v-card-text>
 
             <v-card-actions>
-                <v-btn @click="onCancel">Abbrechen</v-btn>
+                <v-btn @click="onCancel">{{ cancelText }}</v-btn>
                 <v-spacer />
                 <v-btn color="primary" :disabled="!inlineVdeFormValid" :loading="saving" @click="onSubmit">
                     <v-icon start>mdi-check-all</v-icon>
@@ -257,6 +257,7 @@ interface Props {
     selectedRepairStatus?: string
     requiredForStatus?: boolean
     confirmText?: string
+    cancelText?: string
     initialPruferUserId?: number | null
     users: UserResponse[]
     pruefgeraete: PruefgeraetResponse[]
@@ -269,11 +270,13 @@ const props = withDefaults(defineProps<Props>(), {
     selectedRepairStatus: '',
     requiredForStatus: false,
     confirmText: 'VDE speichern',
+    cancelText: 'Abbrechen',
     initialPruferUserId: null
 })
 
 const emit = defineEmits<{
     (e: 'submit', payload: VdeFormData): void
+    (e: 'cancel'): void
 }>()
 
 const inlineVdeFormValid = ref(false)
@@ -408,6 +411,7 @@ async function onSubmit() {
 
 function onCancel() {
     open.value = false
+    emit('cancel')
 }
 </script>
 

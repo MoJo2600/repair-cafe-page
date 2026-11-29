@@ -150,6 +150,12 @@ function openVdeDialogForCloseFlow(preFilledPruferUserId?: number | null) {
   vdeDialog.value = true
 }
 
+function returnToRepairCompletion() {
+  if (vdeDialogMode.value === 'close') {
+    completionDialog.value = true
+  }
+}
+
 // ── Status transitions ────────────────────────────────────────────────────────
 const {
   savingStatus,
@@ -160,7 +166,8 @@ const {
   notRepairableDialog,
   abbruchSignatureDialog,
   bestNextStatus,
-  otherNextStatuses,
+  forwardNextStatuses,
+  backwardNextStatuses,
   handleCloseRepair,
   closeRepair,
   confirmTransitionWithReparateur,
@@ -181,6 +188,10 @@ const {
     void reloadAttachments()
   },
 })
+
+const otherForwardNextStatuses = computed(() =>
+  forwardNextStatuses.value.filter((status) => status !== bestNextStatus.value)
+)
 
 // ── Child component events ────────────────────────────────────────────────────
 function onRepairFieldsUpdated(fields: Partial<Repair>) {
@@ -394,6 +405,7 @@ async function handleVdeSubmit(payload: VdeFormData) {
             :logged-duration="loggedDuration"
             :photo-url="devicePhotoUrl"
             :handover-enabled="repairHandoverEnabled"
+            :show-status="false"
             @updated="onRepairFieldsUpdated"
             @photo-changed="reloadAttachments"
           />
@@ -401,6 +413,16 @@ async function handleVdeSubmit(payload: VdeFormData) {
           <!-- Small screens: the side panel's assignee moves here -->
           <v-card v-if="!mdAndUp" class="mb-4">
             <v-card-text>
+              <div
+                class="mobile-current-status mb-4"
+                :style="{ color: `rgb(var(--v-theme-${getRepairStatusColor(repair.status)}))` }"
+              >
+                <div class="text-body-small text-medium-emphasis">Aktueller Status</div>
+                <div class="d-flex align-center ga-2 text-title-large font-weight-bold">
+                  <v-icon :icon="getRepairStatusIcon(repair.status)" />
+                  {{ repair.status }}
+                </div>
+              </div>
               <RepairAssigneeSelect
                 :repair-id="repair.id"
                 :assignee-id="repair.user_id ?? null"
@@ -454,30 +476,59 @@ async function handleVdeSubmit(payload: VdeFormData) {
           <v-card>
             <v-card-item title="Status" prepend-icon="mdi-swap-horizontal" />
             <v-card-text class="d-flex flex-column ga-2">
-              <v-btn
-                v-if="bestNextStatus"
-                :color="getRepairStatusColor(bestNextStatus)"
-                :prepend-icon="getRepairStatusIcon(bestNextStatus)"
-                :loading="savingStatus"
-                size="large"
-                variant="flat"
-                block
-                @click="handleCloseRepair(bestNextStatus)"
-              >
-                {{ bestNextStatus }}
-              </v-btn>
-              <v-btn
-                v-for="status in otherNextStatuses"
-                :key="status"
-                :color="getRepairStatusColor(status)"
-                :prepend-icon="getRepairStatusIcon(status)"
-                :disabled="savingStatus"
+              <v-alert
+                :color="getRepairStatusColor(repair.status)"
+                :icon="getRepairStatusIcon(repair.status)"
                 variant="tonal"
-                block
-                @click="handleCloseRepair(status)"
+                density="comfortable"
+                class="current-status-alert mb-2"
               >
-                {{ status }}
-              </v-btn>
+                <div class="text-body-small">Aktueller Status</div>
+                <div class="text-title-large font-weight-bold">{{ repair.status }}</div>
+              </v-alert>
+
+              <template v-if="forwardNextStatuses.length">
+                <div class="status-section-label">
+                  <v-icon icon="mdi-arrow-right" size="small" />
+                  Vorwärts im Ablauf
+                </div>
+                <v-btn
+                  v-for="status in forwardNextStatuses"
+                  :key="status"
+                  :color="getRepairStatusColor(status)"
+                  :prepend-icon="getRepairStatusIcon(status)"
+                  :loading="savingStatus && status === bestNextStatus"
+                  :disabled="savingStatus"
+                  :variant="status === bestNextStatus ? 'flat' : 'tonal'"
+                  size="large"
+                  block
+                  @click="handleCloseRepair(status)"
+                >
+                  {{ status }}
+                </v-btn>
+              </template>
+
+              <template v-if="backwardNextStatuses.length">
+                <div
+                  class="status-section-label status-section-label--backward"
+                  :class="{ 'mt-2': forwardNextStatuses.length }"
+                >
+                  <v-icon icon="mdi-arrow-left" size="small" />
+                  Zurück im Ablauf
+                </div>
+                <v-btn
+                  v-for="status in backwardNextStatuses"
+                  :key="status"
+                  :color="getRepairStatusColor(status)"
+                  :prepend-icon="getRepairStatusIcon(status)"
+                  :disabled="savingStatus"
+                  variant="outlined"
+                  block
+                  @click="handleCloseRepair(status)"
+                >
+                  {{ status }}
+                </v-btn>
+              </template>
             </v-card-text>
 
             <v-divider />
@@ -521,7 +572,7 @@ async function handleVdeSubmit(payload: VdeFormData) {
           class="flex-grow-1"
           @click="handleCloseRepair(bestNextStatus)"
         >
-          {{ bestNextStatus }}
+          Weiter: {{ bestNextStatus }}
         </v-btn>
         <v-btn
           icon="mdi-note-plus"
@@ -542,15 +593,28 @@ async function handleVdeSubmit(payload: VdeFormData) {
             />
           </template>
           <v-list>
-            <v-list-subheader v-if="otherNextStatuses.length">Status ändern</v-list-subheader>
+            <v-list-subheader v-if="otherForwardNextStatuses.length">
+              Weitere Vorwärts-Schritte
+            </v-list-subheader>
             <v-list-item
-              v-for="status in otherNextStatuses"
+              v-for="status in otherForwardNextStatuses"
               :key="status"
               :prepend-icon="getRepairStatusIcon(status)"
               :title="status"
               @click="handleCloseRepair(status)"
             />
-            <v-divider v-if="otherNextStatuses.length" />
+            <v-divider v-if="otherForwardNextStatuses.length" />
+            <v-list-subheader v-if="backwardNextStatuses.length">
+              Zurück im Ablauf
+            </v-list-subheader>
+            <v-list-item
+              v-for="status in backwardNextStatuses"
+              :key="status"
+              prepend-icon="mdi-arrow-left"
+              :title="status"
+              @click="handleCloseRepair(status)"
+            />
+            <v-divider v-if="otherForwardNextStatuses.length || backwardNextStatuses.length" />
             <v-list-item
               v-for="action in quickActions.filter((a) => a.key !== 'log')"
               :key="action.key"
@@ -619,9 +683,11 @@ async function handleVdeSubmit(payload: VdeFormData) {
       :confirm-text="
         vdeDialogMode === 'close' ? 'VDE speichern & Reparatur abschliessen' : 'VDE speichern'
       "
+      :cancel-text="vdeDialogMode === 'close' ? 'Zurück zum Abschluss' : 'Abbrechen'"
       :initial-prufer-user-id="vdeInitialPruferUserId"
       :users="userStore.users"
       :pruefgeraete="pruefgeraete"
+      @cancel="returnToRepairCompletion"
       @submit="handleVdeSubmit"
     />
   </v-container>
@@ -631,6 +697,28 @@ async function handleVdeSubmit(payload: VdeFormData) {
 .side-panel {
   position: sticky;
   top: calc(var(--v-layout-top, 0px) + 16px);
+}
+
+.status-section-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.status-section-label--backward {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.current-status-alert :deep(.v-alert__icon) {
+  font-size: 32px;
+}
+
+.mobile-current-status {
+  padding-left: 12px;
+  border-left: 4px solid currentColor;
 }
 
 /* Sits above the app footer (Vuetify sets --v-layout-bottom on v-main) */

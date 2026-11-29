@@ -10,7 +10,7 @@ const { id, status = null, size = 48 } = defineProps<{
 </script>
 
 <template>
-  <v-avatar :color="getRepairStatusColor(status ?? undefined)" :size="size">
+  <v-avatar :color="status ? getRepairStatusColor(status) : undefined" :size="size">
     <span
       v-if="id !== undefined && id !== null"
       class="font-weight-bold"

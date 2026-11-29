@@ -9,6 +9,7 @@ import {
   requiresFailureDetailsForTransition,
   type RepairStatus,
   canTransitionStatus,
+  isForwardRepairStatusTransition,
   requiresReparateurForTransition,
 } from '@/domain/repairStatus'
 import { fireConfetti } from '@/utils/confetti'
@@ -68,19 +69,22 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
   const bestNextStatus = computed<RepairStatus | null>(() => {
     const current = options.currentRepairStatus.value
     const preferred: RepairStatus | null =
-      current === 'Offen'
-        ? 'In Bearbeitung'
-        : current === 'In Bearbeitung'
-          ? 'Repariert'
-          : current === 'Nicht Repariert'
-            ? 'In Bearbeitung'
-            : null
+      current === 'Offen' ? 'In Bearbeitung' : current === 'In Bearbeitung' ? 'Repariert' : null
     if (preferred && availableNextStatuses.value.includes(preferred)) return preferred
-    return availableNextStatuses.value[0] ?? null
+    return null
   })
 
-  const otherNextStatuses = computed<RepairStatus[]>(() =>
-    availableNextStatuses.value.filter((s) => s !== bestNextStatus.value)
+  const forwardNextStatuses = computed<RepairStatus[]>(() =>
+    availableNextStatuses.value.filter((status) =>
+      isForwardRepairStatusTransition(options.currentRepairStatus.value as RepairStatus, status)
+    )
+  )
+
+  const backwardNextStatuses = computed<RepairStatus[]>(() =>
+    availableNextStatuses.value.filter(
+      (status) =>
+        !isForwardRepairStatusTransition(options.currentRepairStatus.value as RepairStatus, status)
+    )
   )
 
   const vdeTestRequired = computed(
@@ -332,7 +336,8 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
     // computed
     availableNextStatuses,
     bestNextStatus,
-    otherNextStatuses,
+    forwardNextStatuses,
+    backwardNextStatuses,
     // functions
     handleCloseRepair,
     closeRepair,

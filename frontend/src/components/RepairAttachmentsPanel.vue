@@ -38,6 +38,7 @@ const files = computed(() =>
     return {
       ...att,
       url: attachmentUrl(repairId, att.id),
+      image,
       icon: fileIcon(att.content_type),
       // Images open in a new tab, everything else downloads
       openIcon: image ? 'mdi-open-in-new' : 'mdi-download',
@@ -88,35 +89,69 @@ async function remove(attachmentId: number) {
   <div>
     <SectionTitle v-if="showTitle" title="Anhänge" icon="mdi-paperclip" />
 
-    <v-file-upload-list v-if="files.length > 0" show-size class="mb-3">
-      <v-file-upload-item
-        v-for="file in files"
-        :key="file.id"
-        :title="file.original_filename"
-        :subtitle="formatFileSize(file.size)"
-        :file-icon="file.icon"
-      >
-        <template #append>
-          <v-btn
-            :icon="file.openIcon"
-            variant="text"
-            size="small"
+    <v-row v-if="files.length > 0" density="compact" class="mb-3">
+      <v-col v-for="file in files" :key="file.id" cols="12" sm="6" lg="4">
+        <v-card class="attachment-card" variant="outlined">
+          <a
             :href="file.url"
-            :download="file.download"
             :target="file.target"
-            @click.stop
-          ></v-btn>
-          <v-btn
-            v-if="file.deletable"
-            icon="mdi-delete"
-            variant="text"
-            size="small"
-            color="error"
-            @click.stop="remove(file.id)"
-          ></v-btn>
-        </template>
-      </v-file-upload-item>
-    </v-file-upload-list>
+            :download="file.download"
+            class="attachment-preview"
+            :aria-label="`${file.image ? 'Öffnen' : 'Herunterladen'}: ${file.original_filename}`"
+          >
+            <v-img
+              v-if="file.image"
+              :src="file.url"
+              :alt="file.original_filename"
+              aspect-ratio="1.6"
+              cover
+              loading="lazy"
+              class="attachment-thumbnail"
+            >
+              <template #error>
+                <div class="attachment-file-fallback">
+                  <v-icon :icon="file.icon" size="48" />
+                </div>
+              </template>
+            </v-img>
+            <div v-else class="attachment-file-fallback">
+              <v-icon :icon="file.icon" size="48" />
+            </div>
+          </a>
+
+          <v-card-text class="pb-1">
+            <div class="text-body-medium text-high-emphasis text-truncate">
+              {{ file.original_filename }}
+            </div>
+            <div class="text-body-small text-medium-emphasis">
+              {{ formatFileSize(file.size) }}
+            </div>
+          </v-card-text>
+
+          <v-card-actions class="pt-0">
+            <v-spacer />
+            <v-btn
+              :icon="file.openIcon"
+              variant="text"
+              size="small"
+              :href="file.url"
+              :download="file.download"
+              :target="file.target"
+              :aria-label="`${file.image ? 'Öffnen' : 'Herunterladen'}: ${file.original_filename}`"
+            />
+            <v-btn
+              v-if="file.deletable"
+              icon="mdi-delete"
+              variant="text"
+              size="small"
+              color="error"
+              :aria-label="`Löschen: ${file.original_filename}`"
+              @click="remove(file.id)"
+            />
+          </v-card-actions>
+        </v-card>
+      </v-col>
+    </v-row>
 
     <v-file-upload
       v-model="pendingFiles"
@@ -135,3 +170,29 @@ async function remove(attachmentId: number) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.attachment-card {
+  height: 100%;
+  overflow: hidden;
+}
+
+.attachment-preview {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  background: rgba(var(--v-theme-surface-variant), 0.5);
+}
+
+.attachment-thumbnail {
+  min-height: 120px;
+}
+
+.attachment-file-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+</style>
