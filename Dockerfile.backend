@@ -21,7 +21,6 @@ RUN pip install --no-cache-dir -r app/requirements.txt
 COPY app/ /srv/app/
 COPY wsgi.py /srv/wsgi.py
 COPY VERSION /srv/VERSION
-COPY config/ /config/
 
 COPY entrypoint.backend.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
@@ -30,9 +29,8 @@ RUN chmod +x /entrypoint.sh
 RUN chmod +x /srv/app/reset_admin_password.py \
   && ln -s /srv/app/reset_admin_password.py /usr/local/bin/reset-admin-password
 
-# Persistent data & config directory defaults for container runtime
-ENV DATA_DIR=/data \
-    CONFIG_DIR=/config
+# Persistent data directory default for container runtime
+ENV DATA_DIR=/data
 
 # Run without root. uid 1000 matches the host owner of the bind-mounted data
 # directory; an existing directory with root-owned files needs a one-time

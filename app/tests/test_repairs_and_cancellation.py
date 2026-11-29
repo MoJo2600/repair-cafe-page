@@ -1,6 +1,6 @@
 """
 Integration tests for:
-- Configurable DATA_DIR / CONFIG_DIR isolation
+- Configurable DATA_DIR isolation
 - Per-repair cancellation PDF signing & download (POST/GET /api/repairs/<id>/cancellation)
 - VDE test din_pruef boolean update
 - Unified RepairAttachment upload (with log_id), SVG XSS blocking, and deletion cleanup
@@ -51,12 +51,8 @@ def _create_sample_repair(helper_client) -> int:
     return resp.get_json()["id"]
 
 
-def test_data_dir_and_config_dir_configured(app):
-    data_dir = Path(app.config["DATA_DIR"])
-    config_dir = Path(app.config["CONFIG_DIR"])
-    assert data_dir.exists()
-    assert (config_dir / "Disclaimer_sample.pdf").exists()
-    assert (config_dir / "Cancellation_sample.pdf").exists()
+def test_data_dir_configured(app):
+    assert Path(app.config["DATA_DIR"]).exists()
 
 
 def test_repair_cancellation_pdf_sign_and_download(helper_client):

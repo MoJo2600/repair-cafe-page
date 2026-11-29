@@ -119,10 +119,7 @@ and compare your `.env` against `.env.example` for new variables.
 | Location | Contents |
 |---|---|
 | volume `db_data` | MariaDB database |
-| volume `app_data` → `/data` | signed disclaimers and cancellations, attachments and photos, uploaded templates, logo and celebration sound |
-| `./config` → `/config` (read-only) | bundled sample templates (`Disclaimer_sample.pdf`, `Cancellation_sample.pdf`) |
-
-Uploaded templates in `/data` take precedence over the samples in `/config`.
+| volume `app_data` → `/data` | attachments and photos (including signed disclaimers and cancellations), logo and celebration sound |
 
 If you switch `/data` to a bind mount whose files belong to root, run
 `chown -R 1000:1000 <dir>` once on the host.

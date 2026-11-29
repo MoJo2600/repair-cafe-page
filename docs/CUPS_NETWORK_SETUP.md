@@ -95,7 +95,6 @@ services:
     environment:
       FLASK_ENV: production
       DATA_DIR: ${DATA_DIR:-/data}
-      CONFIG_DIR: ${CONFIG_DIR:-/config}
       MYSQL_HOST: db
       MYSQL_DATABASE: ${MYSQL_DATABASE:-repaircafepage}
       MYSQL_USER: ${MYSQL_USER:-repaircafe}
@@ -111,7 +110,6 @@ services:
       - "host-gateway:host-gateway"
     volumes:
       - app_data:/data
-      - ./config:/config:ro
       # ── Host CUPS Unix Socket Mount ─────────────────────────────────────────
       # Gives `lp` inside the container direct access to the host's cupsd socket:
       - /run/cups/cups.sock:/run/cups/cups.sock

@@ -16,7 +16,6 @@ import os
 import secrets
 import sys
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 app_dir = os.path.dirname(os.path.abspath(__file__))
 parent_dir = os.path.dirname(app_dir)
@@ -335,24 +334,6 @@ def seed(reset=False):
         print("    admin: 111111")
         print("    hans.mueller: 123456")
         print("    erika.schmidt: 222222")
-
-        # ------------------------------------------------------------------
-        # Disclaimer & Cancellation samples
-        # ------------------------------------------------------------------
-        import shutil
-
-        config_dir = Path(app.config["CONFIG_DIR"])
-        data_dir = Path(app.config["DATA_DIR"])
-        for sample_name, active_name in [
-            ("Disclaimer_sample.pdf", "disclaimer.pdf"),
-            ("Cancellation_sample.pdf", "cancellation.pdf"),
-        ]:
-            sample = config_dir / sample_name
-            dest = data_dir / active_name
-            if sample.exists() and not dest.exists():
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(sample, dest)
-                print(f"\n  {sample_name} copied to {dest}")
 
 
 # ---------------------------------------------------------------------------

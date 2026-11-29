@@ -49,19 +49,12 @@ class BaseConfig:
     MAIL_TOKEN = os.environ.get("MAIL_TOKEN")
     ZIP_PASSWORD = os.environ.get("ZIP_PASSWORD")
 
-    # Configurable storage and config directories
-    # Defaults to <project_root>/data and <project_root>/config for local development;
-    # set DATA_DIR=/data and CONFIG_DIR=/config in Docker.
+    # Configurable storage directory
+    # Defaults to <project_root>/data for local development; DATA_DIR=/data in Docker.
     @property
     def DATA_DIR(self) -> Path:
         return Path(
             os.environ.get("DATA_DIR", str(_PROJECT_ROOT / "data"))
-        ).resolve()
-
-    @property
-    def CONFIG_DIR(self) -> Path:
-        return Path(
-            os.environ.get("CONFIG_DIR", str(_PROJECT_ROOT / "config"))
         ).resolve()
 
     # Public base URL as seen by the browser, e.g. https://reparaturen.repaircafe-hemau.de

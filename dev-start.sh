@@ -80,13 +80,6 @@ if ! python "$ROOT_DIR/app/run_migrations.py"; then
     exit 1
 fi
 
-if [[ ${1:-} != "--reset" ]]; then
-    if ! python "$ROOT_DIR/app/migrate_legacy_documents.py"; then
-        echo "Legacy document migration failed; development servers were not started." >&2
-        exit 1
-    fi
-fi
-
 if [[ ${1:-} == "--setup" || ${1:-} == "--reset" ]]; then
     python "$ROOT_DIR/app/seed_dev.py"
     if [[ ${1:-} == "--setup" ]]; then

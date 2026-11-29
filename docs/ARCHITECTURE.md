@@ -111,16 +111,12 @@ Everything that is not in the database lives under `DATA_DIR` (`/data`):
 | Path | Contents |
 |---|---|
 | `attachments/<repair_id>/` | device photos, log photos, generated/uploaded customer PDFs, other files |
-| `disclaimer.pdf`, `cancellation.pdf` | uploaded templates (otherwise the samples from `CONFIG_DIR` are used) |
 | `logo.png` | uploaded logo (otherwise `app/static/logo.jpg`) |
 | `celebration.mp3` | uploaded celebration sound (otherwise `app/static/fanfare.mp3`) |
 
-Customer PDFs are stored as `RepairAttachment` rows below
-`attachments/<repair_id>/`. On backend startup, the legacy migration command
-non-destructively copies any remaining `signed_disclaimers/<id>.pdf` and
-`signed_cancellations/<id>.pdf` files into that store and creates or repairs the
-database rows. The source files are retained; they are not read by the running
-application. Deleting a repair removes only its unified attachment directory.
+Customer PDFs (signed disclaimers and cancellations) are stored as `RepairAttachment`
+rows below `attachments/<repair_id>/`; their templates are versioned HTML in the
+database (`document_templates`). Deleting a repair removes its attachment directory.
 
 ## Repair status model
 
