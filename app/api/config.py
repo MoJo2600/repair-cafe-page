@@ -7,13 +7,11 @@ import io
 import json
 from pathlib import Path
 
-import pymupdf
 from flask import Blueprint, Response, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
 
 from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
-from app.imports.pdfsigner import FIELD_DATE, FIELD_SIGNATURE
 from app.models import AppConfig, Setting
 from app.schemas import (
     AppConfigResponse,
@@ -26,14 +24,6 @@ from app.validation import parse_request
 config_bp = Blueprint("config", __name__)
 
 _LOGO_DEFAULT = Path(__file__).parent.parent / "static" / "logo.jpg"
-
-
-def _get_disclaimer_store() -> Path:
-    return Path(current_app.config["DATA_DIR"]) / "disclaimer.pdf"
-
-
-def _get_cancellation_store() -> Path:
-    return Path(current_app.config["DATA_DIR"]) / "cancellation.pdf"
 
 
 def _get_logo_store() -> Path:
@@ -105,200 +95,6 @@ def get_pruefgeraete():
         PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices
     ]
     return Response(json.dumps(result), status=200, mimetype="application/json")
-
-
-@config_bp.route("/config/disclaimer", methods=["GET"])
-def get_disclaimer_template():
-    """
-    Serve the active disclaimer PDF template for inline display.
-    ---
-    operationId: getDisclaimerTemplate
-    tags:
-      - Configuration
-    responses:
-      200:
-        description: Active disclaimer PDF
-      404:
-        description: No disclaimer configured
-    """
-    pdf_service = current_app.pdf_service  # type: ignore
-    path = Path(pdf_service.pdf_path)
-    if not path.exists():
-        return Response(
-            json.dumps({"reply": "error", "error": "No disclaimer PDF configured"}),
-            status=404,
-            mimetype="application/json",
-        )
-    return send_file(str(path), mimetype="application/pdf")
-
-
-def _handle_pdf_template_upload(store_path: Path, pdf_service, label: str) -> Response:
-    """Validate an uploaded PDF template for AcroForm fields, persist it, and reload the PDFService."""
-    if "file" not in request.files:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    uploaded_file = request.files["file"]
-    if not uploaded_file.filename or not uploaded_file.filename.lower().endswith(
-        ".pdf"
-    ):
-        return Response(
-            json.dumps({"reply": "error", "error": "Only PDF files are accepted"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    pdf_bytes = uploaded_file.read()
-    if len(pdf_bytes) < 4 or pdf_bytes[:4] != b"%PDF":
-        return Response(
-            json.dumps({"reply": "error", "error": "Uploaded file is not a valid PDF"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    # Validate required AcroForm fields
-    try:
-        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-        page = doc.load_page(0)
-        field_names = {w.field_name for w in (page.widgets() or [])}
-        doc.close()
-    except Exception as e:
-        current_app.logger.warning("Uploaded PDF template could not be read: %s", e)
-        return Response(
-            json.dumps({"reply": "error", "error": "Could not read PDF"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    missing = [f for f in (FIELD_DATE, FIELD_SIGNATURE) if f not in field_names]
-    if missing:
-        found = ", ".join(sorted(field_names)) or "none"
-        return Response(
-            json.dumps(
-                {
-                    "reply": "error",
-                    "error": (
-                        f"PDF is missing required AcroForm fields: {', '.join(missing)}. "
-                        f"Fields found in PDF: {found}"
-                    ),
-                }
-            ),
-            status=422,
-            mimetype="application/json",
-        )
-
-    # Persist and hot-reload
-    store_path.parent.mkdir(parents=True, exist_ok=True)
-    store_path.write_bytes(pdf_bytes)
-
-    pdf_service.reload(str(store_path))
-    current_app.logger.info("%s template replaced via admin upload", label)
-
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
-
-
-@config_bp.route("/config/disclaimer", methods=["POST"])
-@admin_required
-def upload_disclaimer_template():
-    """
-    Upload and activate a new disclaimer PDF template (admin only).
-    The PDF must contain AcroForm fields named 'date' and 'signature'.
-    Takes effect immediately without a server restart.
-    ---
-    operationId: uploadDisclaimerTemplate
-    tags:
-      - Configuration
-    consumes:
-      - multipart/form-data
-    parameters:
-      - name: file
-        in: formData
-        type: file
-        required: true
-        description: PDF file with required AcroForm fields
-    responses:
-      200:
-        description: Template replaced successfully
-        schema:
-          $ref: '#/definitions/APIResponse'
-      400:
-        description: Invalid file
-      422:
-        description: PDF is missing required AcroForm fields
-    """
-    return _handle_pdf_template_upload(
-        _get_disclaimer_store(),
-        current_app.pdf_service,  # type: ignore[attr-defined]
-        "Disclaimer",
-    )
-
-
-@config_bp.route("/config/cancellation", methods=["GET"])
-def get_cancellation_template():
-    """
-    Serve the active cancellation PDF template for inline display.
-    ---
-    operationId: getCancellationTemplate
-    tags:
-      - Configuration
-    responses:
-      200:
-        description: Active cancellation PDF
-      404:
-        description: No cancellation template configured
-    """
-    cancellation_service = current_app.cancellation_pdf_service  # type: ignore[attr-defined]
-    path = Path(cancellation_service.pdf_path)
-    if not path.exists():
-        return Response(
-            json.dumps({"reply": "error", "error": "No cancellation PDF configured"}),
-            status=404,
-            mimetype="application/json",
-        )
-    return send_file(str(path), mimetype="application/pdf")
-
-
-@config_bp.route("/config/cancellation", methods=["POST"])
-@admin_required
-def upload_cancellation_template():
-    """
-    Upload and activate a new cancellation PDF template (admin only).
-    The PDF must contain AcroForm fields named 'date' and 'signature'.
-    Takes effect immediately without a server restart.
-    ---
-    operationId: uploadCancellationTemplate
-    tags:
-      - Configuration
-    consumes:
-      - multipart/form-data
-    parameters:
-      - name: file
-        in: formData
-        type: file
-        required: true
-        description: PDF file with required AcroForm fields
-    responses:
-      200:
-        description: Template replaced successfully
-        schema:
-          $ref: '#/definitions/APIResponse'
-      400:
-        description: Invalid file
-      422:
-        description: PDF is missing required AcroForm fields
-    """
-    return _handle_pdf_template_upload(
-        _get_cancellation_store(),
-        current_app.cancellation_pdf_service,  # type: ignore[attr-defined]
-        "Cancellation",
-    )
 
 
 @config_bp.route("/config/logo", methods=["GET"])

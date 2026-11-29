@@ -118,15 +118,13 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET | `/api/config/dropdowns`, `/api/config/pruefgeraete` | login | dropdown data, test devices |
 | GET / PUT | `/api/config/app-config` | login / admin | organisation name, website, app URL |
 | GET | `/api/config/features` | login | feature flags (e.g. label printer enabled) |
-| GET / POST | `/api/config/disclaimer`, `/api/config/cancellation` | login / admin | PDF templates |
 | GET / POST | `/api/config/logo` | public / admin | logo |
 | GET / POST / DELETE | `/api/config/celebration-sound` | public / admin | success sound (MP3) |
 
-### Statistics, export, health
+### Export, health
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/stat-data/<type>` | login | chart data |
 | GET | `/api/export` | admin | all repairs as XLSX |
 | GET | `/api/mailexport` | admin | send the CSV export by e-mail (needs `EMAIL_ENABLED`) |
 | GET | `/api/healthz` | public | health check |

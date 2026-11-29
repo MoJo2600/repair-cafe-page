@@ -61,7 +61,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 | Layer | Technology |
 |---|---|
 | Frontend | Vue 3, TypeScript, Vuetify 4, Pinia, vue-router, Vite |
-| Backend | Python 3.12, Flask, SQLAlchemy, Alembic, Pydantic v2, Flask-Login, Authlib |
+| Backend | Python 3.15, Flask, SQLAlchemy, Alembic, Pydantic v2, Flask-Login, Authlib |
 | Database | MariaDB 11 |
 | Documents | PyMuPDF (PDF), Pillow + qrcode (labels), openpyxl (XLSX) |
 | Runtime | Docker Compose: nginx, Gunicorn, MariaDB; multi-arch images (amd64, arm64) |

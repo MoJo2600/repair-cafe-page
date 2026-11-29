@@ -7,20 +7,6 @@ import secrets
 from pathlib import Path
 
 
-class LokiConfig:
-    """Configuration for Loki logging."""
-
-    LOKI_ID = os.environ.get("GCLOUD_HOSTED_LOGS_ID", False)
-    LOKI_TOKEN = os.environ.get("GCLOUD_PROM_API_KEY", False)
-    LOKI_URL = os.environ.get("GCLOUD_HOSTED_LOGS_URL", False)
-    # if any of LOKI_ID, LOKI_TOKEN, LOKI_URL is False, LOKI_ENABLED will be False
-    LOKI_ENABLED = all(
-        [LOKI_ID != False, LOKI_TOKEN != False, LOKI_URL != False])
-    HTTPS_URL = f"https://{LOKI_ID}:{LOKI_TOKEN}@{LOKI_URL}"
-    SOURCE = "repair"
-    HOST = "repairCafe"
-
-
 _PROJECT_ROOT = Path(__file__).parent.parent.resolve()
 
 
@@ -33,12 +19,10 @@ class BaseConfig:
     # Flask
     DEBUG = False
     TESTING = False
-    APP_HEADERS = {"Content-type": "application/json"}
 
     # Database
     HOST = os.environ.get("MYSQL_HOST", "db")
     DB = os.environ.get("MYSQL_DATABASE", "repaircafepage")
-    TABLE = "repairs"
     USERNAME = os.environ.get("MYSQL_USER", "root")
     PASSWORD = os.environ.get("MYSQL_PASSWORD", "mariadb")
     DBPORT = "3306"
@@ -79,10 +63,6 @@ class BaseConfig:
         return Path(
             os.environ.get("CONFIG_DIR", str(_PROJECT_ROOT / "config"))
         ).resolve()
-
-    @property
-    def IMPORT_EXCEL_PATH(self) -> str:
-        return str(self.CONFIG_DIR / "import.xlsx")
 
     # Public base URL as seen by the browser, e.g. https://reparaturen.repaircafe-hemau.de
     # (behind the TLS-terminating proxy the request scheme is not reliable).
@@ -139,18 +119,12 @@ class DevelopmentConfig(BaseConfig):
     DEBUG = True
     PORT = os.environ.get("PORT", "5000")
     TEMPLATES_AUTO_RELOAD = True
-    JSONIFY_PRETTYPRINT_REGULAR = True
-    DELETE_LOG_OLDERTHANDAYS = "5"
-    DELETE_AFTER_TRANSACTION = False
-    ENVIRONMENT = "Development"
 
 
 class ProductionConfig(BaseConfig):
     """Production configuration."""
 
     PORT = "80"
-    DELETE_LOG_OLDERTHANDAYS = "14"
-    DELETE_AFTER_TRANSACTION = True
 
 
 def get_config():

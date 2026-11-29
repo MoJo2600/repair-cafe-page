@@ -49,27 +49,21 @@ await repairStore.transitionRepairStatus({
 })
 ```
 
-**State:** `repairs`, `loading` (only for fetches with `showLoading`), `error`,
-`autoRefreshEnabled`, `refreshIntervalMs` (default 10 000).
+**State:** `repairs`, `loading` (only for fetches with `showLoading`), `error`.
 
-**Computed:** `openRepairs` (sorted by ID), `inProgressRepairs`, `closedRepairs`,
-`repairedRepairs`, `notRepairedRepairs`, the matching `…Count`s, `totalRepairsCount`,
-`nextRepair` (open repair with the lowest ID).
+**Computed:** `openRepairs` (sorted by ID), `inProgressRepairs`, `nextRepair` (open
+repair with the lowest ID).
 
 **Actions:**
 
 | Action | Does |
 |---|---|
 | `fetchRepairs(showLoading = true)` | load the list; responses of older fetches are ignored |
-| `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the interval |
-| `pauseAutoRefresh()` / `resumeAutoRefresh()` | skip refreshes without stopping the interval (e.g. while a dialog is open) |
-| `setRefreshInterval(ms)` | change the interval |
+| `startAutoRefresh()` / `stopAutoRefresh()` | start / stop the 10 s background refresh |
 | `clear()` | reset everything (logout, user change) |
-| `updateRepair(id, updates)` | plain update, then refresh |
 | `transitionRepairStatus(input)` | status change with client-side checks (allowed transition, assignee required); reopening from In Bearbeitung clears the assignee |
 | `completeSuccessfulRepair(input)` | → Repariert with description and duration |
 | `completeFailedRepair(input)` | → Nicht Repariert with detail and reason |
-| `getRepairById(id)`, `getRepairByQrToken(token)` | look up in the loaded list |
 
 The backend checks the same rules again and writes the status / assignee log entries
 itself.

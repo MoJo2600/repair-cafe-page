@@ -66,7 +66,6 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | Module | Does |
 |---|---|
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
-| `services/pdf_service.py` + `imports/pdfsigner.py` | compatibility support for uploaded AcroForm PDF templates |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |
 | `services/export_service.py`, `web/routes.py` | XLSX export, CSV for the e-mail export |

@@ -31,7 +31,7 @@ starts the frontend and backend. For safety, reset is refused unless
 `MYSQL_DATABASE` ends in `_dev`. It resets the database only; files below
 `DATA_DIR/attachments` are retained.
 
-Without the Dev Container you need Docker, Python 3.12 with
+Without the Dev Container you need Docker, Python 3.12 or newer with
 `pip install -r app/requirements.txt`, and Node with pnpm. The script then starts
 MariaDB from `.devcontainer/docker-compose.yml` and connects to `127.0.0.1:3306`.
 
@@ -111,10 +111,9 @@ app/
 ├── api/               JSON API blueprints (repairs, logs, attachments, VDE tests,
 │                      customers, users, settings, config, health)
 ├── auth/              login, OIDC, PIN session routes, decorators, CSRF check
-├── web/routes.py      statistics, XLSX export, e-mail export
+├── web/routes.py      XLSX export, e-mail export
 ├── services/          PDFs, VDE protocol, labels, e-mail, export, PINs, rate limits
 ├── tasks/             APScheduler job (e-mail export)
-├── imports/           PDF signer, Loki logger
 ├── migrations/        Alembic environment and versions/
 ├── tests/             pytest suite
 ├── seed_dev.py        development test data
@@ -141,6 +140,22 @@ PIN_TEST_DATABASE_URL=mysql+pymysql://user:password@host/pin_tests \
 
 Never point them at real data, and don't run two of these test processes against the
 same database at once.
+
+### Dependencies
+
+`app/requirements.in` lists the direct dependencies; `app/requirements.txt` is
+generated from it with every version pinned, so Docker, CI and the Dev Container
+install the same packages. To add a package or update the pins, edit
+`requirements.in` and regenerate with the production Python version:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/src" -w /src \
+  python:3.15-slim sh -c 'pip install -q --user pip-tools && \
+  /tmp/.local/bin/pip-compile --upgrade --strip-extras --no-emit-index-url \
+  --output-file=requirements.txt requirements.in'
+```
+
+Drop `--upgrade` to keep the existing pins and only add new packages.
 
 ### Migrations
 
@@ -210,7 +225,8 @@ Conventions:
 
 ## CI
 
-Every push to `main` and every pull request runs (`.github/workflows/ci.yml`):
+Every push to `main` and every pull request runs (`.github/workflows/ci.yml`), on the
+same Python and Node versions as the Docker images:
 
 | Job | Checks |
 |---|---|

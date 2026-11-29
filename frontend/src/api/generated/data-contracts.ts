@@ -1460,25 +1460,9 @@ export interface UpdateAppConfigPayload {
   repair_handover_enabled?: boolean;
 }
 
-export interface UploadCancellationTemplatePayload {
-  /**
-   * PDF file with required AcroForm fields
-   * @format binary
-   */
-  file: File;
-}
-
 export interface UploadCelebrationSoundPayload {
   /**
    * MP3 file (max. 2 MB)
-   * @format binary
-   */
-  file: File;
-}
-
-export interface UploadDisclaimerTemplatePayload {
-  /**
-   * PDF file with required AcroForm fields
    * @format binary
    */
   file: File;
@@ -1698,10 +1682,6 @@ export interface DeleteSettingParams {
 
 export interface UpdateSettingParams {
   settingId: number;
-}
-
-export interface GetStatDataParams {
-  type: "repairs" | "devices" | "time";
 }
 
 export interface DeactivateUserParams {

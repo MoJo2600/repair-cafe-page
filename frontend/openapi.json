@@ -2928,57 +2928,6 @@
         ]
       }
     },
-    "/api/config/cancellation": {
-      "get": {
-        "operationId": "getCancellationTemplate",
-        "responses": {
-          "200": {
-            "description": "Active cancellation PDF"
-          },
-          "404": {
-            "description": "No cancellation template configured"
-          }
-        },
-        "summary": "Serve the active cancellation PDF template for inline display.",
-        "tags": [
-          "Configuration"
-        ]
-      },
-      "post": {
-        "consumes": [
-          "multipart/form-data"
-        ],
-        "description": "The PDF must contain AcroForm fields named 'date' and 'signature'.<br/>Takes effect immediately without a server restart.<br/>",
-        "operationId": "uploadCancellationTemplate",
-        "parameters": [
-          {
-            "description": "PDF file with required AcroForm fields",
-            "in": "formData",
-            "name": "file",
-            "required": true,
-            "type": "file"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Template replaced successfully",
-            "schema": {
-              "$ref": "#/definitions/APIResponse"
-            }
-          },
-          "400": {
-            "description": "Invalid file"
-          },
-          "422": {
-            "description": "PDF is missing required AcroForm fields"
-          }
-        },
-        "summary": "Upload and activate a new cancellation PDF template (admin only).",
-        "tags": [
-          "Configuration"
-        ]
-      }
-    },
     "/api/config/celebration-sound": {
       "delete": {
         "operationId": "resetCelebrationSound",
@@ -3038,57 +2987,6 @@
           }
         },
         "summary": "Upload and activate a custom celebration sound (admin only).",
-        "tags": [
-          "Configuration"
-        ]
-      }
-    },
-    "/api/config/disclaimer": {
-      "get": {
-        "operationId": "getDisclaimerTemplate",
-        "responses": {
-          "200": {
-            "description": "Active disclaimer PDF"
-          },
-          "404": {
-            "description": "No disclaimer configured"
-          }
-        },
-        "summary": "Serve the active disclaimer PDF template for inline display.",
-        "tags": [
-          "Configuration"
-        ]
-      },
-      "post": {
-        "consumes": [
-          "multipart/form-data"
-        ],
-        "description": "The PDF must contain AcroForm fields named 'date' and 'signature'.<br/>Takes effect immediately without a server restart.<br/>",
-        "operationId": "uploadDisclaimerTemplate",
-        "parameters": [
-          {
-            "description": "PDF file with required AcroForm fields",
-            "in": "formData",
-            "name": "file",
-            "required": true,
-            "type": "file"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Template replaced successfully",
-            "schema": {
-              "$ref": "#/definitions/APIResponse"
-            }
-          },
-          "400": {
-            "description": "Invalid file"
-          },
-          "422": {
-            "description": "PDF is missing required AcroForm fields"
-          }
-        },
-        "summary": "Upload and activate a new disclaimer PDF template (admin only).",
         "tags": [
           "Configuration"
         ]
@@ -4814,33 +4712,6 @@
         "summary": "Update a setting entry.",
         "tags": [
           "Settings"
-        ]
-      }
-    },
-    "/api/stat-data/{type}": {
-      "get": {
-        "operationId": "getStatData",
-        "parameters": [
-          {
-            "enum": [
-              "repairs",
-              "devices",
-              "time"
-            ],
-            "in": "path",
-            "name": "type",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Statistics data as JSON array"
-          }
-        },
-        "summary": "Get statistics data for charts",
-        "tags": [
-          "Data"
         ]
       }
     },

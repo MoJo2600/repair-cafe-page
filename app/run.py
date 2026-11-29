@@ -14,13 +14,6 @@ from app.tasks.scheduler import setup_scheduler, start_scheduler as start_schedu
 app = create_app()
 
 
-def init_app_resources():
-    """Initialize app resources that should not load during CLI commands."""
-    # Initialize PDFSigner (triggers file check and prints message)
-    app.pdf_service.signer  # type: ignore[attr-defined]
-    app.logger.info("Application resources initialized")
-
-
 def start_scheduler_with_app():
     """Start the background scheduler with app context."""
     from app.web.routes import execute_mail_export
@@ -31,7 +24,6 @@ def start_scheduler_with_app():
 
 # Start scheduler when deployed with WSGI server (but not during Flask CLI commands)
 if os.environ.get('START_SCHEDULER') == '1' and not os.environ.get('FLASK_RUN_FROM_CLI'):
-    init_app_resources()
     start_scheduler_with_app()
 
 
@@ -39,7 +31,6 @@ if __name__ == "__main__":
     import sys
     try:
         # Initialize resources and start the scheduler when running the app directly
-        init_app_resources()
         start_scheduler_with_app()
         
         # Get port from command line or use default from config

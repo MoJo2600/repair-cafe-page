@@ -34,15 +34,15 @@ type CompleteFailedRepairInput = {
   repairDuration?: number;
 };
 
+const AUTO_REFRESH_INTERVAL_MS = 10_000;
+
 export const useRepairStore = defineStore("repair", () => {
   // State
   // List items carry each repair's latest log (GET /api/list)
   const repairs = ref<RepairListItem[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
-  const autoRefreshInterval = ref<number | null>(null);
-  const autoRefreshEnabled = ref(true);
-  const refreshIntervalMs = ref(10000); // 10 seconds default
+  let autoRefreshInterval: number | null = null;
   let fetchRevision = 0;
 
   // Computed properties
@@ -55,30 +55,6 @@ export const useRepairStore = defineStore("repair", () => {
   const inProgressRepairs = computed(() => {
     return repairs.value.filter((repair) => repair.status === "In Bearbeitung");
   });
-
-  const closedRepairs = computed(() => {
-    return repairs.value.filter(
-      (repair) =>
-        repair.status === "Repariert" || repair.status === "Nicht Repariert",
-    );
-  });
-
-  const notRepairedRepairs = computed(() =>
-    repairs.value.filter((repair) => repair.status === "Nicht Repariert"),
-  );
-
-  const repairedRepairs = computed(() =>
-    repairs.value.filter((repair) => repair.status === "Repariert"),
-  );
-
-  const openRepairsCount = computed(() => openRepairs.value.length);
-  const inProgressRepairsCount = computed(() => inProgressRepairs.value.length);
-  const closedRepairsCount = computed(() => closedRepairs.value.length);
-  const repairedRepairsCount = computed(() => repairedRepairs.value.length);
-  const notRepairedRepairsCount = computed(
-    () => notRepairedRepairs.value.length,
-  );
-  const totalRepairsCount = computed(() => repairs.value.length);
 
   const nextRepair = computed(() => {
     // Return the first open repair (already sorted by ID)
@@ -111,24 +87,19 @@ export const useRepairStore = defineStore("repair", () => {
   }
 
   function startAutoRefresh() {
-    if (autoRefreshInterval.value) {
+    if (autoRefreshInterval !== null) {
       return; // Already running
     }
-
-    autoRefreshEnabled.value = true;
-    autoRefreshInterval.value = window.setInterval(async () => {
-      if (autoRefreshEnabled.value) {
-        // Don't show loading spinner during background refresh
-        await fetchRepairs(false);
-      }
-    }, refreshIntervalMs.value);
+    // No loading spinner during background refreshes
+    autoRefreshInterval = window.setInterval(() => {
+      void fetchRepairs(false);
+    }, AUTO_REFRESH_INTERVAL_MS);
   }
 
   function stopAutoRefresh() {
-    autoRefreshEnabled.value = false;
-    if (autoRefreshInterval.value) {
-      clearInterval(autoRefreshInterval.value);
-      autoRefreshInterval.value = null;
+    if (autoRefreshInterval !== null) {
+      clearInterval(autoRefreshInterval);
+      autoRefreshInterval = null;
     }
   }
 
@@ -138,35 +109,6 @@ export const useRepairStore = defineStore("repair", () => {
     repairs.value = []
     loading.value = false
     error.value = null
-  }
-
-  function pauseAutoRefresh() {
-    autoRefreshEnabled.value = false;
-  }
-
-  function resumeAutoRefresh() {
-    autoRefreshEnabled.value = true;
-  }
-
-  function setRefreshInterval(intervalMs: number) {
-    refreshIntervalMs.value = intervalMs;
-
-    // Restart interval with new timing
-    if (autoRefreshInterval.value) {
-      stopAutoRefresh();
-      startAutoRefresh();
-    }
-  }
-
-  async function updateRepair(id: number, updates: RepairUpdate) {
-    try {
-      await api.updateRepair({ id: id }, updates);
-      // Refresh the list after update
-      await fetchRepairs(false);
-    } catch (err) {
-      console.error("Error updating repair:", err);
-      throw err;
-    }
   }
 
   async function transitionRepairStatus(input: RepairStatusTransitionInput) {
@@ -262,34 +204,15 @@ export const useRepairStore = defineStore("repair", () => {
     await fetchRepairs(false);
   }
 
-  function getRepairById(id: number): RepairListItem | undefined {
-    return repairs.value.find((repair) => repair.id === id);
-  }
-
-  function getRepairByQrToken(qrToken: string): RepairListItem | undefined {
-    return repairs.value.find((repair) => repair.qr_token === qrToken);
-  }
-
   return {
     // State
     repairs,
     loading,
     error,
-    autoRefreshEnabled,
-    refreshIntervalMs,
 
     // Computed
     openRepairs,
     inProgressRepairs,
-    closedRepairs,
-    notRepairedRepairs,
-    repairedRepairs,
-    openRepairsCount,
-    inProgressRepairsCount,
-    closedRepairsCount,
-    repairedRepairsCount,
-    notRepairedRepairsCount,
-    totalRepairsCount,
     nextRepair,
 
     // Actions
@@ -297,14 +220,8 @@ export const useRepairStore = defineStore("repair", () => {
     startAutoRefresh,
     stopAutoRefresh,
     clear,
-    pauseAutoRefresh,
-    resumeAutoRefresh,
-    setRefreshInterval,
-    updateRepair,
     transitionRepairStatus,
     completeSuccessfulRepair,
     completeFailedRepair,
-    getRepairById,
-    getRepairByQrToken,
   };
 });

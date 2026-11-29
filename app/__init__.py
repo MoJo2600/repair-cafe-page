@@ -12,7 +12,7 @@ from pathlib import Path
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from app.config import LokiConfig, get_config
+from app.config import get_config
 from app.extensions import (
     db,
     init_cors,
@@ -21,7 +21,6 @@ from app.extensions import (
     migrate,
     scheduler,
 )
-from app.imports.lokilogger import lokilog
 from app.services.login_rate_limit import LoginRateLimiter
 
 MIN_SECRET_KEY_LENGTH = 32
@@ -89,32 +88,6 @@ def create_app(config_name=None):
     version = load_version(app)
     app.config["VERSION"] = version
 
-    # Initialize Loki logging
-    loki_config = LokiConfig()
-    config_mode = "dev" if config.DEBUG else "prod"
-
-    if loki_config.LOKI_ENABLED:
-        print("Loki enabled")
-    else:
-        print("Loki disabled")
-
-    loki = lokilog(
-        loki_config.HTTPS_URL,
-        loki_config.HOST,
-        loki_config.SOURCE,
-        config_mode,
-        version,
-        loki_config.LOKI_ENABLED,
-    )
-
-    try:
-        loki.info({"Message": "Application starting"})
-    except Exception:
-        pass
-
-    # Store loki instance in app for access by routes
-    app.loki = loki  # type: ignore
-
     # Print email status
     if app.config["EMAIL_ENABLED"]:
         print("Mail enabled")
@@ -128,6 +101,9 @@ def create_app(config_name=None):
     login_manager.session_protection = "strong"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # Largest accepted request body; matches client_max_body_size in
+    # nginx.frontend.conf so uploads fail the same way with or without nginx.
+    app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
     # Allow the operator to override via env var so plain-HTTP deployments
     # (e.g. Raspberry Pi on a local network behind nginx without TLS) still work.
     _secure_env = os.environ.get("SESSION_COOKIE_SECURE", "").lower()
@@ -139,22 +115,6 @@ def create_app(config_name=None):
         app.config["SESSION_COOKIE_SECURE"] = not config.DEBUG
     app.config["REMEMBER_COOKIE_HTTPONLY"] = True
     init_cors(app)
-
-    # Initialize PDF services (disclaimer and cancellation) and attach to app
-    from app.services.pdf_service import PDFService
-
-    app.pdf_service = PDFService(  # type: ignore
-        data_dir=app.config.get("DATA_DIR"),
-        config_dir=app.config.get("CONFIG_DIR"),
-        active_filename="disclaimer.pdf",
-        sample_filename="Disclaimer_sample.pdf",
-    )
-    app.cancellation_pdf_service = PDFService(  # type: ignore
-        data_dir=app.config.get("DATA_DIR"),
-        config_dir=app.config.get("CONFIG_DIR"),
-        active_filename="cancellation.pdf",
-        sample_filename="Cancellation_sample.pdf",
-    )
 
     # Initialize Label service and attach to app
     from app.services.label_service import LabelService
@@ -344,6 +304,28 @@ def register_auth_guard(app):
 
 def register_error_handlers(app):
     """Register error handlers."""
+
+    @app.before_request
+    def reject_oversized_body():
+        """Answer 413 before a view runs: views catch every exception and would turn it into a 500."""
+        from flask import abort, request
+
+        if (request.content_length or 0) > app.config["MAX_CONTENT_LENGTH"]:
+            abort(413)
+
+    @app.errorhandler(413)
+    def request_too_large(_error):
+        """JSON instead of Werkzeug's HTML page when a body exceeds MAX_CONTENT_LENGTH."""
+        import json
+
+        from flask import Response
+
+        limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        return Response(
+            json.dumps({"reply": "error", "error": f"Upload too large (max {limit_mb} MB)"}),
+            status=413,
+            mimetype="application/json",
+        )
 
     @app.after_request
     def add_header(response):

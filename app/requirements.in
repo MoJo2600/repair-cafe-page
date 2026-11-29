@@ -1,0 +1,24 @@
+# Direct backend dependencies. app/requirements.txt is generated from this file
+# with pinned versions (see docs/DEVELOPMENT.md):
+#   cd app && pip-compile --strip-extras --no-emit-index-url --output-file=requirements.txt requirements.in
+flask
+flask_login
+authlib
+requests          # HTTP client for Authlib's OIDC discovery and token calls
+flask-cors
+flask-sqlalchemy
+flask-migrate
+alembic
+pymysql
+openpyxl
+apscheduler
+mailtrap
+pyzipper
+pillow
+PyMuPDF
+flasgger
+qrcode
+pydantic[email]
+bleach
+weasyprint
+gunicorn

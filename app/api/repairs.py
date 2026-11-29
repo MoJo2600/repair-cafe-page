@@ -711,10 +711,6 @@ def api_create_repair(validated_data: RepairCreate):
         if staged_path:
             staged_path.unlink(missing_ok=True)
         current_app.logger.error(f"Error in /api/repairs POST: {e}", exc_info=True)
-        # try:
-        #     loki.error({"Message": "API create repair error", "Error": str(e)})
-        # except Exception:
-        #     pass
         return Response(
             json.dumps({"reply": "error", "error": "Internal Server Error"}),
             status=500,

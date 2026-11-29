@@ -1,7 +1,6 @@
 """
 Integration tests for:
 - Configurable DATA_DIR / CONFIG_DIR isolation
-- Cancellation PDF template (GET/POST /api/config/cancellation)
 - Per-repair cancellation PDF signing & download (POST/GET /api/repairs/<id>/cancellation)
 - VDE test din_pruef boolean update
 - Unified RepairAttachment upload (with log_id), SVG XSS blocking, and deletion cleanup
@@ -58,38 +57,6 @@ def test_data_dir_and_config_dir_configured(app):
     assert data_dir.exists()
     assert (config_dir / "Disclaimer_sample.pdf").exists()
     assert (config_dir / "Cancellation_sample.pdf").exists()
-
-
-def test_cancellation_template_get_and_admin_upload(client, helper_client, app):
-    # Helper can view default cancellation template
-    resp = helper_client.get("/api/config/cancellation")
-    assert resp.status_code == 200
-    assert resp.mimetype == "application/pdf"
-    assert resp.data.startswith(b"%PDF")
-
-    # Non-admin cannot upload a new cancellation template
-    sample_bytes = (Path(app.config["CONFIG_DIR"]) / "Cancellation_sample.pdf").read_bytes()
-    resp_forbidden = helper_client.post(
-        "/api/config/cancellation",
-        data={"file": (io.BytesIO(sample_bytes), "custom_cancellation.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert resp_forbidden.status_code == 403
-
-    # Admin can upload a valid cancellation template
-    _make_user("admin_user", is_admin=True, password="secret")
-    login_resp = client.post(
-        "/api/auth/login", json={"username": "admin_user", "password": "secret"}
-    )
-    assert login_resp.status_code == 200
-
-    resp_upload = client.post(
-        "/api/config/cancellation",
-        data={"file": (io.BytesIO(sample_bytes), "custom_cancellation.pdf")},
-        content_type="multipart/form-data",
-    )
-    assert resp_upload.status_code == 200
-    assert (Path(app.config["DATA_DIR"]) / "cancellation.pdf").exists()
 
 
 def test_repair_cancellation_pdf_sign_and_download(helper_client):
@@ -203,3 +170,8 @@ def test_legacy_endpoints_removed(helper_client):
     repair_id = _create_sample_repair(helper_client)
     assert helper_client.post(f"/api/repairs/{repair_id}/update", json={}).status_code == 404
     assert helper_client.get(f"/api/createDisclaimer/{repair_id}").status_code == 404
+    # Old AcroForm template endpoints, replaced by /api/document-templates
+    assert helper_client.get("/api/config/disclaimer").status_code == 404
+    assert helper_client.get("/api/config/cancellation").status_code == 404
+    # Unused chart endpoint, replaced by the dashboard stats
+    assert helper_client.get("/api/stat-data/repairs").status_code == 404

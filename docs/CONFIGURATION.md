@@ -112,13 +112,3 @@ Setup: [CUPS_NETWORK_SETUP.md](CUPS_NETWORK_SETUP.md).
 | `MAIL_SENDER_NAME` | `RepairCafe` | sender name |
 | `EXPORT_MAIL_RECEIVER` | — | recipient of the export |
 | `ZIP_PASSWORD` | `password` | password of the ZIP attachment — always set it when e-mail is enabled |
-
-## Logging (Grafana Loki)
-
-Optional. Enabled when all three are set.
-
-| Variable | Purpose |
-|---|---|
-| `GCLOUD_HOSTED_LOGS_ID` | Loki user ID |
-| `GCLOUD_PROM_API_KEY` | API key |
-| `GCLOUD_HOSTED_LOGS_URL` | Loki push URL without scheme |
