@@ -12,8 +12,10 @@ from werkzeug.security import check_password_hash
 from app.auth.decorators import login_required_api, public_endpoint
 from app.auth.oidc import oidc_enabled
 from app.domain import repair_status
+from app.services.app_config_service import is_repair_handover_enabled
+from app.services.stats_service import weekly_status_timeline
 from app.extensions import db, login_manager
-from app.models import AppConfig, Repair, Setting
+from app.models import Repair, Setting
 from app.models import User as DBUser
 from app.schemas import (
     AuthResponse,
@@ -28,7 +30,6 @@ from app.schemas import (
     PinSessionStatusResponse,
     PinStatusResponse,
     PinUnlockRequest,
-    RepairsTimelinePoint,
 )
 from app.schemas import UserResponse as UserResponseSchema
 from app.services.login_rate_limit import client_ip, login_limiter
@@ -46,9 +47,9 @@ from app.services.pin_unlock_service import (
     revoke_pin_unlock_session,
     set_auto_lock,
     unlock_pin_session,
-    utc_now,
 )
 from app.validation import parse_request
+from app.api.responses import error_response, json_response
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -111,27 +112,15 @@ def api_login():
     user = DBUser.query.filter_by(username=body.username).first()
     if not user or not check_password_hash(user.password_hash, body.password):
         limiter.record_failure(ip, body.username)
-        return Response(
-            json.dumps({"reply": "error", "error": "Invalid credentials"}),
-            status=401,
-            mimetype="application/json",
-        )
+        return error_response("Invalid credentials", 401)
     limiter.reset_user(body.username)
 
     if not user.is_active:
-        return Response(
-            json.dumps({"reply": "error", "error": "Account is disabled"}),
-            status=403,
-            mimetype="application/json",
-        )
+        return error_response("Account is disabled", 403)
 
     # With SSO enabled, password login is only the break-glass path for local admins.
     if oidc_enabled() and (user.oidc_sub or not user.is_admin):
-        return Response(
-            json.dumps({"reply": "error", "error": "Bitte mit SSO anmelden"}),
-            status=403,
-            mimetype="application/json",
-        )
+        return error_response("Bitte mit SSO anmelden", 403)
 
     flask_login.login_user(user, remember=False)
     try:
@@ -140,21 +129,13 @@ def api_login():
         db.session.rollback()
         flask_login.logout_user()
         current_app.logger.exception("Could not establish PIN session after login")
-        return Response(
-            json.dumps({"reply": "error", "error": "Login temporarily unavailable"}),
-            status=503,
-            mimetype="application/json",
-        )
+        return error_response("Login temporarily unavailable", 503)
     current_app.logger.info(f"User '{user.username}' logged in")
-    return Response(
-        json.dumps(
-            {
-                "reply": "done",
-                "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
-            }
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        },
     )
 
 
@@ -176,15 +157,11 @@ def api_me():
         description: Not authenticated
     """
     user = flask_login.current_user
-    return Response(
-        json.dumps(
-            {
-                "reply": "done",
-                "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
-            }
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        },
     )
 
 
@@ -214,11 +191,7 @@ def api_logout():
     flask_login.logout_user()
     if username:
         current_app.logger.info("User '%s' logged out", username)
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done"})
 
 
 @auth_bp.route("/auth/pin-session", methods=["GET"])
@@ -433,9 +406,6 @@ def api_pin_dashboard_summary():
     if isinstance(grant, Response):
         return grant
 
-    from collections import defaultdict
-    from datetime import date, timedelta
-
     from sqlalchemy import func
 
     counts = dict(
@@ -470,11 +440,7 @@ def api_pin_dashboard_summary():
         for repair_id, category_name in in_progress_rows
     ]
 
-    handover_config = db.session.get(AppConfig, "repair_handover_enabled")
-    repair_handover_enabled = bool(
-        handover_config
-        and handover_config.value.strip().lower() in {"1", "true", "yes", "on"}
-    )
+    repair_handover_enabled = is_repair_handover_enabled()
     ready_for_pickup_rows = []
     if repair_handover_enabled:
         ready_for_pickup_rows = (
@@ -505,30 +471,6 @@ def api_pin_dashboard_summary():
         for category_name, category_count in top_category_rows
     ]
 
-    cutoff = date.today() - timedelta(days=365)
-    rows = (
-        db.session.query(Repair.datum, Repair.status)
-        .filter(Repair.datum >= cutoff)
-        .all()
-    )
-    weekly_counts = defaultdict(lambda: defaultdict(int))
-    for row in rows:
-        year, week, _ = row.datum.isocalendar()
-        weekly_counts[f"{year}-{week:02d}"][row.status] += 1
-    timeline = []
-    for week_key in sorted(weekly_counts):
-        year, week = week_key.split("-")
-        label = f"KW {int(week)} {year}"
-        timeline.append(
-            RepairsTimelinePoint(
-                week=week_key,
-                label=label,
-                offen=weekly_counts[week_key].get(repair_status.OPEN, 0),
-                in_bearbeitung=weekly_counts[week_key].get(repair_status.IN_PROGRESS, 0),
-                abgeschlossen=weekly_counts[week_key].get(repair_status.REPAIRED, 0),
-                nicht_repariert=weekly_counts[week_key].get(repair_status.NOT_REPAIRED, 0),
-            )
-        )
     result = PinDashboardSummaryResponse(
         total_repairs=total,
         open_repairs=counts.get(repair_status.OPEN, 0),
@@ -543,7 +485,7 @@ def api_pin_dashboard_summary():
         not_repaired_repairs=not_repaired,
         success_rate=round(repaired / denominator * 100) if denominator else None,
         top_categories=top_categories,
-        timeline=timeline,
+        timeline=weekly_status_timeline(),
     )
     return _pin_response(result)
 

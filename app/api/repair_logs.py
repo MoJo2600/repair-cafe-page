@@ -2,20 +2,19 @@
 Repair Logs API endpoints for tracking work sessions.
 """
 
-import json
 
-from flask import Blueprint, Response, current_app
+from flask import Blueprint
 
 from app.auth.decorators import forbidden, may_delete
 from app.extensions import db
 from app.models import Repair, RepairLog
 from app.schemas import (
     RepairLogCreate,
-    RepairLogListResponse,
     RepairLogResponse,
     RepairLogUpdate,
 )
 from app.validation import validate_request
+from app.api.responses import error_response, json_response
 
 
 repair_logs_bp = Blueprint("repair_logs", __name__)
@@ -45,41 +44,25 @@ def api_list_repair_logs(repair_id):
       500:
         description: Internal Server Error
     """
-    try:
-        # Check if repair exists
-        repair = Repair.query.get(repair_id)
-        if not repair:
-            return Response(
-                json.dumps({"reply": "error", "error": "Repair not found"}),
-                status=404,
-                mimetype="application/json",
-            )
+    # Check if repair exists
+    repair = Repair.query.get(repair_id)
+    if not repair:
+        return error_response("Repair not found", 404)
 
-        # Get all logs for this repair
-        logs = (
-            RepairLog.query.filter_by(repair_id=repair_id)
-            .order_by(RepairLog.created_at.desc())
-            .all()
-        )
+    # Get all logs for this repair
+    logs = (
+        RepairLog.query.filter_by(repair_id=repair_id)
+        .order_by(RepairLog.created_at.desc())
+        .all()
+    )
 
-        # Serialize using Pydantic
-        logs_list = [
-            RepairLogResponse.model_validate(log).model_dump(mode="json")
-            for log in logs
-        ]
+    # Serialize using Pydantic
+    logs_list = [
+        RepairLogResponse.model_validate(log).model_dump(mode="json")
+        for log in logs
+    ]
 
-        return Response(
-            json.dumps({"reply": "done", "data": logs_list, "total": len(logs_list)}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        current_app.logger.error(f"Error listing repair logs: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    return json_response({"reply": "done", "data": logs_list, "total": len(logs_list)})
 
 
 @repair_logs_bp.route("/repairs/<int:repair_id>/logs", methods=["POST"])
@@ -115,53 +98,37 @@ def api_create_repair_log(validated_data, repair_id):
       500:
         description: Internal Server Error
     """
-    try:
-        # Check if repair exists
-        repair = Repair.query.get(repair_id)
-        if not repair:
-            return Response(
-                json.dumps({"reply": "error", "error": "Repair not found"}),
-                status=404,
-                mimetype="application/json",
-            )
+    # Check if repair exists
+    repair = Repair.query.get(repair_id)
+    if not repair:
+        return error_response("Repair not found", 404)
 
-        # Ensure repair_id matches the URL parameter
-        validated_data.repair_id = repair_id
+    # Ensure repair_id matches the URL parameter
+    validated_data.repair_id = repair_id
 
-        # Create the repair log
-        # Include schema defaults (e.g. reparatur_dauer=0): the columns are NOT NULL
-        log_data = validated_data.model_dump()
-        new_log = RepairLog(**log_data)
+    # Create the repair log
+    # Include schema defaults (e.g. reparatur_dauer=0): the columns are NOT NULL
+    log_data = validated_data.model_dump()
+    new_log = RepairLog(**log_data)
 
-        # increment repair time in parent repair record
-        increment_repair_duration(repair_id, repair, new_log)
+    # increment repair time in parent repair record
+    increment_repair_duration(repair_id, repair, new_log)
 
-        db.session.add(new_log)
-        db.session.commit()
+    db.session.add(new_log)
+    db.session.commit()
 
-        # Serialize response
-        log_response = RepairLogResponse.model_validate(new_log).model_dump(mode="json")
+    # Serialize response
+    log_response = RepairLogResponse.model_validate(new_log).model_dump(mode="json")
 
-        return Response(
-            json.dumps(
-                {
-                    "reply": "done",
-                    "message": "Repair log created successfully",
-                    "data": log_response,
-                    "id": new_log.id,
-                }
-            ),
-            status=201,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error creating repair log: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    return json_response(
+        {
+            "reply": "done",
+            "message": "Repair log created successfully",
+            "data": log_response,
+            "id": new_log.id,
+        },
+        201,
+    )
 
 
 def increment_repair_duration(repair_id, repair, new_log):
@@ -201,31 +168,15 @@ def api_get_repair_log(repair_id, log_id):
       500:
         description: Internal Server Error
     """
-    try:
-        log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
+    log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
 
-        if not log:
-            return Response(
-                json.dumps({"reply": "error", "error": "Repair log not found"}),
-                status=404,
-                mimetype="application/json",
-            )
+    if not log:
+        return error_response("Repair log not found", 404)
 
-        # Serialize using Pydantic
-        log_response = RepairLogResponse.model_validate(log).model_dump(mode="json")
+    # Serialize using Pydantic
+    log_response = RepairLogResponse.model_validate(log).model_dump(mode="json")
 
-        return Response(
-            json.dumps({"reply": "done", "data": log_response}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        current_app.logger.error(f"Error getting repair log: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    return json_response({"reply": "done", "data": log_response})
 
 
 @repair_logs_bp.route("/repairs/<int:repair_id>/logs/<int:log_id>", methods=["PUT"])
@@ -260,50 +211,31 @@ def api_update_repair_log(validated_data, repair_id, log_id):
       404:
         description: Repair log not found
     """
-    try:
-        log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
-        if not log:
-            return Response(
-                json.dumps({"reply": "error", "error": "Repair log not found"}),
-                status=404,
-                mimetype="application/json",
+    log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
+    if not log:
+        return error_response("Repair log not found", 404)
+
+    old_duration = log.reparatur_dauer or 0
+
+    update_data = validated_data.model_dump(exclude_unset=True, exclude_none=True)
+    for field, value in update_data.items():
+        setattr(log, field, value)
+
+    new_duration = validated_data.reparatur_dauer or old_duration
+    if new_duration != old_duration:
+        repair = Repair.query.get(repair_id)
+        if repair:
+            repair.reparatur_dauer = (
+                (repair.reparatur_dauer or 0) - old_duration + new_duration
+            )
+            Repair.query.filter_by(id=repair_id).update(
+                {"reparatur_dauer": repair.reparatur_dauer}
             )
 
-        old_duration = log.reparatur_dauer or 0
+    db.session.commit()
 
-        update_data = validated_data.model_dump(exclude_unset=True, exclude_none=True)
-        for field, value in update_data.items():
-            setattr(log, field, value)
-
-        new_duration = validated_data.reparatur_dauer or old_duration
-        if new_duration != old_duration:
-            repair = Repair.query.get(repair_id)
-            if repair:
-                repair.reparatur_dauer = (
-                    (repair.reparatur_dauer or 0) - old_duration + new_duration
-                )
-                Repair.query.filter_by(id=repair_id).update(
-                    {"reparatur_dauer": repair.reparatur_dauer}
-                )
-
-        db.session.commit()
-
-        log_response = RepairLogResponse.model_validate(log).model_dump(mode="json")
-        return Response(
-            json.dumps({"reply": "done", "data": log_response}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(
-            f"Error updating repair log {log_id}: {e}", exc_info=True
-        )
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    log_response = RepairLogResponse.model_validate(log).model_dump(mode="json")
+    return json_response({"reply": "done", "data": log_response})
 
 
 @repair_logs_bp.route("/repairs/<int:repair_id>/logs/<int:log_id>", methods=["DELETE"])
@@ -335,41 +267,22 @@ def api_delete_repair_log(repair_id, log_id):
       500:
         description: Internal Server Error
     """
-    try:
-        log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
-        if not log:
-            return Response(
-                json.dumps({"reply": "error", "error": "Repair log not found"}),
-                status=404,
-                mimetype="application/json",
+    log = RepairLog.query.filter_by(id=log_id, repair_id=repair_id).first()
+    if not log:
+        return error_response("Repair log not found", 404)
+    if not may_delete(log.user_id):
+        return forbidden("Only admins can delete other users' log entries")
+
+    # Subtract this log's duration from the repair total
+    if log.reparatur_dauer:
+        repair = Repair.query.get(repair_id)
+        if repair:
+            repair.reparatur_dauer = max(
+                0, (repair.reparatur_dauer or 0) - log.reparatur_dauer
             )
-        if not may_delete(log.user_id):
-            return forbidden("Only admins can delete other users' log entries")
 
-        # Subtract this log's duration from the repair total
-        if log.reparatur_dauer:
-            repair = Repair.query.get(repair_id)
-            if repair:
-                repair.reparatur_dauer = max(
-                    0, (repair.reparatur_dauer or 0) - log.reparatur_dauer
-                )
+    db.session.delete(log)
+    db.session.commit()
 
-        db.session.delete(log)
-        db.session.commit()
-
-        return Response(
-            json.dumps({"reply": "done", "message": "Repair log deleted successfully"}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(
-            f"Error deleting repair log {log_id}: {e}", exc_info=True
-        )
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    return json_response({"reply": "done", "message": "Repair log deleted successfully"})
 

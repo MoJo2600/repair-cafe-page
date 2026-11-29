@@ -1,12 +1,11 @@
 """Provider-neutral OIDC authorization code flow via Authlib."""
 
-import json
 import re
 from typing import Optional
 
 import flask_login
 from authlib.integrations.flask_client import OAuth
-from flask import Blueprint, Response, current_app, redirect, request, session
+from flask import Blueprint, current_app, redirect, request, session
 
 from app.auth.decorators import public_endpoint
 from app.extensions import db
@@ -14,6 +13,7 @@ from app.models import User
 from app.schemas import AuthConfigResponse
 from app.services.pin_service import PinError, pin_transaction, require_pin_mode, sync_provider_pin
 from app.services.pin_unlock_service import arm_pin_unlock_session, request_via_cloudflare
+from app.api.responses import error_response, json_response
 
 oidc_bp = Blueprint("oidc", __name__)
 
@@ -72,11 +72,7 @@ def auth_config():
     responses:
             200: {description: Login methods, schema: {$ref: '#/definitions/AuthConfigResponse'}}
     """
-    return Response(
-        AuthConfigResponse(oidc_enabled=oidc_enabled()).model_dump_json(),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response(AuthConfigResponse(oidc_enabled=oidc_enabled()))
 
 
 @oidc_bp.route("/auth/oidc/login", methods=["GET"])
@@ -101,11 +97,7 @@ def oidc_login():
         description: OIDC not configured
     """
     if not oidc_enabled():
-        return Response(
-            json.dumps({"reply": "error", "error": "SSO is not configured"}),
-            status=404,
-            mimetype="application/json",
-        )
+        return error_response("SSO is not configured", 404)
     session["oidc_next"] = _safe_next(request.args.get("next"))
     # Shared workshop PCs must re-authenticate (prompt=login). Requests that
     # came through Cloudflare (Access) already logged in at the provider moments

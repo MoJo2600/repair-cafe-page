@@ -6,7 +6,6 @@ import logging
 import os
 import secrets
 import sys
-import traceback
 from pathlib import Path
 
 from flask import Flask
@@ -19,9 +18,9 @@ from app.extensions import (
     init_swagger,
     login_manager,
     migrate,
-    scheduler,
 )
 from app.services.login_rate_limit import LoginRateLimiter
+from app.api.responses import error_response
 
 MIN_SECRET_KEY_LENGTH = 32
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -179,16 +178,11 @@ def load_version(app):
 
 def unauthorized_callback():
     """Return 401 JSON for API requests; redirect to the SPA login page for browser requests."""
-    import json
 
-    from flask import Response, redirect, request
+    from flask import redirect, request
 
     if request.path.startswith("/api/"):
-        return Response(
-            json.dumps({"reply": "error", "error": "Authentication required"}),
-            status=401,
-            mimetype="application/json",
-        )
+        return error_response("Authentication required", 401)
     return redirect("/login")
 
 
@@ -226,10 +220,9 @@ def register_blueprints(app):
 
 def register_auth_guard(app):
     """Require an authenticated session for every /api endpoint not marked @public_endpoint."""
-    import json
 
     import flask_login
-    from flask import Response, request
+    from flask import request
     from app.auth.csrf import same_origin_request
     from app.services.pin_unlock_service import (
         current_pin_session,
@@ -253,11 +246,7 @@ def register_auth_guard(app):
             return None
         if same_origin_request():
             return None
-        return Response(
-            json.dumps({"reply": "error", "error": "Cross-site requests are not allowed"}),
-            status=403,
-            mimetype="application/json",
-        )
+        return error_response("Cross-site requests are not allowed", 403)
 
     @app.before_request
     def require_login_for_api():
@@ -270,35 +259,18 @@ def register_auth_guard(app):
         if request.endpoint in lock_screen_endpoints:
             return None
         if not flask_login.current_user.is_authenticated:
-            return Response(
-                json.dumps(
-                    {"reply": "error", "error": "Authentication required"}),
-                status=401,
-                mimetype="application/json",
-            )
+            return error_response("Authentication required", 401)
         grant = current_pin_session()
         if not grant or grant.active_user_id != flask_login.current_user.id:
-            return Response(
-                json.dumps({"reply": "error", "error": "Primary login required"}),
-                status=401,
-                mimetype="application/json",
-            )
+            return error_response("Primary login required", 401)
         if not pin_unlock_available():
             if grant.is_locked:
                 # Locked in the workshop, opened from outside: re-login via SSO
                 end_browser_session()
-                return Response(
-                    json.dumps({"reply": "error", "error": "Primary login required"}),
-                    status=401,
-                    mimetype="application/json",
-                )
+                return error_response("Primary login required", 401)
             return None  # no idle lock outside the workshop
         if expire_pin_session_if_idle(grant):
-            return Response(
-                json.dumps({"reply": "error", "error": "Session locked"}),
-                status=423,
-                mimetype="application/json",
-            )
+            return error_response("Session locked", 423)
         return None
 
 
@@ -307,25 +279,45 @@ def register_error_handlers(app):
 
     @app.before_request
     def reject_oversized_body():
-        """Answer 413 before a view runs: views catch every exception and would turn it into a 500."""
+        """Reject an oversized body before the view starts reading it."""
         from flask import abort, request
 
         if (request.content_length or 0) > app.config["MAX_CONTENT_LENGTH"]:
             abort(413)
 
-    @app.errorhandler(413)
+    from flask import request
+    from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
+
+    from app.api.responses import error_response
+
+    @app.errorhandler(RequestEntityTooLarge)
     def request_too_large(_error):
         """JSON instead of Werkzeug's HTML page when a body exceeds MAX_CONTENT_LENGTH."""
-        import json
-
-        from flask import Response
-
         limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
-        return Response(
-            json.dumps({"reply": "error", "error": f"Upload too large (max {limit_mb} MB)"}),
-            status=413,
-            mimetype="application/json",
+        return error_response(f"Upload too large (max {limit_mb} MB)", 413)
+
+    @app.errorhandler(HTTPException)
+    def http_error(error: HTTPException):
+        """API errors as JSON, e.g. 404 from get_or_404 or 405; other paths keep Werkzeug's page."""
+        if not request.path.startswith("/api/"):
+            return error
+        # Werkzeug's default descriptions are long sentences; use the short name
+        # unless the code raising the error passed its own description.
+        message = (
+            error.description
+            if error.description != type(error).description
+            else error.name
         )
+        return error_response(message, error.code or 500)
+
+    @app.errorhandler(Exception)
+    def unexpected_error(error: Exception):
+        """Any unhandled exception: roll back, log with traceback, answer 500."""
+        db.session.rollback()
+        app.logger.error(
+            "Unhandled error in %s %s", request.method, request.path, exc_info=error
+        )
+        return error_response("Internal Server Error", 500)
 
     @app.after_request
     def add_header(response):

@@ -4,22 +4,22 @@ Reads dropdown data from the settings DB table (replaces dropdown_data.yaml).
 """
 
 import io
-import json
 from pathlib import Path
 
-from flask import Blueprint, Response, current_app, request, send_file
+from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
 
 from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
 from app.models import AppConfig, Setting
 from app.schemas import (
-    AppConfigResponse,
     AppConfigUpdate,
     FeaturesResponse,
     PruefgeraetResponse,
 )
+from app.services import app_config_service
 from app.validation import parse_request
+from app.api.responses import error_response, json_response
 
 config_bp = Blueprint("config", __name__)
 
@@ -67,7 +67,7 @@ def get_dropdown_config():
     result = {
         "repair_type": [{"id": s.id, "name": s.name} for s in repair_types],
     }
-    return Response(json.dumps(result), status=200, mimetype="application/json")
+    return json_response(result)
 
 
 @config_bp.route("/config/pruefgeraete", methods=["GET"])
@@ -94,7 +94,7 @@ def get_pruefgeraete():
     result = [
         PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices
     ]
-    return Response(json.dumps(result), status=200, mimetype="application/json")
+    return json_response(result)
 
 
 @config_bp.route("/config/logo", methods=["GET"])
@@ -121,11 +121,7 @@ def get_logo():
         return send_file(str(logo_store), mimetype="image/png")
     if _LOGO_DEFAULT.exists():
         return send_file(str(_LOGO_DEFAULT), mimetype="image/jpeg")
-    return Response(
-        json.dumps({"reply": "error", "error": "No logo configured"}),
-        status=404,
-        mimetype="application/json",
-    )
+    return error_response("No logo configured", 404)
 
 
 @config_bp.route("/config/logo", methods=["POST"])
@@ -156,33 +152,16 @@ def upload_logo():
         description: Invalid or missing file
     """
     if "file" not in request.files:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No file provided")
 
     uploaded_file = request.files["file"]
     if not uploaded_file.filename:
-        return Response(
-            json.dumps({"reply": "error", "error": "No filename provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No filename provided")
 
     allowed_extensions = {".png", ".jpg", ".jpeg"}
     suffix = Path(uploaded_file.filename).suffix.lower()
     if suffix not in allowed_extensions:
-        return Response(
-            json.dumps(
-                {
-                    "reply": "error",
-                    "error": "Only PNG and JPEG images are accepted",
-                }
-            ),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Only PNG and JPEG images are accepted")
 
     image_bytes = uploaded_file.read()
 
@@ -190,13 +169,7 @@ def upload_logo():
         img = Image.open(io.BytesIO(image_bytes))
         img.verify()  # Raises on invalid/truncated image data
     except (UnidentifiedImageError, Exception):
-        return Response(
-            json.dumps(
-                {"reply": "error", "error": "Uploaded file is not a valid image"}
-            ),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Uploaded file is not a valid image")
 
     # Re-open after verify() (verify() exhausts the stream/resets internal state)
     img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
@@ -210,11 +183,7 @@ def upload_logo():
     logo_store.write_bytes(out.getvalue())
     current_app.logger.info("Logo replaced via admin upload")
 
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done"})
 
 
 # ── Celebration sound ──────────────────────────────────────────────────────
@@ -272,33 +241,19 @@ def upload_celebration_sound():
     """
     uploaded_file = request.files.get("file")
     if uploaded_file is None or not uploaded_file.filename:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No file provided")
 
     data = uploaded_file.read(CELEBRATION_SOUND_MAX_BYTES + 1)
     if len(data) > CELEBRATION_SOUND_MAX_BYTES:
-        return Response(
-            json.dumps({"reply": "error", "error": "The file is larger than 2 MB"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("The file is larger than 2 MB")
     if not _is_mp3(data[:4]):
-        return Response(
-            json.dumps({"reply": "error", "error": "Only MP3 files are accepted"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Only MP3 files are accepted")
 
     store = _get_celebration_sound_store()
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_bytes(data)
     current_app.logger.info("Celebration sound replaced via admin upload")
-    return Response(
-        json.dumps({"reply": "done"}), status=200, mimetype="application/json"
-    )
+    return json_response({"reply": "done"})
 
 
 @config_bp.route("/config/celebration-sound", methods=["DELETE"])
@@ -318,29 +273,10 @@ def reset_celebration_sound():
     """
     _get_celebration_sound_store().unlink(missing_ok=True)
     current_app.logger.info("Celebration sound reset to the default")
-    return Response(
-        json.dumps({"reply": "done"}), status=200, mimetype="application/json"
-    )
+    return json_response({"reply": "done"})
 
 
 # ── App-level configuration (org name, website) ────────────────────────────
-
-
-def _get_app_config() -> AppConfigResponse:
-    """Read application config from the DB, falling back to schema defaults."""
-    defaults = AppConfigResponse()
-    org_name_row = db.session.get(AppConfig, "org_name")
-    org_website_row = db.session.get(AppConfig, "org_website")
-    app_url_row = db.session.get(AppConfig, "app_url")
-    handover_row = db.session.get(AppConfig, "repair_handover_enabled")
-    return AppConfigResponse(
-        org_name=org_name_row.value if org_name_row else defaults.org_name,
-        org_website=org_website_row.value if org_website_row else defaults.org_website,
-        app_url=app_url_row.value if app_url_row else defaults.app_url,
-        repair_handover_enabled=(
-            handover_row.value if handover_row else defaults.repair_handover_enabled
-        ),
-    )
 
 
 @config_bp.route("/config/app-config", methods=["GET"])
@@ -357,11 +293,7 @@ def get_app_config():
         schema:
           $ref: '#/definitions/AppConfigResponse'
     """
-    return Response(
-        json.dumps(_get_app_config().model_dump()),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response(app_config_service.get_app_config().model_dump())
 
 
 @config_bp.route("/config/app-config", methods=["PUT"])
@@ -453,11 +385,7 @@ def update_app_config():
 
     db.session.commit()
 
-    return Response(
-        json.dumps(_get_app_config().model_dump()),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response(app_config_service.get_app_config().model_dump())
 
 
 @config_bp.route("/config/features", methods=["GET"])
@@ -474,15 +402,11 @@ def get_features():
         schema:
           $ref: '#/definitions/FeaturesResponse'
     """
-    return Response(
-        json.dumps(
-            FeaturesResponse(
-                label_printer=bool(
-                    current_app.config.get("LABEL_PRINTER_ENABLED", False)
-                ),
-                repair_handover=_get_app_config().repair_handover_enabled,
-            ).model_dump()
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        FeaturesResponse(
+            label_printer=bool(
+                current_app.config.get("LABEL_PRINTER_ENABLED", False)
+            ),
+            repair_handover=app_config_service.is_repair_handover_enabled(),
+        ).model_dump(),
     )

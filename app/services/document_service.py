@@ -373,11 +373,7 @@ def store_document_attachment(
     """Stage a PDF under attachments and return commit cleanup information."""
     if not pdf_bytes.startswith(b"%PDF-"):
         raise DocumentValidationError("Generiertes Dokument ist keine gültige PDF-Datei")
-    destination = (
-        Path(current_app.config["DATA_DIR"])
-        / "attachments"
-        / str(repair.id)
-    )
+    destination = attachment_dir(repair.id)
     destination.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid.uuid4().hex}.pdf"
     path = destination / stored_filename
@@ -407,13 +403,23 @@ def store_document_attachment(
     return attachment, path, replaced
 
 
+def read_pdf_upload(uploaded_file) -> bytes:
+    """Bytes of an uploaded PDF (werkzeug FileStorage); checks the name and the %PDF header."""
+    if not uploaded_file.filename or not uploaded_file.filename.lower().endswith(".pdf"):
+        raise DocumentValidationError("Only PDF files are accepted")
+    pdf_bytes = uploaded_file.read()
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise DocumentValidationError("Uploaded file is not a valid PDF")
+    return pdf_bytes
+
+
+def attachment_dir(repair_id: int) -> Path:
+    """Directory of a repair's attachments below DATA_DIR."""
+    return Path(current_app.config["DATA_DIR"]) / "attachments" / str(repair_id)
+
+
 def attachment_path(repair_id: int, attachment: RepairAttachment) -> Path:
-    return (
-        Path(current_app.config["DATA_DIR"])
-        / "attachments"
-        / str(repair_id)
-        / attachment.stored_filename
-    )
+    return attachment_dir(repair_id) / attachment.stored_filename
 
 
 def cleanup_replaced_document_files(replaced: list[tuple[Path, int]]) -> None:

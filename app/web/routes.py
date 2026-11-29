@@ -3,12 +3,12 @@ Data API routes — XLSX export and e-mail delivery of the CSV export.
 Registered with the /api prefix in the application factory.
 """
 
-import json
 
-from flask import Blueprint, Response, current_app, send_file
+from flask import Blueprint, current_app, send_file
 
 from app.auth.decorators import admin_required
 from app.models import Repair
+from app.api.responses import error_response, json_response
 
 web_bp = Blueprint("web", __name__)
 
@@ -48,11 +48,7 @@ def execute_mail_export(cron: bool = False) -> dict:
 def send_mail_export():
     """Trigger a CSV export e-mail to the configured recipient."""
     if not current_app.config.get("EMAIL_ENABLED"):
-        return Response(
-            json.dumps({"reply": "error", "error": "E-Mail versandt ist deaktiviert."}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("E-Mail versandt ist deaktiviert.")
 
     result = execute_mail_export(cron=False)
-    return Response(json.dumps(result), status=200, mimetype="application/json")
+    return json_response(result)

@@ -7,16 +7,16 @@ Categories:
   test_device   — Prüfgeräte (with optional serial_number)
 """
 
-import json
 from datetime import datetime
 
-from flask import Blueprint, Response
+from flask import Blueprint
 
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Repair, Setting
 from app.schemas import SettingCreate, SettingResponse, SettingUpdate
 from app.validation import parse_request
+from app.api.responses import error_response, json_response
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -48,7 +48,7 @@ def api_list_settings():
         if s.serial_number:
             item["serial_number"] = s.serial_number
         grouped[s.category].append(item)
-    return Response(json.dumps(grouped), status=200, mimetype="application/json")
+    return json_response(grouped)
 
 
 @settings_bp.route("/settings/all", methods=["GET"])
@@ -77,11 +77,7 @@ def api_list_all_settings():
         Setting.category, Setting.sort_order, Setting.name
     ).all()
     data = [SettingResponse.model_validate(s).model_dump(mode="json") for s in rows]
-    return Response(
-        json.dumps({"reply": "done", "data": data}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done", "data": data})
 
 
 @settings_bp.route("/settings", methods=["POST"])
@@ -114,16 +110,7 @@ def api_create_setting():
 
     conflict = Setting.query.filter_by(category=body.category, name=body.name).first()
     if conflict:
-        return Response(
-            json.dumps(
-                {
-                    "reply": "error",
-                    "error": "Eintrag mit diesem Namen existiert bereits",
-                }
-            ),
-            status=409,
-            mimetype="application/json",
-        )
+        return error_response("Eintrag mit diesem Namen existiert bereits", 409)
 
     now = datetime.utcnow()
     setting = Setting(
@@ -138,11 +125,7 @@ def api_create_setting():
     db.session.add(setting)
     db.session.commit()
     result = SettingResponse.model_validate(setting).model_dump(mode="json")
-    return Response(
-        json.dumps({"reply": "done", "data": result}),
-        status=201,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done", "data": result}, 201)
 
 
 @settings_bp.route("/settings/<int:setting_id>", methods=["PUT"])
@@ -176,11 +159,7 @@ def api_update_setting(setting_id):
     """
     setting = db.session.get(Setting, setting_id)
     if not setting:
-        return Response(
-            json.dumps({"reply": "error", "error": "Not found"}),
-            status=404,
-            mimetype="application/json",
-        )
+        return error_response("Not found", 404)
 
     body, err = parse_request(SettingUpdate)
     if err:
@@ -194,16 +173,7 @@ def api_update_setting(setting_id):
             Setting.id != setting_id,
         ).first()
         if conflict:
-            return Response(
-                json.dumps(
-                    {
-                        "reply": "error",
-                        "error": "Eintrag mit diesem Namen existiert bereits",
-                    }
-                ),
-                status=409,
-                mimetype="application/json",
-            )
+            return error_response("Eintrag mit diesem Namen existiert bereits", 409)
         setting.name = body.name
 
     if body.serial_number is not None:
@@ -216,11 +186,7 @@ def api_update_setting(setting_id):
     setting.updated_at = datetime.utcnow()
     db.session.commit()
     result = SettingResponse.model_validate(setting).model_dump(mode="json")
-    return Response(
-        json.dumps({"reply": "done", "data": result}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done", "data": result})
 
 
 @settings_bp.route("/settings/<int:setting_id>", methods=["DELETE"])
@@ -247,27 +213,14 @@ def api_delete_setting(setting_id):
     """
     setting = db.session.get(Setting, setting_id)
     if not setting:
-        return Response(
-            json.dumps({"reply": "error", "error": "Not found"}),
-            status=404,
-            mimetype="application/json",
-        )
+        return error_response("Not found", 404)
 
     # Prevent deletion of repair_type settings that are referenced by any repair
     if setting.category == "repair_type":
         in_use = Repair.query.filter_by(repair_type_id=setting_id).first()
         if in_use:
-            return Response(
-                json.dumps({
-                    "reply": "error",
-                    "error": "Diese Reparaturart wird von Reparaturen verwendet und kann nicht gelöscht werden. Bitte deaktivieren Sie sie stattdessen.",
-                }),
-                status=409,
-                mimetype="application/json",
-            )
+            return error_response("Diese Reparaturart wird von Reparaturen verwendet und kann nicht gelöscht werden. Bitte deaktivieren Sie sie stattdessen.", 409)
 
     db.session.delete(setting)
     db.session.commit()
-    return Response(
-        json.dumps({"reply": "done"}), status=200, mimetype="application/json"
-    )
+    return json_response({"reply": "done"})

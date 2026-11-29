@@ -52,6 +52,13 @@ Admin-only endpoints additionally use `@admin_required`. Request bodies are vali
 with `@validate_request(PydanticSchema)`; validation errors return 400 with
 `{reply: "error", error, details}`.
 
+Views build responses with `json_response()` / `error_response()` from
+`app/api/responses.py` and do not catch unexpected exceptions themselves. Central
+handlers in `app/__init__.py` turn every error under `/api` into
+`{reply: "error", error}`: HTTP errors keep their status (e.g. 404 from `get_or_404`),
+any other exception rolls back the session, is logged with its traceback and answers
+500.
+
 All responses get `Cache-Control: no-store`.
 
 ### Authentication
@@ -65,6 +72,9 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 
 | Module | Does |
 |---|---|
+| `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
+| `services/app_config_service.py` | organisation settings from `app_config` (name, website, app URL, handover switch) |
+| `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |

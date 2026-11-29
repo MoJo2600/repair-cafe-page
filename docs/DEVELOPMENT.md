@@ -179,7 +179,11 @@ every backend start, so they must be safe to run against existing data.
    `app/extensions.py`.
 2. The route in a blueprint under `app/api/`. Validate the body with
    `@validate_request(Schema)`, protect admin routes with `@admin_required`. Everything
-   under `/api` requires login unless marked `@public_endpoint`.
+   under `/api` requires login unless marked `@public_endpoint`. Answer with
+   `json_response()` / `error_response()` (`app/api/responses.py`); don't wrap the view
+   in `try/except Exception`, the central error handler rolls back, logs and returns 500.
+   Business rules go into a service under `app/services/` (see `repair_service.py`):
+   it changes the session and raises an error for rule violations, the view commits.
 3. Document it in the docstring (Swagger 2.0 YAML after `---`) with an `operationId`,
    and `$ref: '#/definitions/...'` for bodies and responses.
 4. Regenerate the spec and the frontend client (see [API.md](API.md#generated-client)).
