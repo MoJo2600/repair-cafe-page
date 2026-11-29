@@ -40,3 +40,24 @@ def test_app_config_update_stores_only_sent_values(admin_client):
         "app_url": "https://rc.example",
         "repair_handover_enabled": True,
     }
+
+
+def test_user_with_local_mail_domain_can_be_edited(admin_client):
+    """The generated admin has admin@repaircafe.local; saving the user form sends it back."""
+    from app.models import User
+
+    admin = User.query.filter_by(username="admin").one()
+    resp = admin_client.put(
+        f"/api/users/{admin.id}",
+        json={
+            "username": "admin",
+            "vorname": "Admin",
+            "nachname": "Werkstatt",
+            "email": "admin@repaircafe.local",
+            "is_admin": True,
+            "is_active": False,
+        },
+    )
+
+    assert resp.status_code == 200, resp.get_json()
+    assert resp.get_json()["data"]["is_active"] is False

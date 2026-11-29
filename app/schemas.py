@@ -15,6 +15,15 @@ from pydantic import (
 )
 from pydantic.functional_serializers import PlainSerializer
 
+import email_validator
+
+# Workshop installations use local mail domains (the generated admin is
+# admin@repaircafe.local). email-validator rejects ".local" as a special-use name,
+# so every save of such a user or customer failed; its README suggests removing the
+# name from this list to allow it.
+if "local" in email_validator.SPECIAL_USE_DOMAIN_NAMES:
+    email_validator.SPECIAL_USE_DOMAIN_NAMES.remove("local")
+
 from app.models import SettingCategory
 from app.domain.repair_status import (
     OPEN,
