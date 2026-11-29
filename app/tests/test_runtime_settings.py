@@ -1,13 +1,14 @@
 """Runtime settings (app_config "<group>.<field>" rows) and the label printer settings."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from PIL import Image
 
 from app.extensions import db
-from app.models import AppConfig, Customer, Repair, Setting
+from app.models import AppConfig, Customer, PinUnlockSession, Repair, Setting
 from app.services import label_service, runtime_settings
+from app.services.pin_unlock_service import utc_now
 from app.services.runtime_settings import LABEL_PRINTER, load, seed_from_environment
 from app.tests.conftest import _make_user, login_as
 
@@ -54,6 +55,14 @@ def test_environment_is_ignored_once_a_setting_is_stored(app, monkeypatch, caplo
 
     assert load(LABEL_PRINTER).printer_name == "SLP650"
     assert "LABEL_PRINTER_NAME is ignored" in caplog.text
+
+
+def test_environment_matching_the_stored_value_is_not_reported(app, monkeypatch, caplog):
+    monkeypatch.setenv("LABEL_PRINTER_NAME", "SLP650")
+
+    seed_from_environment()
+
+    assert "is ignored" not in caplog.text
 
 
 def test_invalid_environment_value_seeds_the_default(app, monkeypatch):
@@ -167,3 +176,71 @@ def test_print_label_uses_current_settings_and_public_url(admin_client, repair, 
     assert calls["command"][:5] == ["lp", "-d", "Q1", "-h", "print.lan:631"]
     assert "CUPS_SERVER" not in calls["env"]
     assert calls["app_url"] == "https://rc.example"
+
+
+# ── Security group ─────────────────────────────────────────────────────────
+
+
+def test_security_settings_are_admin_only(helper_client):
+    assert helper_client.get("/api/config/security").status_code == 403
+    assert helper_client.put("/api/config/security", json={}).status_code == 403
+
+
+def test_security_settings_roundtrip(admin_client):
+    resp = admin_client.put(
+        "/api/config/security",
+        json={"pin_idle_timeout_seconds": 300, "login_max_failed_per_ip": 20},
+    )
+
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["pin_idle_timeout_seconds"] == 300
+    assert body["login_max_failed_per_ip"] == 20
+    assert body["pin_max_failed_per_session"] == 5
+    assert admin_client.get("/api/config/security").get_json() == body
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"pin_max_failed_per_session": 0},
+        {"pin_max_failed_global": 10_000},
+        {"pin_idle_timeout_seconds": 5},
+        {"login_rate_window_minutes": 0},
+    ],
+)
+def test_security_settings_reject_values_out_of_range(admin_client, change):
+    assert admin_client.put("/api/config/security", json=change).status_code == 400
+
+
+def test_former_limit_variables_seed_the_security_group(app, monkeypatch):
+    _drop_group(runtime_settings.SECURITY)
+    monkeypatch.setenv("PIN_MAX_FAILED_GLOBAL", "30")
+    monkeypatch.setenv("LOGIN_RATE_WINDOW_MINUTES", "60")
+    monkeypatch.setenv("PIN_MAX_FAILED_PER_SESSION", "1")  # below the minimum
+
+    seed_from_environment()
+
+    settings = load(runtime_settings.SECURITY)
+    assert settings.pin_max_failed_global == 30
+    assert settings.login_rate_window_minutes == 60
+    assert settings.pin_max_failed_per_session == 5
+
+
+def test_idle_timeout_follows_the_setting(admin_client):
+    admin_client.put("/api/config/security", json={"pin_idle_timeout_seconds": 120})
+    admin_client.put("/api/auth/pin-session/auto-lock", json={"enabled": True})
+
+    status = admin_client.get("/api/auth/pin-session").get_json()
+    assert status["idle_timeout_seconds"] == 120
+
+    with admin_client.session_transaction() as browser_session:
+        session_id = browser_session["pin_unlock_session_id"]
+    grant = PinUnlockSession.query.filter_by(session_id=session_id).one()
+    grant.last_activity_at = utc_now() - timedelta(seconds=90)
+    db.session.commit()
+    assert admin_client.get("/api/list").status_code == 200
+
+    grant.last_activity_at = utc_now() - timedelta(seconds=121)
+    db.session.commit()
+    assert admin_client.get("/api/list").status_code == 423

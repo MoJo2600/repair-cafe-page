@@ -59,19 +59,21 @@
       "properties": {
         "org_name": {
           "default": null,
+          "description": "Organisation display name",
           "maxLength": 200,
           "type": "string",
           "x-nullable": true
         },
         "org_website": {
           "default": null,
+          "description": "Organisation website URL printed on the label",
           "maxLength": 200,
           "type": "string",
           "x-nullable": true
         },
         "repair_handover_enabled": {
           "default": null,
-          "description": "Enable tracking of completed devices until customer pickup",
+          "description": "Whether completed devices can be tracked until customer pickup",
           "type": "boolean",
           "x-nullable": true
         }
@@ -648,6 +650,7 @@
       "properties": {
         "cups_server": {
           "default": null,
+          "description": "CUPS print server as host[:port]; empty uses the local CUPS socket",
           "maxLength": 200,
           "pattern": "^[A-Za-z0-9_.:\\[\\]-]*$",
           "type": "string",
@@ -655,11 +658,13 @@
         },
         "enabled": {
           "default": null,
+          "description": "Show the print button and allow printing labels",
           "type": "boolean",
           "x-nullable": true
         },
         "printer_name": {
           "default": null,
+          "description": "CUPS queue name (lpstat -p)",
           "maxLength": 100,
           "pattern": "^[A-Za-z0-9_.-]*$",
           "type": "string",
@@ -1914,6 +1919,136 @@
             "$ref": "#/definitions/RepairsTimelinePoint"
           },
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "SecuritySettings": {
+      "properties": {
+        "login_max_failed_per_ip": {
+          "default": 10,
+          "description": "Failed password logins per client IP within the window",
+          "maximum": 200,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "login_max_failed_per_user": {
+          "default": 5,
+          "description": "Failed password logins per username within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "login_rate_window_minutes": {
+          "default": 15,
+          "description": "Window for the password login limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "pin_idle_timeout_seconds": {
+          "default": 60,
+          "description": "Inactivity before a session with auto-lock switched on is locked (seconds)",
+          "maximum": 3600,
+          "minimum": 15,
+          "type": "integer"
+        },
+        "pin_max_failed_global": {
+          "default": 15,
+          "description": "Wrong PINs across all sessions within the window before PIN unlock pauses",
+          "maximum": 200,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "pin_max_failed_per_account": {
+          "default": 5,
+          "description": "Wrong PINs per primary login account within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "pin_max_failed_per_session": {
+          "default": 5,
+          "description": "Wrong PINs per browser session before it is logged out",
+          "maximum": 20,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "pin_rate_window_minutes": {
+          "default": 15,
+          "description": "Window for the account and global PIN limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "SecuritySettingsUpdate": {
+      "properties": {
+        "login_max_failed_per_ip": {
+          "default": null,
+          "description": "Failed password logins per client IP within the window",
+          "maximum": 200,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "login_max_failed_per_user": {
+          "default": null,
+          "description": "Failed password logins per username within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "login_rate_window_minutes": {
+          "default": null,
+          "description": "Window for the password login limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_idle_timeout_seconds": {
+          "default": null,
+          "description": "Inactivity before a session with auto-lock switched on is locked (seconds)",
+          "maximum": 3600,
+          "minimum": 15,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_global": {
+          "default": null,
+          "description": "Wrong PINs across all sessions within the window before PIN unlock pauses",
+          "maximum": 200,
+          "minimum": 5,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_per_account": {
+          "default": null,
+          "description": "Wrong PINs per primary login account within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_per_session": {
+          "default": null,
+          "description": "Wrong PINs per browser session before it is logged out",
+          "maximum": 20,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_rate_window_minutes": {
+          "default": null,
+          "description": "Window for the account and global PIN limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
         }
       },
       "type": "object"
@@ -3215,6 +3350,51 @@
           }
         },
         "summary": "Get list of testing devices (Pr\u00fcfger\u00e4te) from DB.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/security": {
+      "get": {
+        "operationId": "getSecuritySettings",
+        "responses": {
+          "200": {
+            "description": "Current security settings",
+            "schema": {
+              "$ref": "#/definitions/SecuritySettings"
+            }
+          }
+        },
+        "summary": "Get the limits for wrong PINs and failed password logins (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateSecuritySettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SecuritySettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated security settings",
+            "schema": {
+              "$ref": "#/definitions/SecuritySettings"
+            }
+          },
+          "400": {
+            "description": "Invalid request body or value out of range"
+          }
+        },
+        "summary": "Update the limits for wrong PINs and failed password logins (admin only).",
         "tags": [
           "Configuration"
         ]

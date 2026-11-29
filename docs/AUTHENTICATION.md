@@ -23,7 +23,7 @@ other origins are rejected.
 ## Local login
 
 Without OIDC settings everyone logs in with username and password. Failed attempts
-are limited per IP and per username (`LOGIN_MAX_*`).
+are limited per IP and per username (Einstellungen → Anmeldung).
 
 ## SSO (OIDC)
 
@@ -113,7 +113,8 @@ stored mode differs from the configuration.
 
 ## PIN lock and unlock
 
-On a shared PC the session locks itself after **60 seconds** without activity (or
+On a shared PC the session locks itself after **60 seconds** (adjustable under
+Einstellungen → Anmeldung) without activity (or
 with the lock button). The lock screen shows a dashboard and a PIN keypad. Entering
 any active helper's PIN switches the session to that helper; the primary login stays.
 Auto-lock can be switched off per browser session, e.g. on a personal device.
@@ -124,7 +125,7 @@ Because the PIN may also be a member's door code, lock and unlock are only offer
 lock and no PIN unlock. A session that was locked in the workshop and is then opened
 from outside must log in again.
 
-Wrong PINs are limited (`PIN_MAX_*`):
+Wrong PINs are limited (defaults; adjustable under Einstellungen → Anmeldung):
 
 - per browser session: logged out after 5 wrong PINs, with a 60 s pause after every 3,
 - per primary login account: 5 within 15 minutes, across all its browsers,

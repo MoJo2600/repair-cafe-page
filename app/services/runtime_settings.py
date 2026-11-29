@@ -25,7 +25,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.extensions import db
 from app.models import AppConfig
-from app.schemas import GeneralSettings, LabelPrinterSettings
+from app.schemas import GeneralSettings, LabelPrinterSettings, SecuritySettings
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,20 @@ LABEL_PRINTER = SettingsGroup(
         "cups_server": "CUPS_SERVER",
     },
 )
-GROUPS: tuple[SettingsGroup, ...] = (GENERAL, LABEL_PRINTER)
+SECURITY = SettingsGroup(
+    "security",
+    SecuritySettings,
+    env={
+        "pin_max_failed_per_session": "PIN_MAX_FAILED_PER_SESSION",
+        "pin_max_failed_per_account": "PIN_MAX_FAILED_PER_ACCOUNT",
+        "pin_max_failed_global": "PIN_MAX_FAILED_GLOBAL",
+        "pin_rate_window_minutes": "PIN_RATE_WINDOW_MINUTES",
+        "login_max_failed_per_ip": "LOGIN_MAX_FAILED_PER_IP",
+        "login_max_failed_per_user": "LOGIN_MAX_FAILED_PER_USER",
+        "login_rate_window_minutes": "LOGIN_RATE_WINDOW_MINUTES",
+    },
+)
+GROUPS: tuple[SettingsGroup, ...] = (GENERAL, LABEL_PRINTER, SECURITY)
 
 
 def load(group: SettingsGroup[M]) -> M:
@@ -84,25 +97,39 @@ def seed_from_environment(groups: tuple[SettingsGroup, ...] = GROUPS) -> None:
     """Write every missing setting once (environment value or default) and commit."""
     existing = {key for (key,) in db.session.query(AppConfig.key).filter(AppConfig.key.like("%.%"))}
     for group in groups:
+        stored = load(group) if any(group.key(n) in existing for n in group.env) else None
         for name, info in group.model.model_fields.items():
             env_name = group.env.get(name)
-            raw = os.environ.get(env_name, "").strip() if env_name else ""
+            env_value = _env_value(group, name, env_name) if env_name else None
             key = group.key(name)
             if key in existing:
-                if raw:
+                if (
+                    env_value is not None
+                    and stored is not None
+                    and env_value != getattr(stored, name)
+                ):
                     logger.warning(
                         "%s is ignored: %s is managed on the settings page", env_name, key
                     )
                 continue
-            value = info.get_default(call_default_factory=True)
-            if raw:
-                try:
-                    value = getattr(group.model.model_validate({name: raw}), name)
-                    logger.info("Setting %s imported from %s", key, env_name)
-                except ValidationError:
-                    logger.warning("Invalid %s=%r, using default for %s", env_name, raw, key)
-            _store(key, value)
+            if env_value is not None:
+                logger.info("Setting %s imported from %s", key, env_name)
+                _store(key, env_value)
+            else:
+                _store(key, info.get_default(call_default_factory=True))
     db.session.commit()
+
+
+def _env_value(group: SettingsGroup, name: str, env_name: str):
+    """Parsed value of the variable, or None when it is unset, empty or invalid."""
+    raw = os.environ.get(env_name, "").strip()
+    if not raw:
+        return None
+    try:
+        return getattr(group.model.model_validate({name: raw}), name)
+    except ValidationError:
+        logger.warning("Invalid %s=%r, using the default for %s", env_name, raw, group.key(name))
+        return None
 
 
 def _store(key: str, value) -> None:

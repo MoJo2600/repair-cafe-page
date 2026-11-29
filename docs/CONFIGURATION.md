@@ -10,11 +10,12 @@ features, label printer, logo, PDF templates, celebration sound, dropdown values
 devices) are not environment variables; they live in the database and `/data` and are
 edited under **Einstellungen**. They apply without a restart.
 
-Some runtime settings used to be environment variables (see [Label printer](#label-printer)).
+Some runtime settings used to be environment variables (see [Login limits](#login-limits)
+and [Label printer](#label-printer)).
 These variables are now **only read once**: on the first start after an update, every
 setting that is not yet in the database is taken from its variable (or the default).
 After that the database wins and the variable is ignored; the backend logs a warning
-while it is still set, so it can be removed from `.env`.
+when the variable is set to a different value than the stored setting.
 
 Defaults below are the application defaults. Where `compose.yaml` passes a different
 default, it is noted.
@@ -68,20 +69,26 @@ SSO is enabled when `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
 |---|---|---|
 | `PIN_MODE` | `oidc` (`.env.example`: `local`) | `local`: users generate their PIN in the profile. `oidc`: PIN comes from the identity provider |
 | `PIN_MODE_RESET_ACK` | empty | `oidc-to-local` or `local-to-oidc` to confirm a mode switch, which deletes all PINs |
-| `PIN_MAX_FAILED_PER_SESSION` | `5` | wrong PINs per browser session before it is logged out (60 s pause after every 3) |
-| `PIN_MAX_FAILED_PER_ACCOUNT` | `5` | wrong PINs per primary login account within the window |
-| `PIN_MAX_FAILED_GLOBAL` | `15` | wrong PINs across all sessions within the window; then PIN unlock pauses for everyone |
-| `PIN_RATE_WINDOW_MINUTES` | `15` | window for the account and global limits |
 
-## Password login limits
+## Login limits
 
-Counted in memory per Gunicorn worker (the image runs one worker).
+Configured under **Einstellungen → Anmeldung → Anmeldeschutz**, together with the PIN
+auto-lock time (default 60 s, 15–3600 s). Every value has bounds, so the protection
+cannot be switched off or set to lock everyone out. Password login failures are
+counted in memory by the single Gunicorn worker and reset on restart.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `LOGIN_MAX_FAILED_PER_IP` | `10` | failed logins per client IP within the window |
-| `LOGIN_MAX_FAILED_PER_USER` | `5` | failed logins per username within the window |
-| `LOGIN_RATE_WINDOW_MINUTES` | `15` | window |
+The following variables only seed these settings once (see above); a value outside
+the bounds is replaced by the default:
+
+| Variable | Seeds | Default | Bounds |
+|---|---|---|---|
+| `PIN_MAX_FAILED_PER_SESSION` | wrong PINs per browser session before it is logged out (60 s pause after every 3) | `5` | 3–20 |
+| `PIN_MAX_FAILED_PER_ACCOUNT` | wrong PINs per primary login account within the window | `5` | 3–50 |
+| `PIN_MAX_FAILED_GLOBAL` | wrong PINs across all sessions within the window; then PIN unlock pauses for everyone | `15` | 5–200 |
+| `PIN_RATE_WINDOW_MINUTES` | window for the account and global PIN limits | `15` | 1–1440 |
+| `LOGIN_MAX_FAILED_PER_IP` | failed password logins per client IP within the window | `10` | 3–200 |
+| `LOGIN_MAX_FAILED_PER_USER` | failed password logins per username within the window | `5` | 3–50 |
+| `LOGIN_RATE_WINDOW_MINUTES` | window for the password login limits | `15` | 1–1440 |
 
 ## Label printer
 

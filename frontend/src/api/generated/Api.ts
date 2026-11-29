@@ -91,6 +91,8 @@ import {
   RepairsTimelineResponse,
   ResetRepairHandoverParams,
   SearchCustomersParams,
+  SecuritySettings,
+  SecuritySettingsUpdate,
   SettingCreate,
   SettingResponse,
   SettingSingleResponse,
@@ -528,6 +530,41 @@ export class Api<
     this.request<PruefgeraetResponse[], any>({
       path: `/api/config/pruefgeraete`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetSecuritySettings
+   * @summary Get the limits for wrong PINs and failed password logins (admin only).
+   * @request GET:/api/config/security
+   */
+  getSecuritySettings = (params: RequestParams = {}) =>
+    this.request<SecuritySettings, any>({
+      path: `/api/config/security`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateSecuritySettings
+   * @summary Update the limits for wrong PINs and failed password logins (admin only).
+   * @request PUT:/api/config/security
+   */
+  updateSecuritySettings = (
+    body: SecuritySettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<SecuritySettings, void>({
+      path: `/api/config/security`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

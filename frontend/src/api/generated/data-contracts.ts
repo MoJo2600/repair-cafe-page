@@ -52,17 +52,19 @@ export interface AppConfigResponse {
 
 export interface AppConfigUpdate {
   /**
+   * Organisation display name
    * @maxLength 200
    * @default null
    */
   org_name?: string | null;
   /**
+   * Organisation website URL printed on the label
    * @maxLength 200
    * @default null
    */
   org_website?: string | null;
   /**
-   * Enable tracking of completed devices until customer pickup
+   * Whether completed devices can be tracked until customer pickup
    * @default null
    */
   repair_handover_enabled?: boolean | null;
@@ -363,14 +365,19 @@ export interface LabelPrinterSettings {
 
 export interface LabelPrinterSettingsUpdate {
   /**
+   * CUPS print server as host[:port]; empty uses the local CUPS socket
    * @maxLength 200
    * @default null
    * @pattern ^[A-Za-z0-9_.:\[\]-]*$
    */
   cups_server?: string | null;
-  /** @default null */
+  /**
+   * Show the print button and allow printing labels
+   * @default null
+   */
   enabled?: boolean | null;
   /**
+   * CUPS queue name (lpstat -p)
    * @maxLength 100
    * @default null
    * @pattern ^[A-Za-z0-9_.-]*$
@@ -1091,6 +1098,124 @@ export interface RepairsTimelinePoint {
 export interface RepairsTimelineResponse {
   /** @default [] */
   data?: RepairsTimelinePoint[];
+}
+
+export interface SecuritySettings {
+  /**
+   * Failed password logins per client IP within the window
+   * @min 3
+   * @max 200
+   * @default 10
+   */
+  login_max_failed_per_ip?: number;
+  /**
+   * Failed password logins per username within the window
+   * @min 3
+   * @max 50
+   * @default 5
+   */
+  login_max_failed_per_user?: number;
+  /**
+   * Window for the password login limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default 15
+   */
+  login_rate_window_minutes?: number;
+  /**
+   * Inactivity before a session with auto-lock switched on is locked (seconds)
+   * @min 15
+   * @max 3600
+   * @default 60
+   */
+  pin_idle_timeout_seconds?: number;
+  /**
+   * Wrong PINs across all sessions within the window before PIN unlock pauses
+   * @min 5
+   * @max 200
+   * @default 15
+   */
+  pin_max_failed_global?: number;
+  /**
+   * Wrong PINs per primary login account within the window
+   * @min 3
+   * @max 50
+   * @default 5
+   */
+  pin_max_failed_per_account?: number;
+  /**
+   * Wrong PINs per browser session before it is logged out
+   * @min 3
+   * @max 20
+   * @default 5
+   */
+  pin_max_failed_per_session?: number;
+  /**
+   * Window for the account and global PIN limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default 15
+   */
+  pin_rate_window_minutes?: number;
+}
+
+export interface SecuritySettingsUpdate {
+  /**
+   * Failed password logins per client IP within the window
+   * @min 3
+   * @max 200
+   * @default null
+   */
+  login_max_failed_per_ip?: number | null;
+  /**
+   * Failed password logins per username within the window
+   * @min 3
+   * @max 50
+   * @default null
+   */
+  login_max_failed_per_user?: number | null;
+  /**
+   * Window for the password login limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default null
+   */
+  login_rate_window_minutes?: number | null;
+  /**
+   * Inactivity before a session with auto-lock switched on is locked (seconds)
+   * @min 15
+   * @max 3600
+   * @default null
+   */
+  pin_idle_timeout_seconds?: number | null;
+  /**
+   * Wrong PINs across all sessions within the window before PIN unlock pauses
+   * @min 5
+   * @max 200
+   * @default null
+   */
+  pin_max_failed_global?: number | null;
+  /**
+   * Wrong PINs per primary login account within the window
+   * @min 3
+   * @max 50
+   * @default null
+   */
+  pin_max_failed_per_account?: number | null;
+  /**
+   * Wrong PINs per browser session before it is logged out
+   * @min 3
+   * @max 20
+   * @default null
+   */
+  pin_max_failed_per_session?: number | null;
+  /**
+   * Window for the account and global PIN limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default null
+   */
+  pin_rate_window_minutes?: number | null;
 }
 
 export interface SettingCreate {

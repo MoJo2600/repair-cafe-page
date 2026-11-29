@@ -8,6 +8,7 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
@@ -19,6 +20,7 @@ from app.schemas import (
     FeaturesResponse,
     LabelPrinterSettingsUpdate,
     PruefgeraetResponse,
+    SecuritySettingsUpdate,
 )
 from app.services import runtime_settings
 from app.services.label_service import label_printer_ready
@@ -280,6 +282,21 @@ def reset_celebration_sound():
 # ── Runtime settings (app_config table, see services/runtime_settings.py) ──
 
 
+def _settings_response(group: runtime_settings.SettingsGroup):
+    return json_response(runtime_settings.load(group).model_dump())
+
+
+def _update_settings(group: runtime_settings.SettingsGroup, update_model: type[BaseModel]):
+    """PUT handler body: validate, store the sent fields, return the whole group."""
+    body, err = parse_request(update_model)
+    if err:
+        return err
+    assert body is not None
+    runtime_settings.save(group, body)
+    db.session.commit()
+    return _settings_response(group)
+
+
 def _app_config_response() -> dict:
     general = runtime_settings.load(runtime_settings.GENERAL)
     return AppConfigResponse(
@@ -353,7 +370,7 @@ def get_label_printer_settings():
         schema:
           $ref: '#/definitions/LabelPrinterSettings'
     """
-    return json_response(runtime_settings.load(runtime_settings.LABEL_PRINTER).model_dump())
+    return _settings_response(runtime_settings.LABEL_PRINTER)
 
 
 @config_bp.route("/config/label-printer", methods=["PUT"])
@@ -379,15 +396,51 @@ def update_label_printer_settings():
       400:
         description: Invalid request body
     """
-    body, err = parse_request(LabelPrinterSettingsUpdate)
-    if err:
-        return err
-    assert body is not None
+    return _update_settings(runtime_settings.LABEL_PRINTER, LabelPrinterSettingsUpdate)
 
-    runtime_settings.save(runtime_settings.LABEL_PRINTER, body)
-    db.session.commit()
 
-    return json_response(runtime_settings.load(runtime_settings.LABEL_PRINTER).model_dump())
+@config_bp.route("/config/security", methods=["GET"])
+@admin_required
+def get_security_settings():
+    """
+    Get the limits for wrong PINs and failed password logins (admin only).
+    ---
+    operationId: getSecuritySettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current security settings
+        schema:
+          $ref: '#/definitions/SecuritySettings'
+    """
+    return _settings_response(runtime_settings.SECURITY)
+
+
+@config_bp.route("/config/security", methods=["PUT"])
+@admin_required
+def update_security_settings():
+    """
+    Update the limits for wrong PINs and failed password logins (admin only).
+    ---
+    operationId: updateSecuritySettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SecuritySettingsUpdate'
+    responses:
+      200:
+        description: Updated security settings
+        schema:
+          $ref: '#/definitions/SecuritySettings'
+      400:
+        description: Invalid request body or value out of range
+    """
+    return _update_settings(runtime_settings.SECURITY, SecuritySettingsUpdate)
 
 
 @config_bp.route("/config/features", methods=["GET"])

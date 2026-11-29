@@ -57,21 +57,7 @@ class BaseConfig:
         g.strip() for g in os.environ.get("OIDC_DENIED_GROUPS", "").split(",") if g.strip()
     ]
 
-    # PIN unlock limits (wrong PINs). Per session: the session is logged out on
-    # reaching the limit. Per account / global: counted within the rate window.
-    PIN_MAX_FAILED_PER_SESSION = int(os.environ.get("PIN_MAX_FAILED_PER_SESSION", "5"))
-    PIN_MAX_FAILED_PER_ACCOUNT = int(os.environ.get("PIN_MAX_FAILED_PER_ACCOUNT", "5"))
-    PIN_MAX_FAILED_GLOBAL = int(os.environ.get("PIN_MAX_FAILED_GLOBAL", "15"))
-    PIN_RATE_WINDOW_MINUTES = int(os.environ.get("PIN_RATE_WINDOW_MINUTES", "15"))
-
-    # Password login limits (failed attempts within the rate window). Checked
-    # per client IP and per username; kept in memory, so with several gunicorn
-    # workers each worker counts separately.
-    LOGIN_MAX_FAILED_PER_IP = int(os.environ.get("LOGIN_MAX_FAILED_PER_IP", "10"))
-    LOGIN_MAX_FAILED_PER_USER = int(os.environ.get("LOGIN_MAX_FAILED_PER_USER", "5"))
-    LOGIN_RATE_WINDOW_MINUTES = int(os.environ.get("LOGIN_RATE_WINDOW_MINUTES", "15"))
-
-    # Settings an admin changes at runtime (organisation, label printer, ...)
+    # Settings an admin changes at runtime (organisation, label printer, limits, ...)
     # live in the database: app/services/runtime_settings.py. Their former
     # environment variables only seed the database once.
 

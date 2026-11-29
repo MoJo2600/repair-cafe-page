@@ -35,12 +35,12 @@ from app.services import runtime_settings
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
-    IDLE_TIMEOUT,
     PinSessionRevoked,
     arm_pin_unlock_session,
     current_pin_session,
     end_browser_session,
     expire_pin_session_if_idle,
+    idle_timeout,
     lock_pin_session,
     pin_unlock_available,
     record_pin_activity,
@@ -218,7 +218,7 @@ def api_pin_session_status():
         locked=locked,
         pin_unlock_available=available,
         auto_lock_enabled=grant.auto_lock_enabled,
-        idle_timeout_seconds=int(IDLE_TIMEOUT.total_seconds()),
+        idle_timeout_seconds=int(idle_timeout().total_seconds()),
         user=(
             None
             if locked

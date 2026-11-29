@@ -11,9 +11,11 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    create_model,
     field_validator,
     model_validator,
 )
+from pydantic.fields import FieldInfo
 from pydantic.functional_serializers import PlainSerializer
 
 # Workshop installations use local mail domains (the generated admin is
@@ -612,6 +614,20 @@ class SettingResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+def settings_update_model(model: type[BaseModel], name: str) -> type[BaseModel]:
+    """Update schema for a settings group: every field optional (None = unchanged),
+    with the same limits and descriptions as the group model."""
+    fields: dict = {
+        field_name: (Optional[info.annotation], FieldInfo.merge_field_infos(info, default=None))
+        for field_name, info in model.model_fields.items()
+    }
+    return create_model(
+        name,
+        __doc__=f"Changes to {model.__name__}; omitted fields stay unchanged.",
+        **fields,
+    )
+
+
 class GeneralSettings(BaseModel):
     """Settings group "general": organisation and optional features."""
 
@@ -637,15 +653,7 @@ class AppConfigResponse(GeneralSettings):
     )
 
 
-class AppConfigUpdate(BaseModel):
-    """Changes to the general settings; omitted fields stay unchanged."""
-
-    org_name: Optional[str] = Field(None, max_length=200)
-    org_website: Optional[str] = Field(None, max_length=200)
-    repair_handover_enabled: Optional[bool] = Field(
-        None,
-        description="Enable tracking of completed devices until customer pickup",
-    )
+AppConfigUpdate = settings_update_model(GeneralSettings, "AppConfigUpdate")
 
 
 # Queue names and hosts are passed to `lp` as arguments; keep them free of
@@ -672,12 +680,56 @@ class LabelPrinterSettings(BaseModel):
     )
 
 
-class LabelPrinterSettingsUpdate(BaseModel):
-    """Changes to the label printer settings; omitted fields stay unchanged."""
+LabelPrinterSettingsUpdate = settings_update_model(
+    LabelPrinterSettings, "LabelPrinterSettingsUpdate"
+)
 
-    enabled: Optional[bool] = None
-    printer_name: Optional[str] = Field(None, max_length=100, pattern=_CUPS_QUEUE_PATTERN)
-    cups_server: Optional[str] = Field(None, max_length=200, pattern=_CUPS_SERVER_PATTERN)
+
+class SecuritySettings(BaseModel):
+    """Settings group "security": limits for wrong PINs and failed password logins.
+
+    The bounds keep an admin from switching the protection off or locking
+    everyone out by accident."""
+
+    pin_max_failed_per_session: int = Field(
+        5,
+        ge=3,
+        le=20,
+        description="Wrong PINs per browser session before it is logged out",
+    )
+    pin_max_failed_per_account: int = Field(
+        5,
+        ge=3,
+        le=50,
+        description="Wrong PINs per primary login account within the window",
+    )
+    pin_max_failed_global: int = Field(
+        15,
+        ge=5,
+        le=200,
+        description="Wrong PINs across all sessions within the window before PIN unlock pauses",
+    )
+    pin_rate_window_minutes: int = Field(
+        15, ge=1, le=1440, description="Window for the account and global PIN limits (minutes)"
+    )
+    pin_idle_timeout_seconds: int = Field(
+        60,
+        ge=15,
+        le=3600,
+        description="Inactivity before a session with auto-lock switched on is locked (seconds)",
+    )
+    login_max_failed_per_ip: int = Field(
+        10, ge=3, le=200, description="Failed password logins per client IP within the window"
+    )
+    login_max_failed_per_user: int = Field(
+        5, ge=3, le=50, description="Failed password logins per username within the window"
+    )
+    login_rate_window_minutes: int = Field(
+        15, ge=1, le=1440, description="Window for the password login limits (minutes)"
+    )
+
+
+SecuritySettingsUpdate = settings_update_model(SecuritySettings, "SecuritySettingsUpdate")
 
 
 class FeaturesResponse(BaseModel):

@@ -53,7 +53,7 @@ Every `/api` request passes two `before_request` hooks:
    - no session → **401** `Authentication required`
    - the session's PIN grant does not belong to the current user → **401**
      `Primary login required`
-   - session idle for more than 60 s inside the workshop network → **423**
+   - session idle longer than the auto-lock time (default 60 s) inside the workshop network → **423**
      `Session locked` (the frontend shows the PIN lock screen)
 
 Admin-only endpoints additionally use `@admin_required`. Request bodies are validated
@@ -81,7 +81,7 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | Module | Does |
 |---|---|
 | `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
-| `services/runtime_settings.py` | admin-editable settings groups (general, label printer) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
+| `services/runtime_settings.py` | admin-editable settings groups (general, label printer, security) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
 | `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |

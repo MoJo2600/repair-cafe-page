@@ -33,7 +33,9 @@ start the database is the only source.
   (`true`/`false` for booleans). `load(group)` parses with the model; missing or
   invalid rows fall back to the defaults.
 - `seed_from_environment()` (startup task) writes every missing row once, from the
-  mapped variable if set, else the default. No migration is needed for a new field.
+  mapped variable if set and valid, else the default. No migration is needed for a
+  new field. In `compose.yaml` pass seeding variables as `${VAR:-}` (no default), so
+  an unset variable stays unset.
 - Values are read per request; never cache them in `app.config` or at import/init
   time, so a change applies without a restart.
 - A feature is reported in `/config/features` only when it is switched on **and**
@@ -41,8 +43,9 @@ start the database is the only source.
 
 ## Adding a field to an existing group
 
-1. Add the field with a default to the group model and as `Optional[...] = None` to its
-   `...Update` model in `app/schemas.py`.
+1. Add the field with a default and its limits (`ge`/`le`, `max_length`, `pattern`) to
+   the group model in `app/schemas.py`. The `...Update` model is derived from it by
+   `settings_update_model()`, so the limits apply there too.
 2. Optionally map a seeding variable in the group's `env`.
 3. `python scripts/dump_openapi_spec.py`, then `pnpm generate-api` in `frontend/`.
 4. Add the input to the group's card under `frontend/src/components/settings/`.
@@ -50,13 +53,14 @@ start the database is the only source.
 
 ## Adding a new group
 
-1. Models `XyzSettings` and `XyzSettingsUpdate` in `app/schemas.py`; register both in
-   `init_swagger()` (`app/extensions.py`).
+1. Model `XyzSettings` in `app/schemas.py` and
+   `XyzSettingsUpdate = settings_update_model(XyzSettings, "XyzSettingsUpdate")`;
+   register both in `init_swagger()` (`app/extensions.py`).
 2. `XYZ = SettingsGroup("xyz", XyzSettings, env={...})` and add it to `GROUPS`.
-3. Routes in `app/api/config.py`, following `/config/label-printer`:
-   `GET` and `PUT /config/xyz`, both `@admin_required` unless non-admins need the
-   values, body `$ref: '#/definitions/XyzSettingsUpdate'`, `runtime_settings.save()`
-   then `db.session.commit()`.
+3. Routes in `app/api/config.py`, following `/config/security`: `GET` and
+   `PUT /config/xyz`, both `@admin_required` unless non-admins need the values, body
+   `$ref: '#/definitions/XyzSettingsUpdate'`; the bodies are
+   `_settings_response(XYZ)` and `_update_settings(XYZ, XyzSettingsUpdate)`.
 4. Consumers call `runtime_settings.load(runtime_settings.XYZ)` where they need it.
 5. Regenerate the API client, add a card component (see
    `LabelPrinterSettingsCard.vue`; call `configStore.clear()` after saving when it
@@ -67,7 +71,7 @@ start the database is the only source.
 ## Checklist
 
 - [ ] No new environment variable for a value admins could change at runtime
-- [ ] Model + Update model in `app/schemas.py`, registered in Swagger (new groups)
+- [ ] Model with limits + derived Update model in `app/schemas.py`, registered in Swagger (new groups)
 - [ ] Group in `runtime_settings.GROUPS`, seeding variable mapped if it replaces one
 - [ ] Values loaded per request, not at app init
 - [ ] OpenAPI spec and frontend client regenerated

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from app.extensions import db
 from app.models import PinUnlockFailure, PinUnlockSession, User
+from app.services import runtime_settings
 from app.services.pin_service import (
     PinError,
     hash_pin_code,
@@ -17,8 +18,8 @@ from app.services.pin_service import (
 )
 
 SESSION_KEY = "pin_unlock_session_id"
-IDLE_TIMEOUT = timedelta(seconds=60)
-# Short pause after every few wrong PINs; the hard limit is PIN_MAX_FAILED_PER_SESSION
+# Short pause after every few wrong PINs; the hard limit is the setting
+# security.pin_max_failed_per_session
 COOLDOWN_EVERY = 3
 COOLDOWN = timedelta(seconds=60)
 FAILURE_RETENTION = timedelta(hours=24)
@@ -82,12 +83,18 @@ def end_browser_session() -> None:
     flask_login.logout_user()
 
 
+def idle_timeout() -> timedelta:
+    """Inactivity after which a session with auto-lock switched on is locked."""
+    seconds = runtime_settings.load(runtime_settings.SECURITY).pin_idle_timeout_seconds
+    return timedelta(seconds=seconds)
+
+
 def expire_pin_session_if_idle(grant: PinUnlockSession) -> bool:
     if grant.is_locked:
         return True
     if not grant.auto_lock_enabled:
         return False
-    if grant.last_activity_at <= utc_now() - IDLE_TIMEOUT:
+    if grant.last_activity_at <= utc_now() - idle_timeout():
         grant.is_locked = True
         db.session.commit()
         return True
@@ -128,15 +135,15 @@ def record_pin_activity() -> bool:
 
 def _check_rate_limits(grant: PinUnlockSession, now: datetime) -> None:
     """Reject before looking at the PIN, so a lockout is not a PIN oracle."""
-    cfg = current_app.config
-    since = now - timedelta(minutes=cfg["PIN_RATE_WINDOW_MINUTES"])
+    cfg = runtime_settings.load(runtime_settings.SECURITY)
+    since = now - timedelta(minutes=cfg.pin_rate_window_minutes)
     recent = PinUnlockFailure.query.filter(PinUnlockFailure.created_at > since)
     global_count = recent.with_entities(func.count(PinUnlockFailure.id)).scalar()
-    if global_count >= cfg["PIN_MAX_FAILED_GLOBAL"]:
+    if global_count >= cfg.pin_max_failed_global:
         current_app.logger.warning(
             "PIN unlock paused globally: %d wrong PINs in %d min",
             global_count,
-            cfg["PIN_RATE_WINDOW_MINUTES"],
+            cfg.pin_rate_window_minutes,
         )
         raise PinError("PIN unlock is temporarily paused; please log in via SSO", 429)
     if grant.primary_user_id is not None:
@@ -145,12 +152,12 @@ def _check_rate_limits(grant: PinUnlockSession, now: datetime) -> None:
             .with_entities(func.count(PinUnlockFailure.id))
             .scalar()
         )
-        if account_count >= cfg["PIN_MAX_FAILED_PER_ACCOUNT"]:
+        if account_count >= cfg.pin_max_failed_per_account:
             current_app.logger.warning(
                 "PIN unlock blocked for account %s: %d wrong PINs in %d min",
                 grant.primary_user_id,
                 account_count,
-                cfg["PIN_RATE_WINDOW_MINUTES"],
+                cfg.pin_rate_window_minutes,
             )
             raise PinError("Too many attempts; try again later", 429)
 
@@ -167,7 +174,8 @@ def _record_failure(grant: PinUnlockSession, now: datetime) -> None:
         )
     )
     grant.failed_attempts += 1
-    if grant.failed_attempts >= current_app.config["PIN_MAX_FAILED_PER_SESSION"]:
+    max_failed = runtime_settings.load(runtime_settings.SECURITY).pin_max_failed_per_session
+    if grant.failed_attempts >= max_failed:
         current_app.logger.warning(
             "PIN session of account %s revoked after %d wrong PINs",
             grant.primary_user_id,

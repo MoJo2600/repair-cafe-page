@@ -30,6 +30,7 @@ from app.services.pin_service import (
     reconcile_pin_mode,
 )
 from app.services.pin_unlock_service import utc_now
+from app.services.runtime_settings import SECURITY, load
 
 
 def test_database_rejects_duplicate_pins(app, helper_user):
@@ -245,7 +246,7 @@ def test_global_limit_rejects_even_a_correct_pin(app, helper_client, helper_user
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.add_all(
         PinUnlockFailure(created_at=utc_now(), session_id=f"other-{n}", primary_user_id=None)
-        for n in range(app.config["PIN_MAX_FAILED_GLOBAL"])
+        for n in range(load(SECURITY).pin_max_failed_global)
     )
     db.session.commit()
     helper_client.post("/api/auth/pin-session/lock", json={})
@@ -258,7 +259,7 @@ def test_old_failures_do_not_count(app, helper_client, helper_user):
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.add_all(
         PinUnlockFailure(created_at=utc_now() - timedelta(minutes=16), session_id=f"old-{n}")
-        for n in range(app.config["PIN_MAX_FAILED_GLOBAL"])
+        for n in range(load(SECURITY).pin_max_failed_global)
     )
     db.session.commit()
     helper_client.post("/api/auth/pin-session/lock", json={})
