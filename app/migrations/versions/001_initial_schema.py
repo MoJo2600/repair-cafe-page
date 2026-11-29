@@ -167,9 +167,7 @@ def upgrade():
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_settings_category", "settings", ["category"])
-    op.create_unique_constraint(
-        "uq_settings_category_name", "settings", ["category", "name"]
-    )
+    op.create_unique_constraint("uq_settings_category_name", "settings", ["category", "name"])
 
     # Seed settings
     conn = op.get_bind()

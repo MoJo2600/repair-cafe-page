@@ -7,8 +7,10 @@ import PageHeader from '@/components/ui/PageHeader.vue'
 
 <template>
   <v-container fluid class="page-container">
-    <PageHeader title="Dashboard" subtitle="Diese Übersicht erscheint auch auf dem Sperrbildschirm" />
+    <PageHeader
+      title="Dashboard"
+      subtitle="Diese Übersicht erscheint auch auf dem Sperrbildschirm"
+    />
     <DashboardSummary />
   </v-container>
 </template>
-

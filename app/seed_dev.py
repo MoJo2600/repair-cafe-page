@@ -16,7 +16,6 @@ import os
 import secrets
 import sys
 from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
 
 app_dir = os.path.dirname(os.path.abspath(__file__))
 parent_dir = os.path.dirname(app_dir)
@@ -50,8 +49,8 @@ def _dt(days_ago=0, hour=10, minute=0):
 def seed(reset=False):
     from werkzeug.security import generate_password_hash
 
-    from app.extensions import db
     from app.api.attachments import cleanup_repair_attachments
+    from app.extensions import db
     from app.models import (
         Customer,
         Repair,
@@ -66,10 +65,7 @@ def seed(reset=False):
     with app.app_context():
         if reset:
             print("Resetting seeded data …")
-            repair_ids = [
-                repair_id
-                for (repair_id,) in db.session.query(Repair.id).all()
-            ]
+            repair_ids = [repair_id for (repair_id,) in db.session.query(Repair.id).all()]
             VdeTest.query.delete()
             RepairAttachment.query.delete()
             RepairLog.query.delete()
@@ -100,9 +96,7 @@ def seed(reset=False):
             pin_code_hash=hash_pin_code("111111"),
             created_at=_dt(30),
         )
-        db.session.query(User).filter_by(
-            username=admin.username
-        ).delete()  # ensure idempotent
+        db.session.query(User).filter_by(username=admin.username).delete()  # ensure idempotent
         hans = User(
             username="hans.mueller",
             vorname="Hans",
@@ -335,24 +329,6 @@ def seed(reset=False):
         print("    admin: 111111")
         print("    hans.mueller: 123456")
         print("    erika.schmidt: 222222")
-
-        # ------------------------------------------------------------------
-        # Disclaimer & Cancellation samples
-        # ------------------------------------------------------------------
-        import shutil
-
-        config_dir = Path(app.config["CONFIG_DIR"])
-        data_dir = Path(app.config["DATA_DIR"])
-        for sample_name, active_name in [
-            ("Disclaimer_sample.pdf", "disclaimer.pdf"),
-            ("Cancellation_sample.pdf", "cancellation.pdf"),
-        ]:
-            sample = config_dir / sample_name
-            dest = data_dir / active_name
-            if sample.exists() and not dest.exists():
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(sample, dest)
-                print(f"\n  {sample_name} copied to {dest}")
 
 
 # ---------------------------------------------------------------------------

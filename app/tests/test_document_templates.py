@@ -106,9 +106,7 @@ def test_helper_can_resolve_active_system_document(helper_client):
     assert data["role"] == "disclaimer"
     assert data["active_version"]["published_at"] is not None
 
-    assert (
-        helper_client.get("/api/document-templates/active/custom").status_code == 404
-    )
+    assert helper_client.get("/api/document-templates/active/custom").status_code == 404
 
 
 def test_draft_context_preview_renders_unsaved_repair_values(helper_client):
@@ -144,10 +142,13 @@ def test_document_types_are_fixed_and_versions_are_sanitized(client, helper_clie
     )
     assert denied.status_code == 403
 
-    assert helper_client.post(
-        "/api/document-templates",
-        json={"role": "custom", "title": "Zusatz", "html": "<p>Hallo</p>"},
-    ).status_code == 405
+    assert (
+        helper_client.post(
+            "/api/document-templates",
+            json={"role": "custom", "title": "Zusatz", "html": "<p>Hallo</p>"},
+        ).status_code
+        == 405
+    )
 
     admin = _admin(client)
     invalid = admin.post(
@@ -181,8 +182,7 @@ def test_document_types_are_fixed_and_versions_are_sanitized(client, helper_clie
     assert changed.status_code == 200
     assert changed.get_json()["data"]["title"] == "Übergabedokument"
     assert sorted(
-        template["role"]
-        for template in admin.get("/api/document-templates").get_json()["data"]
+        template["role"] for template in admin.get("/api/document-templates").get_json()["data"]
     ) == ["cancellation", "disclaimer"]
     assert admin.delete("/api/document-templates/1").status_code == 405
 
@@ -338,9 +338,7 @@ def test_repair_creation_rolls_back_database_and_file_on_pdf_failure(
 
 def test_cancellation_uses_pinned_version_and_unified_attachment(helper_client):
     repair_type = _repair_type()
-    repair = helper_client.post(
-        "/api/repairs", json=_repair_payload(repair_type.id)
-    ).get_json()
+    repair = helper_client.post("/api/repairs", json=_repair_payload(repair_type.id)).get_json()
     template = _system_template("cancellation")
     response = helper_client.post(
         f"/api/repairs/{repair['id']}/cancellation",
@@ -354,39 +352,19 @@ def test_cancellation_uses_pinned_version_and_unified_attachment(helper_client):
         repair_id=repair["id"], attachment_type="cancellation"
     ).one()
     assert attachment.template_version_id == template.active_version_id
-    assert Path(helper_client.application.config["DATA_DIR"], "attachments", str(repair["id"]), attachment.stored_filename).exists()
-
-
-def test_legacy_pdf_directories_are_not_runtime_storage(helper_client, app):
-    repair_type = _repair_type()
-    repair_id = helper_client.post(
-        "/api/repairs", json=_repair_payload(repair_type.id)
-    ).get_json()["id"]
-    assert "SIGNED_PDF_STORAGE_PATH" not in app.config
-    assert "SIGNED_CANCELLATION_STORAGE_PATH" not in app.config
-    legacy_paths = []
-    for directory in ("signed_disclaimers", "signed_cancellations"):
-        legacy_dir = Path(app.config["DATA_DIR"]) / directory
-        legacy_dir.mkdir(parents=True, exist_ok=True)
-        legacy_pdf = legacy_dir / f"{repair_id}.pdf"
-        legacy_pdf.write_bytes(b"%PDF-1.4\nlegacy\n%%EOF")
-        legacy_paths.append(legacy_pdf)
-
-    assert helper_client.get(
-        f"/api/repairs/{repair_id}/disclaimer"
-    ).status_code == 404
-    assert helper_client.get(
-        f"/api/repairs/{repair_id}/cancellation"
-    ).status_code == 404
-    assert all(path.exists() for path in legacy_paths)
-    assert RepairAttachment.query.filter_by(repair_id=repair_id).count() == 0
+    assert Path(
+        helper_client.application.config["DATA_DIR"],
+        "attachments",
+        str(repair["id"]),
+        attachment.stored_filename,
+    ).exists()
 
 
 def test_legacy_pdf_upload_endpoints_store_unified_attachments(helper_client):
     repair_type = _repair_type()
-    repair_id = helper_client.post(
-        "/api/repairs", json=_repair_payload(repair_type.id)
-    ).get_json()["id"]
+    repair_id = helper_client.post("/api/repairs", json=_repair_payload(repair_type.id)).get_json()[
+        "id"
+    ]
     pdf = b"%PDF-1.4\nuploaded\n%%EOF"
 
     disclaimer = helper_client.post(
@@ -402,7 +380,6 @@ def test_legacy_pdf_upload_endpoints_store_unified_attachments(helper_client):
     assert disclaimer.status_code == 200
     assert cancellation.status_code == 201
     types = {
-        item.attachment_type
-        for item in RepairAttachment.query.filter_by(repair_id=repair_id).all()
+        item.attachment_type for item in RepairAttachment.query.filter_by(repair_id=repair_id).all()
     }
     assert types == {"disclaimer", "cancellation"}

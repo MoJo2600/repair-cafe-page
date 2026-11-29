@@ -36,24 +36,9 @@ The `MYSQL_*` values create the database and user on the first start of an empty
 | `FLASK_ENV` | `prod` (compose: `production`) | `development`/`dev` enables debug mode and a random secret key if none is set |
 | `PUBLIC_URL` | empty | URL as seen by the browser, without trailing slash. Required for SSO |
 | `SESSION_COOKIE_SECURE` | `true` in production, `false` in development | `true` for HTTPS. Over plain HTTP set `false` (compose default), or the session cookie is never sent back |
-| `DATA_DIR` | `<repo>/data` (container: `/data`) | persistent attachments, uploaded templates and other files |
-| `CONFIG_DIR` | `<repo>/config` (container: `/config`) | bundled sample PDF templates |
+| `DATA_DIR` | `<repo>/data` (container: `/data`) | persistent attachments, logo, celebration sound |
 | `CORS_ORIGINS` | empty | comma-separated exact origins for a separately hosted frontend. Not needed with the nginx / Vite proxy; not forwarded by `compose.yaml` |
-| `START_SCHEDULER` | unset | `1` starts the background scheduler (monthly e-mail export) |
 | `CREATE_TABLES_ON_STARTUP` | unset | `1` runs `db.create_all()` on start. Not needed; migrations create the schema |
-
-### Legacy signed-document migration
-
-Before Gunicorn starts, `app/migrate_legacy_documents.py` copies existing PDFs
-from `DATA_DIR/signed_disclaimers` and `DATA_DIR/signed_cancellations` into the
-unified attachment store and creates or repairs the corresponding database rows.
-The operation is idempotent, byte-verified and leaves the source PDFs untouched.
-
-For this one-time migration, `SIGNED_PDF_STORAGE_PATH` and
-`SIGNED_CANCELLATION_STORAGE_PATH` can override the default legacy source
-directories. They are not Flask runtime configuration and are not used for new
-documents. After verifying the migration and backing up the retained originals,
-the old directories can be archived or removed.
 
 ## Login (OIDC / SSO)
 
@@ -101,24 +86,3 @@ Setup: [CUPS_NETWORK_SETUP.md](CUPS_NETWORK_SETUP.md).
 | `LABEL_PRINTER_ENABLED` | `false` | shows the print button and enables `POST /api/repairs/<id>/print-label` |
 | `LABEL_PRINTER_NAME` | `SLP650` | CUPS queue name on the host (`lpstat -p`) |
 | `CUPS_SERVER` | unset | read by `lp` itself: send jobs directly to a CUPS server on the LAN (e.g. `192.168.178.223:631`) instead of the host socket |
-
-## E-mail export (Mailtrap)
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `EMAIL_ENABLED` | `false` | enables `GET /api/mailexport` and the scheduled export |
-| `MAIL_TOKEN` | — | Mailtrap API token |
-| `MAIL_SENDER` | — | verified sender address |
-| `MAIL_SENDER_NAME` | `RepairCafe` | sender name |
-| `EXPORT_MAIL_RECEIVER` | — | recipient of the export |
-| `ZIP_PASSWORD` | `password` | password of the ZIP attachment — always set it when e-mail is enabled |
-
-## Logging (Grafana Loki)
-
-Optional. Enabled when all three are set.
-
-| Variable | Purpose |
-|---|---|
-| `GCLOUD_HOSTED_LOGS_ID` | Loki user ID |
-| `GCLOUD_PROM_API_KEY` | API key |
-| `GCLOUD_HOSTED_LOGS_URL` | Loki push URL without scheme |

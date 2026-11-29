@@ -31,7 +31,7 @@ starts the frontend and backend. For safety, reset is refused unless
 `MYSQL_DATABASE` ends in `_dev`. It resets the database only; files below
 `DATA_DIR/attachments` are retained.
 
-Without the Dev Container you need Docker, Python 3.12 with
+Without the Dev Container you need Docker, Python 3.12 or newer with
 `pip install -r app/requirements.txt`, and Node with pnpm. The script then starts
 MariaDB from `.devcontainer/docker-compose.yml` and connects to `127.0.0.1:3306`.
 
@@ -45,7 +45,7 @@ or open `repaircafe.code-workspace` and run **Tasks: Run Build Task**
 (`Ctrl+Shift+B` → **Full Stack: Start All**).
 
 The script starts (or reuses) the MariaDB container, waits for it, creates the
-database if needed, applies pending migrations, and starts:
+database if needed, applies pending migrations, runs the startup tasks, and starts:
 
 | Service | URL |
 |---|---|
@@ -94,14 +94,17 @@ cd app
 export MYSQL_DATABASE=repaircafepage_dev FLASK_ENV=development
 python run_migrations.py
 python seed_dev.py            # --reset deletes the development data first
+python run_startup_tasks.py   # admin, built-in document templates, PIN mode check
 ```
 
 ## Backend
 
 ```
 app/
-├── __init__.py        app factory: config, extensions, blueprints, auth guard, admin bootstrap
-├── run.py             creates the app (entry for flask run); optional scheduler
+├── __init__.py        app factory: config, extensions, blueprints, auth guard, error handlers
+├── startup.py         startup tasks: admin bootstrap, document templates, PIN mode check
+├── run_migrations.py, run_startup_tasks.py   run before the server (entrypoint, dev-start.sh)
+├── run.py             creates the app (entry for flask run and wsgi.py)
 ├── config.py          configuration from environment variables
 ├── extensions.py      db, login manager, CORS, Swagger (registers schema definitions)
 ├── models.py          SQLAlchemy models
@@ -111,10 +114,8 @@ app/
 ├── api/               JSON API blueprints (repairs, logs, attachments, VDE tests,
 │                      customers, users, settings, config, health)
 ├── auth/              login, OIDC, PIN session routes, decorators, CSRF check
-├── web/routes.py      statistics, XLSX export, e-mail export
+├── web/routes.py      XLSX export
 ├── services/          PDFs, VDE protocol, labels, e-mail, export, PINs, rate limits
-├── tasks/             APScheduler job (e-mail export)
-├── imports/           PDF signer, Loki logger
 ├── migrations/        Alembic environment and versions/
 ├── tests/             pytest suite
 ├── seed_dev.py        development test data
@@ -142,6 +143,22 @@ PIN_TEST_DATABASE_URL=mysql+pymysql://user:password@host/pin_tests \
 Never point them at real data, and don't run two of these test processes against the
 same database at once.
 
+### Dependencies
+
+`app/requirements.in` lists the direct dependencies; `app/requirements.txt` is
+generated from it with every version pinned, so Docker, CI and the Dev Container
+install the same packages. To add a package or update the pins, edit
+`requirements.in` and regenerate with the production Python version:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/app:/src" -w /src \
+  python:3.15-slim sh -c 'pip install -q --user pip-tools && \
+  /tmp/.local/bin/pip-compile --upgrade --strip-extras --no-emit-index-url \
+  --output-file=requirements.txt requirements.in'
+```
+
+Drop `--upgrade` to keep the existing pins and only add new packages.
+
 ### Migrations
 
 Migrations live in `app/migrations/versions/` as `NNN_description.py` with
@@ -164,7 +181,11 @@ every backend start, so they must be safe to run against existing data.
    `app/extensions.py`.
 2. The route in a blueprint under `app/api/`. Validate the body with
    `@validate_request(Schema)`, protect admin routes with `@admin_required`. Everything
-   under `/api` requires login unless marked `@public_endpoint`.
+   under `/api` requires login unless marked `@public_endpoint`. Answer with
+   `json_response()` / `error_response()` (`app/api/responses.py`); don't wrap the view
+   in `try/except Exception`, the central error handler rolls back, logs and returns 500.
+   Business rules go into a service under `app/services/` (see `repair_service.py`):
+   it changes the session and raises an error for rule violations, the view commits.
 3. Document it in the docstring (Swagger 2.0 YAML after `---`) with an `operationId`,
    and `$ref: '#/definitions/...'` for bodies and responses.
 4. Regenerate the spec and the frontend client (see [API.md](API.md#generated-client)).
@@ -177,6 +198,7 @@ cd frontend
 pnpm dev           # Vite dev server on 5173 (dev-start.sh runs this)
 pnpm build         # production build → frontend/dist/
 pnpm type-check    # vue-tsc
+pnpm test          # Vitest (src/**/*.test.ts, happy-dom)
 pnpm lint          # eslint --fix
 pnpm format        # prettier
 pnpm generate-api  # regenerate src/api/generated/ from openapi.json
@@ -187,7 +209,7 @@ frontend/src/
 ├── api/           client.ts (the generated client + session handling), generated/, documents.ts
 ├── components/    feature components (dialogs, cards, timeline, …)
 │   └── ui/        shared building blocks from the style guide (StatusChip, PersonLabel, …)
-├── composables/   useRepairDetail, usePinSession, useCameraStream, useToast, …
+├── composables/   useRepairDetail, usePinSession, usePrintLabel, useQrScanner, useCustomerSearch, …
 ├── domain/        repair status rules and categories
 ├── plugins/       Vuetify theme
 ├── router/        routes and the login / PIN-lock guard
@@ -205,26 +227,53 @@ Conventions:
 - UI follows [STYLEGUIDE.md](STYLEGUIDE.md) and uses the components in
   `components/ui/`. ESLint enforces part of it. Admins can see all building blocks at
   `/styleguide`.
-- Repair state shared between pages lives in the repair store
+- Repair state shared between pages lives in the repair store, feature flags and
+  dropdown values in the config store
   ([`stores/README.md`](../frontend/src/stores/README.md)).
+- Confirmations before deleting or replacing something use `ConfirmDialog`, other
+  dialogs `ResponsiveDialog`.
+- Icons are SVGs from `@mdi/js`, written as usual (`icon="mdi-plus"`). Only icons
+  listed in `src/plugins/icons.ts` are bundled: add a new one there (import + entry);
+  `icons.test.ts` fails for any `mdi-...` name that is missing. Browse names at
+  https://pictogrammers.com/library/mdi/.
+- Tests sit next to the code as `*.test.ts`. They mock `@/api/client` (and
+  `vue-router` where needed) and run stores and composables directly, without
+  mounting components.
 
 ## CI
 
-Every push to `main` and every pull request runs (`.github/workflows/ci.yml`):
+Every push to `main` and every pull request runs (`.github/workflows/ci.yml`), on the
+same Python and Node versions as the Docker images:
 
 | Job | Checks |
 |---|---|
-| backend | `pytest app/tests`; `frontend/openapi.json` matches `scripts/dump_openapi_spec.py` |
-| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; eslint; `pnpm build` |
+| backend | black and isort (`pyproject.toml`); `pytest app/tests`; `frontend/openapi.json` matches `scripts/dump_openapi_spec.py` |
+| frontend | `src/api/generated` matches `pnpm generate-api`; `pnpm type-check`; `pnpm test`; eslint; `pnpm format:check` (Prettier); `pnpm build` |
 | audit-backend / audit-frontend | `pip-audit`, `pnpm audit --prod` for known vulnerabilities |
 
 Before pushing:
 
 ```bash
+black app scripts wsgi.py && isort app scripts wsgi.py
 python -m pytest app/tests
 python scripts/dump_openapi_spec.py && (cd frontend && pnpm generate-api)
-(cd frontend && pnpm type-check && pnpm exec eslint src --quiet)
+(cd frontend && pnpm type-check && pnpm test && pnpm exec eslint src --quiet && pnpm format:check)
 ```
+
+### Formatting and linting in VS Code
+
+The backend is formatted with black and isort (settings in `pyproject.toml`, versions
+pinned in `app/requirements-dev.txt` together with pytest; install with
+`pip install -r app/requirements-dev.txt`). VS Code runs both on save through the
+black and isort extensions, CI checks them.
+
+The frontend has one set of rules: Prettier formats (`frontend/.prettierrc`), ESLint
+checks (`frontend/eslint.config.js`, with formatting rules left to Prettier). VS Code
+uses the same rules through `.vscode/settings.json` and `repaircafe.code-workspace`:
+Prettier formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save and ESLint applies its fixes,
+so saving gives the same result as `pnpm format` and `pnpm lint`. This needs the
+extensions in `.vscode/extensions.json` (Vue, ESLint, Prettier, EditorConfig). Generated
+files (`src/api/generated`, `openapi.json`) are excluded in `frontend/.prettierignore`.
 
 ## Releases
 
@@ -232,7 +281,10 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 (`feat:`, `fix:`, `chore:`, …). On `main`, Release Please keeps a release PR open that
 bumps `VERSION`, `frontend/package.json` and `CHANGELOG.md`. Merging it tags the
 release and publishes multi-arch images to GHCR as `:<version>` and `:latest`. Every
-push to `main` also publishes `:dev` images. Dependabot opens dependency updates.
+push to `main` also publishes `:dev` images. Dependabot opens dependency updates weekly
+(`.github/dependabot.yml`): per ecosystem one PR for minor and patch updates and one for
+major updates. When it bumps the Python or Node base image, update `python-version` /
+`node-version` in `.github/workflows/ci.yml` in the same PR.
 
 ## AI assistant context
 

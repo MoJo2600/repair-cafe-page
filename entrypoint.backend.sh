@@ -4,8 +4,8 @@ set -e
 echo "==> Running database migrations..."
 python /srv/app/run_migrations.py
 
-echo "==> Migrating legacy signed documents..."
-python /srv/app/migrate_legacy_documents.py
+echo "==> Running startup tasks..."
+python /srv/app/run_startup_tasks.py
 
 echo "==> Starting Gunicorn..."
 exec gunicorn \

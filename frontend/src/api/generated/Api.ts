@@ -46,7 +46,6 @@ import {
   GetRepairCancellationParams,
   GetRepairDisclaimerParams,
   GetRepairLogParams,
-  GetStatDataParams,
   GetUserParams,
   GetVdeTestParams,
   GetVdeTestPdfParams,
@@ -101,9 +100,7 @@ import {
   UpdateRepairParams,
   UpdateSettingParams,
   UpdateUserParams,
-  UploadCancellationTemplatePayload,
   UploadCelebrationSoundPayload,
-  UploadDisclaimerTemplatePayload,
   UploadLogoPayload,
   UploadRepairAttachmentsParams,
   UploadRepairAttachmentsPayload,
@@ -379,40 +376,6 @@ export class Api<
    * No description
    *
    * @tags Configuration
-   * @name GetCancellationTemplate
-   * @summary Serve the active cancellation PDF template for inline display.
-   * @request GET:/api/config/cancellation
-   */
-  getCancellationTemplate = (params: RequestParams = {}) =>
-    this.request<void, void>({
-      path: `/api/config/cancellation`,
-      method: "GET",
-      ...params,
-    });
-  /**
-   * @description The PDF must contain AcroForm fields named 'date' and 'signature'.<br/>Takes effect immediately without a server restart.<br/>
-   *
-   * @tags Configuration
-   * @name UploadCancellationTemplate
-   * @summary Upload and activate a new cancellation PDF template (admin only).
-   * @request POST:/api/config/cancellation
-   */
-  uploadCancellationTemplate = (
-    data: UploadCancellationTemplatePayload,
-    params: RequestParams = {},
-  ) =>
-    this.request<APIResponse, void>({
-      path: `/api/config/cancellation`,
-      method: "POST",
-      body: data,
-      type: ContentType.FormData,
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags Configuration
    * @name ResetCelebrationSound
    * @summary Remove the custom celebration sound and go back to the bundled fanfare (admin only).
    * @request DELETE:/api/config/celebration-sound
@@ -452,40 +415,6 @@ export class Api<
   ) =>
     this.request<APIResponse, void>({
       path: `/api/config/celebration-sound`,
-      method: "POST",
-      body: data,
-      type: ContentType.FormData,
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags Configuration
-   * @name GetDisclaimerTemplate
-   * @summary Serve the active disclaimer PDF template for inline display.
-   * @request GET:/api/config/disclaimer
-   */
-  getDisclaimerTemplate = (params: RequestParams = {}) =>
-    this.request<void, void>({
-      path: `/api/config/disclaimer`,
-      method: "GET",
-      ...params,
-    });
-  /**
-   * @description The PDF must contain AcroForm fields named 'date' and 'signature'.<br/>Takes effect immediately without a server restart.<br/>
-   *
-   * @tags Configuration
-   * @name UploadDisclaimerTemplate
-   * @summary Upload and activate a new disclaimer PDF template (admin only).
-   * @request POST:/api/config/disclaimer
-   */
-  uploadDisclaimerTemplate = (
-    data: UploadDisclaimerTemplatePayload,
-    params: RequestParams = {},
-  ) =>
-    this.request<APIResponse, void>({
-      path: `/api/config/disclaimer`,
       method: "POST",
       body: data,
       type: ContentType.FormData,
@@ -1445,20 +1374,6 @@ export class Api<
       body: body,
       type: ContentType.Json,
       format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags Data
-   * @name GetStatData
-   * @summary Get statistics data for charts
-   * @request GET:/api/stat-data/{type}
-   */
-  getStatData = ({ type }: GetStatDataParams, params: RequestParams = {}) =>
-    this.request<void, any>({
-      path: `/api/stat-data/${type}`,
-      method: "GET",
       ...params,
     });
   /**

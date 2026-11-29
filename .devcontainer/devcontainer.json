@@ -21,12 +21,12 @@
 			"ms-python.vscode-pylance",
 			"njpwerner.autodocstring",
 			// TypeScript/Node Essentials
-			"dbaeumer.vscode-eslint",
 			"esbenp.prettier-vscode",
 			"ms-vscode.vscode-typescript-next"
 		],
 		"vscode": {
 			"extensions": [
+				"dbaeumer.vscode-eslint",
 				"Vue.volar",
 				"mtxr.sqltools-driver-mysql",
 				"esbenp.prettier-vscode"

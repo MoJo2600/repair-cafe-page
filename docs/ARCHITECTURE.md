@@ -26,9 +26,17 @@ serves no HTML pages.
 ## Backend
 
 Flask app factory in `app/__init__.py`. On creation it loads the configuration,
-initializes SQLAlchemy, Flask-Login, Swagger and the OIDC client, attaches the PDF and
-label services, registers the blueprints (all under `/api`), and then ensures an admin
-exists and the PIN mode matches the database.
+initializes SQLAlchemy, Flask-Login, Swagger and the OIDC client, attaches the label
+service and registers the blueprints (all under `/api`) and the error handlers. It does
+not write to the database.
+
+On every container start, `entrypoint.backend.sh` runs, before Gunicorn:
+
+1. `run_migrations.py` — Alembic upgrade to head.
+2. `run_startup_tasks.py` (`app/startup.py`) — creates an admin with a generated
+   password if none exists, creates the built-in document templates, and checks that the
+   PIN mode in the database matches `PIN_MODE`. An unacknowledged PIN mode change stops
+   the start.
 
 Production runs `wsgi.py` in Gunicorn with **one worker and four threads**. The login
 rate limiter keeps its counters in that worker's memory.
@@ -52,6 +60,13 @@ Admin-only endpoints additionally use `@admin_required`. Request bodies are vali
 with `@validate_request(PydanticSchema)`; validation errors return 400 with
 `{reply: "error", error, details}`.
 
+Views build responses with `json_response()` / `error_response()` from
+`app/api/responses.py` and do not catch unexpected exceptions themselves. Central
+handlers in `app/__init__.py` turn every error under `/api` into
+`{reply: "error", error}`: HTTP errors keep their status (e.g. 404 from `get_or_404`),
+any other exception rolls back the session, is logged with its traceback and answers
+500.
+
 All responses get `Cache-Control: no-store`.
 
 ### Authentication
@@ -65,15 +80,15 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 
 | Module | Does |
 |---|---|
+| `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
+| `services/app_config_service.py` | organisation settings from `app_config` (name, website, app URL, handover switch) |
+| `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
-| `services/pdf_service.py` + `imports/pdfsigner.py` | compatibility support for uploaded AcroForm PDF templates |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |
-| `services/export_service.py`, `web/routes.py` | XLSX export, CSV for the e-mail export |
-| `services/email_service.py` | sends the export as password-protected ZIP via Mailtrap |
+| `services/export_service.py`, `web/routes.py` | XLSX export (`GET /api/export`) |
 | `services/pin_service.py`, `pin_unlock_service.py` | PIN hashing, PIN mode, lock / unlock, limits |
 | `services/login_rate_limit.py` | password login limits |
-| `tasks/scheduler.py` | APScheduler job for the monthly e-mail export (only with `START_SCHEDULER=1`) |
 
 ## Data model
 
@@ -112,16 +127,12 @@ Everything that is not in the database lives under `DATA_DIR` (`/data`):
 | Path | Contents |
 |---|---|
 | `attachments/<repair_id>/` | device photos, log photos, generated/uploaded customer PDFs, other files |
-| `disclaimer.pdf`, `cancellation.pdf` | uploaded templates (otherwise the samples from `CONFIG_DIR` are used) |
 | `logo.png` | uploaded logo (otherwise `app/static/logo.jpg`) |
 | `celebration.mp3` | uploaded celebration sound (otherwise `app/static/fanfare.mp3`) |
 
-Customer PDFs are stored as `RepairAttachment` rows below
-`attachments/<repair_id>/`. On backend startup, the legacy migration command
-non-destructively copies any remaining `signed_disclaimers/<id>.pdf` and
-`signed_cancellations/<id>.pdf` files into that store and creates or repairs the
-database rows. The source files are retained; they are not read by the running
-application. Deleting a repair removes only its unified attachment directory.
+Customer PDFs (signed disclaimers and cancellations) are stored as `RepairAttachment`
+rows below `attachments/<repair_id>/`; their templates are versioned HTML in the
+database (`document_templates`). Deleting a repair removes its attachment directory.
 
 ## Repair status model
 
@@ -140,7 +151,7 @@ Allowed transitions:
 |---|---|
 | Offen | In Bearbeitung |
 | In Bearbeitung | Offen, Repariert, Nicht Repariert |
-| Repariert | Offen, In Bearbeitung, Nicht Repariert |
+| Repariert | Offen, In Bearbeitung |
 | Nicht Repariert | Offen, In Bearbeitung |
 
 Rules enforced by `PUT /api/repairs/<id>`:
@@ -163,10 +174,13 @@ The feature is disabled by default and can be enabled by administrators under
 honor the setting. When enabled, the dashboard and PIN lock screen also show the
 anonymous repair IDs and categories of devices ready for pickup.
 
-The rules exist twice and must stay in sync: `app/schemas.py`
-(`VALID_REPAIR_STATUSES`, `VALID_STATUS_DETAILS`), `app/api/repairs.py`
-(`STATUS_TRANSITIONS`) and `frontend/src/domain/repairStatus.ts`. To add a detail value,
-change all three and add tests.
+The rules live in `app/domain/repair_status.py` (statuses, details, transitions, closed
+statuses); the schemas, the repair API and the dashboard use only that module. The status
+values reach the frontend as an enum in the OpenAPI spec, so the generated client types
+`status` as a union. The frontend keeps its copy of details and transitions in
+`frontend/src/domain/repairStatus.ts`. To change a rule, change both files;
+`app/tests/test_repair_status_rules.py` and `frontend/src/domain/repairStatus.test.ts`
+check the same full table.
 
 ## Frontend
 
@@ -194,7 +208,8 @@ repair after login.
 State:
 
 - `authStore` — current user, PIN session, lock state.
-- `repairStore` — the repair list, refreshed every 10 s, plus the status actions
+- `repairStore` — the active repairs (`GET /api/list?active=true`), refreshed every 10 s
+  while the tab is visible, plus the status actions
   ([`stores/README.md`](../frontend/src/stores/README.md)).
 - `usePinSession()` — idle lock, activity heartbeats and cross-tab sync
   (BroadcastChannel).

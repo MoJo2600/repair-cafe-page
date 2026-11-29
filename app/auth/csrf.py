@@ -20,8 +20,7 @@ def same_origin_request() -> bool:
         if current_app.config.get("PUBLIC_URL"):
             allowed.append(urlsplit(current_app.config["PUBLIC_URL"]))
         if not any(
-            (source.scheme, source.netloc) == (target.scheme, target.netloc)
-            for target in allowed
+            (source.scheme, source.netloc) == (target.scheme, target.netloc) for target in allowed
         ):
             request_origin = urlsplit(request.host_url)
             development_proxy = (

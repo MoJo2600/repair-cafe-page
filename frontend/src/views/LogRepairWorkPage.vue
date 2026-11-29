@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { api } from '@/api/client'
 import { attachmentUrl } from '@/api/documents'
-import type { VdeTestCreate } from '@/api/types'
 import { onMounted, ref, shallowRef, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -10,9 +9,15 @@ import {
   getRepairStatusColor,
   getRepairStatusDetailOptions,
   getRepairStatusIcon,
+  isClosedRepairStatus,
   normalizeRepairStatus,
 } from '@/domain/repairStatus'
 import { useUserStore } from '@/stores/userStore'
+import { useConfigStore } from '@/stores/configStore'
+import { usePrintLabel } from '@/composables/usePrintLabel'
+import { useRepairHandover } from '@/composables/useRepairHandover'
+import { toVdeTestCreate } from '@/domain/vdeTest'
+import { downloadBlob } from '@/utils/files'
 import { useRepairDetail } from '@/composables/useRepairDetail'
 import { useRepairStatusTransition } from '@/composables/useRepairStatusTransition'
 import { useToast } from '@/composables/useToast'
@@ -29,6 +34,9 @@ import RepairCompletionDialog from '@/components/RepairCompletionDialog.vue'
 import RepairNotRepairableDialog from '@/components/RepairNotRepairableDialog.vue'
 import AbbruchSignatureDialog from '@/components/AbbruchSignatureDialog.vue'
 import VdeTestDialog, { type VdeFormData } from '@/components/VdeTestDialog.vue'
+import RepairStatusPanel from '@/components/repair-work/RepairStatusPanel.vue'
+import RepairMobileActionBar from '@/components/repair-work/RepairMobileActionBar.vue'
+import type { QuickAction } from '@/components/repair-work/types'
 
 const router = useRouter()
 const route = useRoute()
@@ -89,8 +97,9 @@ watch(selectedRepairStatus, (newStatus) => {
 
 // ── Data that does not depend on the opened repair ────────────────────────────
 const pruefgeraete = ref<PruefgeraetResponse[]>([])
-const labelPrinterEnabled = shallowRef(false)
-const repairHandoverEnabled = shallowRef(false)
+const configStore = useConfigStore()
+const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
+const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 
 onMounted(() => {
   void Promise.all([
@@ -99,19 +108,11 @@ onMounted(() => {
       .then((devices) => {
         pruefgeraete.value = devices
       })
-      .catch((err) =>
-        toast.error(errorMessage(err, 'Prüfgeräte konnten nicht geladen werden'))
-      ),
+      .catch((err) => toast.error(errorMessage(err, 'Prüfgeräte konnten nicht geladen werden'))),
     userStore.loaded ? Promise.resolve() : userStore.fetchUsers(),
-    api
-      .getFeatures()
-      .then((f) => {
-        labelPrinterEnabled.value = f.label_printer ?? false
-        repairHandoverEnabled.value = f.repair_handover ?? false
-      })
-      .catch((err) =>
-        toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))
-      ),
+    configStore
+      .loadFeatures()
+      .catch((err) => toast.error(errorMessage(err, 'Funktionen konnten nicht geladen werden'))),
   ])
 })
 
@@ -150,6 +151,12 @@ function openVdeDialogForCloseFlow(preFilledPruferUserId?: number | null) {
   vdeDialog.value = true
 }
 
+function returnToRepairCompletion() {
+  if (vdeDialogMode.value === 'close') {
+    completionDialog.value = true
+  }
+}
+
 // ── Status transitions ────────────────────────────────────────────────────────
 const {
   savingStatus,
@@ -160,7 +167,8 @@ const {
   notRepairableDialog,
   abbruchSignatureDialog,
   bestNextStatus,
-  otherNextStatuses,
+  forwardNextStatuses,
+  backwardNextStatuses,
   handleCloseRepair,
   closeRepair,
   confirmTransitionWithReparateur,
@@ -201,51 +209,20 @@ function onLogsChanged() {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
-const printingLabel = shallowRef(false)
+const { printLabel: printRepairLabel, printing: printingLabel } = usePrintLabel()
+
+function printLabel() {
+  if (repair.value) void printRepairLabel(repair.value.id)
+}
 const savingVde = shallowRef(false)
-const savingHandover = shallowRef(false)
+const { savingHandover, toggleHandover } = useRepairHandover(repair, reloadLogs)
 const visibleThreadEntries = computed(() =>
   repairHandoverEnabled.value
     ? threadEntries.value
     : threadEntries.value.filter((entry) => entry.type !== 'handover_change')
 )
 
-async function toggleHandover() {
-  if (!repair.value) return
-  savingHandover.value = true
-  const resetting = Boolean(repair.value.handed_over_at)
-  try {
-    const response = resetting
-      ? await api.resetRepairHandover({ id: repair.value.id })
-      : await api.recordRepairHandover({ id: repair.value.id })
-    repair.value = response.data
-    await reloadLogs()
-    toast.success(
-      resetting
-        ? 'Gerät ist wieder zur Abholung bereit'
-        : 'Ausgabe an den Kunden wurde protokolliert'
-    )
-  } catch (err) {
-    toast.error('Fehler beim Speichern der Ausgabe: ' + errorMessage(err, 'Unbekannter Fehler'))
-  } finally {
-    savingHandover.value = false
-  }
-}
-
-async function printLabel() {
-  if (!repair.value) return
-  printingLabel.value = true
-  try {
-    const result = await api.printRepairLabel({ id: repair.value.id }, {})
-    toast.success(result.message || 'Label gedruckt')
-  } catch (err) {
-    toast.error(errorMessage(err, 'Fehler beim Drucken'))
-  } finally {
-    printingLabel.value = false
-  }
-}
-
-const quickActions = computed(() => [
+const quickActions = computed<QuickAction[]>(() => [
   {
     key: 'log',
     title: 'Neuer Logeintrag',
@@ -262,15 +239,16 @@ const quickActions = computed(() => [
     loading: false,
     run: openVdeDialog,
   },
-  ...(repairHandoverEnabled.value &&
-  ['Repariert', 'Nicht Repariert'].includes(repair.value?.status ?? '')
+  ...(repairHandoverEnabled.value && isClosedRepairStatus(repair.value?.status)
     ? [
         {
           key: 'handover',
           title: repair.value?.handed_over_at
             ? 'Zur Abholung zurücksetzen'
             : 'An Kunden ausgehändigt',
-          icon: repair.value?.handed_over_at ? 'mdi-package-variant-closed-remove' : 'mdi-package-check',
+          icon: repair.value?.handed_over_at
+            ? 'mdi-package-variant-closed-remove'
+            : 'mdi-package-check',
           loading: savingHandover.value,
           run: () => void toggleHandover(),
         },
@@ -299,12 +277,7 @@ async function downloadVdePdf(testId: number) {
   const repairId = repair.value.id
   try {
     const pdf = await api.getVdeTestPdf({ repairId, testId }, { format: 'blob' })
-    const url = URL.createObjectURL(pdf)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `vde_pruefprotokoll_${repairId}_${testId}.pdf`
-    link.click()
-    URL.revokeObjectURL(url)
+    downloadBlob(pdf, `vde_pruefprotokoll_${repairId}_${testId}.pdf`)
   } catch {
     toast.error('Fehler beim Erzeugen des PDF')
   }
@@ -314,30 +287,9 @@ async function handleVdeSubmit(payload: VdeFormData) {
   if (!repair.value) return
   savingVde.value = true
   try {
-    const vdePayload: Omit<VdeTestCreate, 'repair_id'> = {
-      // The datetime-local input gives a local-time string; convert to UTC ISO so
-      // the backend stores UTC just like auto-generated created_at timestamps.
-      created_at: payload.created_at ? new Date(payload.created_at).toISOString() : undefined,
-      prufer_user_id: payload.prufer_user_id ?? undefined,
-      electrician: payload.electrician || undefined,
-      pruefgeraet_name: payload.pruefgeraet_name || undefined,
-      pruefgeraet_serial: payload.pruefgeraet_serial || undefined,
-      sichtpruefung_gehaeuse: payload.sichtpruefung_gehaeuse ?? undefined,
-      sichtpruefung_kabel: payload.sichtpruefung_kabel ?? undefined,
-      sichtpruefung_stecker: payload.sichtpruefung_stecker ?? undefined,
-      sichtpruefung_zugentlastung: payload.sichtpruefung_zugentlastung ?? undefined,
-      sichtpruefung_sicherheit: payload.sichtpruefung_sicherheit ?? undefined,
-      schutzklasse: payload.schutzklasse || undefined,
-      schutzleiter_pruefung: payload.schutzleiter_pruefung ?? undefined,
-      isolationspruefung: payload.isolationspruefung ?? undefined,
-      ableitstrom_pruefung: payload.ableitstrom_pruefung ?? undefined,
-      gesamtergebnis: payload.gesamtergebnis!,
-      bemerkungen: payload.bemerkungen || undefined,
-    }
-
     const vdeResponse = await api.createVdeTest(
       { repairId: repair.value.id },
-      { repair_id: repair.value.id, ...vdePayload }
+      toVdeTestCreate(repair.value.id, payload)
     )
     if (vdeResponse.reply !== 'done') {
       toast.error('Fehler beim Speichern des VDE Tests')
@@ -394,6 +346,7 @@ async function handleVdeSubmit(payload: VdeFormData) {
             :logged-duration="loggedDuration"
             :photo-url="devicePhotoUrl"
             :handover-enabled="repairHandoverEnabled"
+            :show-status="false"
             @updated="onRepairFieldsUpdated"
             @photo-changed="reloadAttachments"
           />
@@ -401,6 +354,16 @@ async function handleVdeSubmit(payload: VdeFormData) {
           <!-- Small screens: the side panel's assignee moves here -->
           <v-card v-if="!mdAndUp" class="mb-4">
             <v-card-text>
+              <div
+                class="mobile-current-status mb-4"
+                :style="{ color: `rgb(var(--v-theme-${getRepairStatusColor(repair.status)}))` }"
+              >
+                <div class="text-body-small text-medium-emphasis">Aktueller Status</div>
+                <div class="d-flex align-center ga-2 text-title-large font-weight-bold">
+                  <v-icon :icon="getRepairStatusIcon(repair.status)" />
+                  {{ repair.status }}
+                </div>
+              </div>
               <RepairAssigneeSelect
                 :repair-id="repair.id"
                 :assignee-id="repair.user_id ?? null"
@@ -451,116 +414,31 @@ async function handleVdeSubmit(payload: VdeFormData) {
 
         <!-- Side panel (md+): stays in view while scrolling -->
         <v-col v-if="mdAndUp" cols="12" md="4" class="side-panel">
-          <v-card>
-            <v-card-item title="Status" prepend-icon="mdi-swap-horizontal" />
-            <v-card-text class="d-flex flex-column ga-2">
-              <v-btn
-                v-if="bestNextStatus"
-                :color="getRepairStatusColor(bestNextStatus)"
-                :prepend-icon="getRepairStatusIcon(bestNextStatus)"
-                :loading="savingStatus"
-                size="large"
-                variant="flat"
-                block
-                @click="handleCloseRepair(bestNextStatus)"
-              >
-                {{ bestNextStatus }}
-              </v-btn>
-              <v-btn
-                v-for="status in otherNextStatuses"
-                :key="status"
-                :color="getRepairStatusColor(status)"
-                :prepend-icon="getRepairStatusIcon(status)"
-                :disabled="savingStatus"
-                variant="tonal"
-                block
-                @click="handleCloseRepair(status)"
-              >
-                {{ status }}
-              </v-btn>
-            </v-card-text>
-
-            <v-divider />
-            <v-card-text>
-              <RepairAssigneeSelect
-                :repair-id="repair.id"
-                :assignee-id="repair.user_id ?? null"
-                @assigned="onAssigned"
-              />
-            </v-card-text>
-
-            <v-divider />
-            <v-card-text class="d-flex flex-column ga-2">
-              <v-btn
-                v-for="action in quickActions"
-                :key="action.key"
-                :prepend-icon="action.icon"
-                :loading="action.loading"
-                variant="tonal"
-                color="primary"
-                size="large"
-                block
-                @click="action.run"
-              >
-                {{ action.title }}
-              </v-btn>
-            </v-card-text>
-          </v-card>
+          <RepairStatusPanel
+            :repair-id="repair.id"
+            :status="repair.status"
+            :assignee-id="repair.user_id ?? null"
+            :forward-statuses="forwardNextStatuses"
+            :backward-statuses="backwardNextStatuses"
+            :best-next-status="bestNextStatus"
+            :saving-status="savingStatus"
+            :actions="quickActions"
+            @transition="handleCloseRepair"
+            @assigned="onAssigned"
+          />
         </v-col>
       </v-row>
 
       <!-- Small screens: actions within thumb reach -->
-      <div v-if="!mdAndUp" class="app-action-bar action-bar d-flex align-center ga-2 pa-3">
-        <v-btn
-          v-if="bestNextStatus"
-          :color="getRepairStatusColor(bestNextStatus)"
-          :prepend-icon="getRepairStatusIcon(bestNextStatus)"
-          :loading="savingStatus"
-          size="large"
-          variant="flat"
-          class="flex-grow-1"
-          @click="handleCloseRepair(bestNextStatus)"
-        >
-          {{ bestNextStatus }}
-        </v-btn>
-        <v-btn
-          icon="mdi-note-plus"
-          size="large"
-          variant="tonal"
-          color="primary"
-          aria-label="Neuer Logeintrag"
-          @click="logDialog = true"
-        />
-        <v-menu location="top end">
-          <template #activator="{ props: menuProps }">
-            <v-btn
-              v-bind="menuProps"
-              icon="mdi-dots-vertical"
-              size="large"
-              variant="tonal"
-              aria-label="Weitere Aktionen"
-            />
-          </template>
-          <v-list>
-            <v-list-subheader v-if="otherNextStatuses.length">Status ändern</v-list-subheader>
-            <v-list-item
-              v-for="status in otherNextStatuses"
-              :key="status"
-              :prepend-icon="getRepairStatusIcon(status)"
-              :title="status"
-              @click="handleCloseRepair(status)"
-            />
-            <v-divider v-if="otherNextStatuses.length" />
-            <v-list-item
-              v-for="action in quickActions.filter((a) => a.key !== 'log')"
-              :key="action.key"
-              :prepend-icon="action.icon"
-              :title="action.title"
-              @click="action.run"
-            />
-          </v-list>
-        </v-menu>
-      </div>
+      <RepairMobileActionBar
+        v-if="!mdAndUp"
+        :forward-statuses="forwardNextStatuses"
+        :backward-statuses="backwardNextStatuses"
+        :best-next-status="bestNextStatus"
+        :saving-status="savingStatus"
+        :actions="quickActions"
+        @transition="handleCloseRepair"
+      />
     </template>
 
     <template v-if="repair">
@@ -619,9 +497,11 @@ async function handleVdeSubmit(payload: VdeFormData) {
       :confirm-text="
         vdeDialogMode === 'close' ? 'VDE speichern & Reparatur abschliessen' : 'VDE speichern'
       "
+      :cancel-text="vdeDialogMode === 'close' ? 'Zurück zum Abschluss' : 'Abbrechen'"
       :initial-prufer-user-id="vdeInitialPruferUserId"
       :users="userStore.users"
       :pruefgeraete="pruefgeraete"
+      @cancel="returnToRepairCompletion"
       @submit="handleVdeSubmit"
     />
   </v-container>
@@ -633,8 +513,8 @@ async function handleVdeSubmit(payload: VdeFormData) {
   top: calc(var(--v-layout-top, 0px) + 16px);
 }
 
-/* Sits above the app footer (Vuetify sets --v-layout-bottom on v-main) */
-.action-bar {
-  margin: 0 -16px;
+.mobile-current-status {
+  padding-left: 12px;
+  border-left: 4px solid currentColor;
 }
 </style>

@@ -9,7 +9,11 @@ import {
   requiresFailureDetailsForTransition,
   type RepairStatus,
   canTransitionStatus,
+  isForwardRepairStatusTransition,
+  preferredNextStatus,
+  requiresCancellationSignature,
   requiresReparateurForTransition,
+  requiresVdeTestFor,
 } from '@/domain/repairStatus'
 import { fireConfetti } from '@/utils/confetti'
 import { useToast } from '@/composables/useToast'
@@ -66,27 +70,25 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
   )
 
   const bestNextStatus = computed<RepairStatus | null>(() => {
-    const current = options.currentRepairStatus.value
-    const preferred: RepairStatus | null =
-      current === 'Offen'
-        ? 'In Bearbeitung'
-        : current === 'In Bearbeitung'
-          ? 'Repariert'
-          : current === 'Nicht Repariert'
-            ? 'In Bearbeitung'
-            : null
-    if (preferred && availableNextStatuses.value.includes(preferred)) return preferred
-    return availableNextStatuses.value[0] ?? null
+    const preferred = preferredNextStatus(options.currentRepairStatus.value)
+    return preferred && availableNextStatuses.value.includes(preferred) ? preferred : null
   })
 
-  const otherNextStatuses = computed<RepairStatus[]>(() =>
-    availableNextStatuses.value.filter((s) => s !== bestNextStatus.value)
+  const forwardNextStatuses = computed<RepairStatus[]>(() =>
+    availableNextStatuses.value.filter((status) =>
+      isForwardRepairStatusTransition(options.currentRepairStatus.value as RepairStatus, status)
+    )
   )
 
-  const vdeTestRequired = computed(
-    () =>
-      options.selectedRepairStatus.value === 'Repariert' ||
-      options.selectedStatusDetail.value === 'Abbruch'
+  const backwardNextStatuses = computed<RepairStatus[]>(() =>
+    availableNextStatuses.value.filter(
+      (status) =>
+        !isForwardRepairStatusTransition(options.currentRepairStatus.value as RepairStatus, status)
+    )
+  )
+
+  const vdeTestRequired = computed(() =>
+    requiresVdeTestFor(options.selectedRepairStatus.value, options.selectedStatusDetail.value)
   )
 
   // ── Dialogs ───────────────────────────────────────────────────────────
@@ -201,37 +203,31 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
         ? options.selectedStatusDetail.value
         : undefined
 
-      if (toStatus === 'Repariert') {
-        await repairStore.completeSuccessfulRepair({
-          repairId: options.repairRecord.value.id,
-          fromStatus,
-          statusDetail: validStatusDetail,
-          user_id: userId || options.repairRecord.value.user_id || undefined,
-          repairDescription: completionData.value.description,
-          repairDuration: Number(completionData.value.duration ?? 0),
-        })
-      } else {
-        await repairStore.transitionRepairStatus({
-          repairId: options.repairRecord.value.id,
-          fromStatus,
-          toStatus,
-          statusDetail: validStatusDetail,
-          user_id: userId || options.repairRecord.value.user_id || undefined,
-        })
-      }
+      const saved =
+        toStatus === 'Repariert'
+          ? await repairStore.completeSuccessfulRepair({
+              repairId: options.repairRecord.value.id,
+              fromStatus,
+              statusDetail: validStatusDetail,
+              user_id: userId || options.repairRecord.value.user_id || undefined,
+              repairDescription: completionData.value.description,
+              repairDuration: Number(completionData.value.duration ?? 0),
+            })
+          : await repairStore.transitionRepairStatus({
+              repairId: options.repairRecord.value.id,
+              fromStatus,
+              toStatus,
+              statusDetail: validStatusDetail,
+              user_id: userId || options.repairRecord.value.user_id || undefined,
+            })
 
       toast.success(`Status update erfolgreich: ${toStatus}`)
       if (toStatus === 'Repariert') {
         fireConfetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } })
       }
 
-      options.repairRecord.value.status = status
-      options.repairRecord.value.status_detail = options.selectedStatusDetail.value
-      if (userId) options.repairRecord.value.user_id = userId
-      if (toStatus === 'Repariert') {
-        options.repairRecord.value.reparatur_besch = completionData.value.description
-        options.repairRecord.value.reparatur_dauer = Number(completionData.value.duration ?? 0)
-      }
+      // The server applies the side effects (closed_at, handover, repairer)
+      options.repairRecord.value = saved
       await options.loadRepairLogs()
     } catch (err) {
       console.error('Error closing repair:', err)
@@ -251,7 +247,7 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
     notRepairableData.value = payload
     notRepairableDialog.value = false
 
-    if (payload.statusDetail === 'Abbruch') {
+    if (requiresCancellationSignature(payload.statusDetail)) {
       pendingAbbruchPayload.value = payload
       abbruchSignatureDialog.value = true
       return
@@ -296,7 +292,7 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
     savingStatus.value = true
     try {
       const fromStatus = normalizeRepairStatus(options.repairRecord.value.status)
-      await repairStore.completeFailedRepair({
+      const saved = await repairStore.completeFailedRepair({
         repairId: options.repairRecord.value.id,
         fromStatus,
         statusDetail: payload.statusDetail || undefined,
@@ -305,11 +301,8 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
         repairDuration: payload.duration,
       })
       toast.success('Reparatur als nicht reparierbar abgeschlossen')
-      options.repairRecord.value.status = 'Nicht Repariert'
-      options.repairRecord.value.status_detail = payload.statusDetail
-      options.repairRecord.value.reparatur_besch = payload.description
-      options.repairRecord.value.reparatur_dauer = payload.duration
-      options.selectedRepairStatus.value = 'Nicht Repariert'
+      options.repairRecord.value = saved
+      options.selectedRepairStatus.value = saved.status ?? 'Nicht Repariert'
       await options.loadRepairLogs()
     } catch (err) {
       console.error('Error closing repair as not repairable:', err)
@@ -332,7 +325,8 @@ export function useRepairStatusTransition(options: UseRepairStatusTransitionOpti
     // computed
     availableNextStatuses,
     bestNextStatus,
-    otherNextStatuses,
+    forwardNextStatuses,
+    backwardNextStatuses,
     // functions
     handleCloseRepair,
     closeRepair,

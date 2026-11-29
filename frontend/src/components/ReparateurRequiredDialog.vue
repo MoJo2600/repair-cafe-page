@@ -1,38 +1,38 @@
 <template>
-    <ResponsiveDialog v-model="open" max-width="600px">
-        <v-card>
-            <v-card-title class="d-flex align-center">
-                <v-icon class="mr-2">mdi-account</v-icon>
-                {{ title }}
-            </v-card-title>
+  <ResponsiveDialog v-model="open" max-width="600px">
+    <v-card>
+      <v-card-title class="d-flex align-center">
+        <v-icon class="mr-2">mdi-account</v-icon>
+        {{ title }}
+      </v-card-title>
 
-            <v-card-text>
-                <slot name="context"></slot>
+      <v-card-text>
+        <slot name="context"></slot>
 
-                <v-alert type="info" variant="tonal" class="mb-4">
-                    {{ message }}
-                </v-alert>
+        <v-alert type="info" variant="tonal" class="mb-4">
+          {{ message }}
+        </v-alert>
 
-                <v-form ref="formRef" v-model="formValid">
-                    <v-autocomplete
-                        v-model="userId"
-                        :items="userStore.userOptions"
-                        label="Reparateur"
-                        prepend-inner-icon="mdi-account-wrench"
-                        required
-                        :loading="userStore.loading"
-                        :rules="[v => !!v || 'Name des Reparateurs ist erforderlich']"
-                    />
-                </v-form>
-            </v-card-text>
+        <v-form ref="formRef" v-model="formValid">
+          <v-autocomplete
+            v-model="userId"
+            :items="userStore.userOptions"
+            label="Reparateur"
+            prepend-inner-icon="mdi-account-wrench"
+            required
+            :loading="userStore.loading"
+            :rules="[(v) => !!v || 'Name des Reparateurs ist erforderlich']"
+          />
+        </v-form>
+      </v-card-text>
 
-            <v-card-actions>
-                <v-btn variant="text" :disabled="loading" @click="closeDialog">{{ cancelText }}</v-btn>
-                <v-spacer></v-spacer>
-                <v-btn color="primary" :loading="loading" @click="confirmDialog">{{ confirmText }}</v-btn>
-            </v-card-actions>
-        </v-card>
-    </ResponsiveDialog>
+      <v-card-actions>
+        <v-btn variant="text" :disabled="loading" @click="closeDialog">{{ cancelText }}</v-btn>
+        <v-spacer></v-spacer>
+        <v-btn color="primary" :loading="loading" @click="confirmDialog">{{ confirmText }}</v-btn>
+      </v-card-actions>
+    </v-card>
+  </ResponsiveDialog>
 </template>
 
 <script setup lang="ts">
@@ -46,46 +46,48 @@ const userStore = useUserStore()
 const open = defineModel<boolean>({ required: true })
 const userId = defineModel<number | null>('userId', { required: true })
 
-withDefaults(defineProps<{
+withDefaults(
+  defineProps<{
     title?: string
     message?: string
     confirmText?: string
     cancelText?: string
     loading?: boolean
-}>(), {
+  }>(),
+  {
     title: 'Reparatur starten',
     message: 'Für diesen Statuswechsel muss ein Reparateur angegeben werden.',
     confirmText: 'Weiter',
     cancelText: 'Abbrechen',
-    loading: false
-})
+    loading: false,
+  }
+)
 
 const emit = defineEmits<{
-    (e: 'confirm', value: number): void
+  (e: 'confirm', value: number): void
 }>()
 
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
 const formValid = ref(false)
 
-
 onMounted(() => {
-    if (!userStore.loaded) userStore.fetchUsers()
+  if (!userStore.loaded) userStore.fetchUsers()
 })
 
 watch(open, (isOpen) => {
-    if (isOpen) formRef.value?.resetValidation()
+  if (isOpen) formRef.value?.resetValidation()
 })
 
 function closeDialog() {
-    open.value = false
+  open.value = false
 }
 
 async function confirmDialog() {
-    if (!formRef.value) return
+  if (!formRef.value) return
 
-    const { valid } = await formRef.value.validate()
-    if (!valid || !userId.value) return
+  const { valid } = await formRef.value.validate()
+  if (!valid || !userId.value) return
 
-    emit('confirm', userId.value)
+  emit('confirm', userId.value)
 }
 </script>

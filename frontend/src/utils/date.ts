@@ -23,3 +23,20 @@ export function formatDateTime(dateString: string | undefined | null): string {
     minute: '2-digit',
   })
 }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** Local calendar date as the API expects it: YYYY-MM-DD. */
+export function toApiDate(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** Local date and time for datetime-local inputs: YYYY-MM-DDTHH:MM. */
+export function toLocalDateTimeInput(date: Date): string {
+  return `${toApiDate(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** Today's local date as YYYY-MM-DD. */
+export function todayApiDate(): string {
+  return toApiDate(new Date())
+}

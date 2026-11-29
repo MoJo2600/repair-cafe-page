@@ -55,9 +55,7 @@ def test_local_generation_retries_collision(app, helper_user, monkeypatch):
     admin.pin_code_hash = hash_pin_code("123456")
     db.session.commit()
     values = iter([123456, 42])
-    monkeypatch.setattr(
-        "app.services.pin_service.secrets.randbelow", lambda maximum: next(values)
-    )
+    monkeypatch.setattr("app.services.pin_service.secrets.randbelow", lambda maximum: next(values))
     assert generate_pin(helper_user.id) == "000042"
     assert helper_user.pin_code_hash == hash_pin_code("000042")
 
@@ -86,9 +84,7 @@ def local_pins(app):
     reconcile_pin_mode()
 
 
-def test_profile_generation_is_explicit_and_one_time(
-    helper_client, helper_user, local_pins
-):
+def test_profile_generation_is_explicit_and_one_time(helper_client, helper_user, local_pins):
     response = helper_client.get("/api/auth/me/pin")
     assert response.get_json() == {
         "mode": "local",
@@ -117,9 +113,7 @@ def test_provider_mode_disables_generation(helper_client):
 
 
 def test_primary_password_login_arms_browser_pin_session(client, helper_user):
-    response = client.post(
-        "/api/auth/login", json={"username": "helfer", "password": "secret"}
-    )
+    response = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
     assert response.status_code == 200
     with client.session_transaction() as browser_session:
         session_id = browser_session.get("pin_unlock_session_id")
@@ -151,9 +145,7 @@ def test_locked_session_blocks_repairs_and_pin_switches_helper(
     assert helper_client.get("/api/list").status_code == 423
     assert helper_client.get("/api/auth/pin-session").get_json()["locked"] is True
 
-    unlocked = helper_client.post(
-        "/api/auth/pin-session/unlock", json={"pin_code": "123456"}
-    )
+    unlocked = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"})
     assert unlocked.status_code == 200
     assert unlocked.get_json()["data"]["username"] == "second-helper"
     assert helper_client.get("/api/list").status_code == 200
@@ -174,9 +166,7 @@ def test_pin_grant_is_isolated_to_the_primary_login_browser(app, helper_user):
     assert first_browser.get("/api/auth/pin-session").status_code == 200
     assert second_browser.get("/api/auth/pin-session").status_code == 401
     assert (
-        second_browser.post(
-            "/api/auth/pin-session/unlock", json={"pin_code": "123456"}
-        ).status_code
+        second_browser.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"}).status_code
         == 401
     )
 
@@ -222,9 +212,7 @@ def test_pin_unlock_pauses_after_three_wrong_pins(helper_client, helper_user):
     ]
     assert [response.status_code for response in responses] == [401, 401, 401]
     assert (
-        helper_client.post(
-            "/api/auth/pin-session/unlock", json={"pin_code": "000000"}
-        ).status_code
+        helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "000000"}).status_code
         == 429
     )
     grant = _grant(helper_client)
@@ -261,9 +249,7 @@ def test_global_limit_rejects_even_a_correct_pin(app, helper_client, helper_user
     )
     db.session.commit()
     helper_client.post("/api/auth/pin-session/lock", json={})
-    response = helper_client.post(
-        "/api/auth/pin-session/unlock", json={"pin_code": "123456"}
-    )
+    response = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"})
     assert response.status_code == 429
     assert _grant(helper_client).is_locked is True
 
@@ -271,16 +257,12 @@ def test_global_limit_rejects_even_a_correct_pin(app, helper_client, helper_user
 def test_old_failures_do_not_count(app, helper_client, helper_user):
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.add_all(
-        PinUnlockFailure(
-            created_at=utc_now() - timedelta(minutes=16), session_id=f"old-{n}"
-        )
+        PinUnlockFailure(created_at=utc_now() - timedelta(minutes=16), session_id=f"old-{n}")
         for n in range(app.config["PIN_MAX_FAILED_GLOBAL"])
     )
     db.session.commit()
     helper_client.post("/api/auth/pin-session/lock", json={})
-    response = helper_client.post(
-        "/api/auth/pin-session/unlock", json={"pin_code": "123456"}
-    )
+    response = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"})
     assert response.status_code == 200
 
 
@@ -289,9 +271,7 @@ CLOUDFLARE = {"Cf-Ray": "8c1a2b3c4d5e6f70-FRA"}
 
 def test_pin_lock_and_unlock_are_workshop_only(helper_client, helper_user):
     assert (
-        helper_client.post(
-            "/api/auth/pin-session/lock", json={}, headers=CLOUDFLARE
-        ).status_code
+        helper_client.post("/api/auth/pin-session/lock", json={}, headers=CLOUDFLARE).status_code
         == 403
     )
     helper_client.post("/api/auth/pin-session/lock", json={})
@@ -303,9 +283,7 @@ def test_pin_lock_and_unlock_are_workshop_only(helper_client, helper_user):
 
 
 def test_status_reports_pin_unlock_availability(helper_client):
-    assert helper_client.get("/api/auth/pin-session").get_json()[
-        "pin_unlock_available"
-    ] is True
+    assert helper_client.get("/api/auth/pin-session").get_json()["pin_unlock_available"] is True
     external = helper_client.get("/api/auth/pin-session", headers=CLOUDFLARE)
     assert external.get_json()["pin_unlock_available"] is False
     assert external.get_json()["locked"] is False
@@ -320,9 +298,9 @@ def test_no_idle_lock_outside_the_workshop(helper_client):
     grant.last_activity_at = utc_now() - timedelta(minutes=10)
     db.session.commit()
     assert helper_client.get("/api/list", headers=CLOUDFLARE).status_code == 200
-    assert helper_client.get(
-        "/api/auth/pin-session", headers=CLOUDFLARE
-    ).get_json()["locked"] is False
+    assert (
+        helper_client.get("/api/auth/pin-session", headers=CLOUDFLARE).get_json()["locked"] is False
+    )
     db.session.refresh(grant)
     assert grant.is_locked is False
 
@@ -340,9 +318,7 @@ def test_pin_unlock_fails_closed_on_runtime_mode_mismatch(
     generate_pin(helper_user.id)
     helper_client.post("/api/auth/pin-session/lock", json={})
     app.config["PIN_MODE"] = "oidc"
-    response = helper_client.post(
-        "/api/auth/pin-session/unlock", json={"pin_code": "123456"}
-    )
+    response = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"})
     assert response.status_code == 503
 
 
@@ -371,9 +347,7 @@ def test_pin_unlock_session_migration_round_trips():
     with engine.begin() as connection:
         connection.execute(sa.text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
         monkeypatch = pytest.MonkeyPatch()
-        monkeypatch.setattr(
-            migration, "op", Operations(MigrationContext.configure(connection))
-        )
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         try:
             migration.upgrade()
             assert "pin_unlock_sessions" in sa.inspect(connection).get_table_names()
@@ -446,8 +420,7 @@ def test_auto_lock_opt_in_migration_changes_database_default():
 
             opt_in.downgrade()
             assert any(
-                column["name"] == "auto_lock_enabled"
-                and column["default"] == "1"
+                column["name"] == "auto_lock_enabled" and column["default"] == "1"
                 for column in sa.inspect(connection).get_columns("pin_unlock_sessions")
             )
         finally:
@@ -455,9 +428,7 @@ def test_auto_lock_opt_in_migration_changes_database_default():
     engine.dispose()
 
 
-def test_locked_dashboard_summary_excludes_private_repair_data(
-    app, helper_client, helper_user
-):
+def test_locked_dashboard_summary_excludes_private_repair_data(app, helper_client, helper_user):
     from datetime import date
 
     elektro = Setting(category="repair_type", name="Elektro", sort_order=1)
@@ -501,9 +472,7 @@ def test_locked_dashboard_summary_excludes_private_repair_data(
     assert payload["next_repair_id"] == next_repair.id
     assert payload["next_repair_category"] == "Elektro"
     assert payload["in_progress_repairs"] == 1
-    assert payload["in_progress_items"] == [
-        {"id": active_repair.id, "category": "Textil"}
-    ]
+    assert payload["in_progress_items"] == [{"id": active_repair.id, "category": "Textil"}]
     assert payload["top_categories"] == [
         {"name": "Elektro", "count": 1},
         {"name": "Textil", "count": 1},
@@ -516,9 +485,7 @@ def test_locked_dashboard_summary_excludes_private_repair_data(
     assert helper_client.get("/api/list").status_code == 423
 
 
-def test_dashboard_includes_pickup_queue_only_when_feature_is_enabled(
-    helper_client, helper_user
-):
+def test_dashboard_includes_pickup_queue_only_when_feature_is_enabled(helper_client, helper_user):
     from datetime import date, datetime
 
     from app.models import AppConfig
@@ -560,12 +527,8 @@ def test_dashboard_includes_pickup_queue_only_when_feature_is_enabled(
     enabled = helper_client.get("/api/auth/pin-session/dashboard").get_json()
     assert enabled["repair_handover_enabled"] is True
     assert enabled["ready_for_pickup_count"] == 1
-    assert enabled["ready_for_pickup_items"] == [
-        {"id": waiting.id, "category": "Elektro"}
-    ]
-    serialized = helper_client.get(
-        "/api/auth/pin-session/dashboard"
-    ).get_data(as_text=True)
+    assert enabled["ready_for_pickup_items"] == [{"id": waiting.id, "category": "Elektro"}]
+    serialized = helper_client.get("/api/auth/pin-session/dashboard").get_data(as_text=True)
     assert "Private" not in serialized
     assert "Abholgerät" not in serialized
 
@@ -579,10 +542,7 @@ def test_openapi_registers_pin_contracts(client):
         "oidc",
     ]
     operation = spec["paths"]["/api/auth/me/pin"]["post"]
-    assert (
-        operation["responses"]["200"]["schema"]["$ref"]
-        == "#/definitions/PinGeneratedResponse"
-    )
+    assert operation["responses"]["200"]["schema"]["$ref"] == "#/definitions/PinGeneratedResponse"
     dashboard_schema = spec["definitions"]["PinDashboardSummaryResponse"]
     assert "next_repair_id" in dashboard_schema["properties"]
     assert "next_repair_category" in dashboard_schema["properties"]
@@ -599,9 +559,7 @@ def test_openapi_registers_pin_contracts(client):
     )
 
 
-def test_pin_mutation_rejects_cross_site_and_invalid_requests(
-    helper_client, local_pins
-):
+def test_pin_mutation_rejects_cross_site_and_invalid_requests(helper_client, local_pins):
     assert (
         helper_client.post(
             "/api/auth/me/pin", json={}, headers={"Origin": "https://evil.example"}
@@ -615,13 +573,8 @@ def test_pin_mutation_rejects_cross_site_and_invalid_requests(
         == 403
     )
     assert helper_client.post("/api/auth/me/pin", data={}).status_code == 400
-    assert (
-        helper_client.post("/api/auth/me/pin", json={"replace": "false"}).status_code
-        == 400
-    )
-    assert (
-        helper_client.post("/api/auth/me/pin", json={"user_id": 1}).status_code == 400
-    )
+    assert helper_client.post("/api/auth/me/pin", json={"replace": "false"}).status_code == 400
+    assert helper_client.post("/api/auth/me/pin", json={"user_id": 1}).status_code == 400
     for body in ([], None, "not-an-object"):
         assert helper_client.post("/api/auth/me/pin", json=body).status_code == 400
     assert (
@@ -649,14 +602,10 @@ def test_disabled_user_cannot_manage_pin(helper_client, helper_user, local_pins)
     assert helper_client.post("/api/auth/me/pin", json={}).status_code == 401
 
 
-def test_failed_allocation_preserves_previous_pin(
-    app, helper_user, local_pins, monkeypatch
-):
+def test_failed_allocation_preserves_previous_pin(app, helper_user, local_pins, monkeypatch):
     helper_user.pin_code_hash = hash_pin_code("000042")
     db.session.commit()
-    monkeypatch.setattr(
-        "app.services.pin_service.secrets.randbelow", lambda maximum: 42
-    )
+    monkeypatch.setattr("app.services.pin_service.secrets.randbelow", lambda maximum: 42)
     with pytest.raises(PinError, match="unique PIN"):
         generate_pin(helper_user.id, replace=True)
     db.session.rollback()
@@ -714,13 +663,9 @@ def test_pin_migration_creates_generic_schema_and_round_trips(monkeypatch, datab
     migration = import_module("app.migrations.versions.011_user_oidc")
     with engine.begin() as connection:
         connection.execute(sa.text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
-        monkeypatch.setattr(
-            migration, "op", Operations(MigrationContext.configure(connection))
-        )
+        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
         migration.upgrade()
-        columns = {
-            column["name"] for column in sa.inspect(connection).get_columns("users")
-        }
+        columns = {column["name"] for column in sa.inspect(connection).get_columns("users")}
         assert {"oidc_sub", "pin_code_hash"} <= columns
         constraints = {
             constraint["name"]: constraint["column_names"]
@@ -728,16 +673,13 @@ def test_pin_migration_creates_generic_schema_and_round_trips(monkeypatch, datab
         }
         assert constraints["uq_users_oidc_sub"] == ["oidc_sub"]
         assert constraints["uq_users_pin_code_hash"] == ["pin_code_hash"]
-        assert {
-            column["name"] for column in sa.inspect(connection).get_columns("pin_state")
-        } == {"id", "mode"}
-        assert (
-            connection.execute(sa.text("SELECT COUNT(*) FROM pin_state")).scalar() == 0
-        )
+        assert {column["name"] for column in sa.inspect(connection).get_columns("pin_state")} == {
+            "id",
+            "mode",
+        }
+        assert connection.execute(sa.text("SELECT COUNT(*) FROM pin_state")).scalar() == 0
         migration.downgrade()
-        assert {
-            column["name"] for column in sa.inspect(connection).get_columns("users")
-        } == {"id"}
+        assert {column["name"] for column in sa.inspect(connection).get_columns("users")} == {"id"}
         migration.upgrade()
         connection.execute(sa.text("DROP TABLE pin_state"))
         connection.execute(sa.text("DROP TABLE users"))
@@ -747,13 +689,9 @@ def test_pin_migration_creates_generic_schema_and_round_trips(monkeypatch, datab
 def _integration_url():
     url = os.environ.get("PIN_TEST_DATABASE_URL")
     if not url:
-        pytest.skip(
-            "Set PIN_TEST_DATABASE_URL to a disposable MariaDB pin_tests database"
-        )
+        pytest.skip("Set PIN_TEST_DATABASE_URL to a disposable MariaDB pin_tests database")
     if sa.engine.make_url(url).database != "pin_tests":
-        raise ValueError(
-            "Integration tests require a disposable database named pin_tests"
-        )
+        raise ValueError("Integration tests require a disposable database named pin_tests")
     return url
 
 
@@ -773,9 +711,7 @@ def production_pin_app():
         db.metadata.create_all(db.engine, tables=tables)
         reconcile_pin_mode()
         db.session.add(
-            User(
-                username="concurrent", email="concurrent@example.org", password_hash="!"
-            )
+            User(username="concurrent", email="concurrent@example.org", password_hash="!")
         )
         db.session.commit()
     try:
@@ -806,9 +742,9 @@ def test_concurrent_generation_does_not_replace_pin(production_pin_app):
     assert len(codes) == 1
     assert 409 in results
     with production_pin_app.app_context():
-        assert User.query.filter_by(
-            username="concurrent"
-        ).one().pin_code_hash == hash_pin_code(codes[0])
+        assert User.query.filter_by(username="concurrent").one().pin_code_hash == hash_pin_code(
+            codes[0]
+        )
 
 
 def test_concurrent_mode_reconciliation_is_atomic(production_pin_app):
@@ -816,9 +752,7 @@ def test_concurrent_mode_reconciliation_is_atomic(production_pin_app):
         user = User.query.filter_by(username="concurrent").one()
         user.pin_code_hash = hash_pin_code("123456")
         db.session.commit()
-    production_pin_app.config.update(
-        PIN_MODE="oidc", PIN_MODE_RESET_ACK="local-to-oidc"
-    )
+    production_pin_app.config.update(PIN_MODE="oidc", PIN_MODE_RESET_ACK="local-to-oidc")
     barrier = Barrier(2)
 
     def reconcile():

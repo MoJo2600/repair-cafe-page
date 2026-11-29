@@ -2,11 +2,10 @@
 Customers API endpoints.
 """
 
-import json
-
-from flask import Blueprint, Response, current_app, request
+from flask import Blueprint, request
 from sqlalchemy import func, or_
 
+from app.api.responses import json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import Customer, Repair
@@ -44,33 +43,21 @@ def api_list_customers():
       500:
         description: Internal Server Error
     """
-    try:
-        rows = (
-            db.session.query(Customer, func.count(Repair.id).label("repair_count"))
-            .outerjoin(Repair, Repair.customer_id == Customer.id)
-            .group_by(Customer.id)
-            .order_by(Customer.nachname, Customer.vorname)
-            .all()
-        )
-        data = []
-        for customer, repair_count in rows:
-            d = CustomerWithRepairCountResponse(
-                **CustomerResponse.model_validate(customer).model_dump(),
-                repair_count=repair_count,
-            ).model_dump(mode="json")
-            data.append(d)
-        return Response(
-            json.dumps({"reply": "done", "data": data, "count": len(data)}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        current_app.logger.error(f"Error listing customers: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    rows = (
+        db.session.query(Customer, func.count(Repair.id).label("repair_count"))
+        .outerjoin(Repair, Repair.customer_id == Customer.id)
+        .group_by(Customer.id)
+        .order_by(Customer.nachname, Customer.vorname)
+        .all()
+    )
+    data = []
+    for customer, repair_count in rows:
+        d = CustomerWithRepairCountResponse(
+            **CustomerResponse.model_validate(customer).model_dump(),
+            repair_count=repair_count,
+        ).model_dump(mode="json")
+        data.append(d)
+    return json_response({"reply": "done", "data": data, "count": len(data)})
 
 
 @customers_bp.route("/customers/search", methods=["GET"])
@@ -96,47 +83,26 @@ def api_search_customers():
     """
     q = request.args.get("q", "").strip()
     if not q:
-        return Response(
-            json.dumps({"reply": "done", "data": []}),
-            status=200,
-            mimetype="application/json",
-        )
+        return json_response({"reply": "done", "data": []})
 
-    try:
-        like = f"%{q}%"
-        customers = (
-            Customer.query.filter(
-                or_(
-                    Customer.vorname.ilike(like),
-                    Customer.nachname.ilike(like),
-                    (Customer.vorname + " " + Customer.nachname).ilike(
-                        like
-                    ),
-                    Customer.telefon.ilike(like),
-                    Customer.email.ilike(like),
-                )
+    like = f"%{q}%"
+    customers = (
+        Customer.query.filter(
+            or_(
+                Customer.vorname.ilike(like),
+                Customer.nachname.ilike(like),
+                (Customer.vorname + " " + Customer.nachname).ilike(like),
+                Customer.telefon.ilike(like),
+                Customer.email.ilike(like),
             )
-            .order_by(Customer.nachname, Customer.vorname)
-            .limit(20)
-            .all()
         )
+        .order_by(Customer.nachname, Customer.vorname)
+        .limit(20)
+        .all()
+    )
 
-        data = [
-            CustomerResponse.model_validate(c).model_dump(mode="json")
-            for c in customers
-        ]
-        return Response(
-            json.dumps({"reply": "done", "data": data}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        current_app.logger.error(f"Error searching customers: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    data = [CustomerResponse.model_validate(c).model_dump(mode="json") for c in customers]
+    return json_response({"reply": "done", "data": data})
 
 
 @customers_bp.route("/customers", methods=["POST"])
@@ -161,29 +127,16 @@ def api_create_customer(validated_data: CustomerCreate):
       400:
         description: Invalid input
     """
-    try:
-        customer = Customer(
-            vorname=validated_data.vorname,
-            nachname=validated_data.nachname,
-            telefon=validated_data.telefon,
-            email=str(validated_data.email) if validated_data.email else None,
-        )
-        db.session.add(customer)
-        db.session.commit()
-        data = CustomerResponse.model_validate(customer).model_dump(mode="json")
-        return Response(
-            json.dumps({"reply": "done", "data": data}),
-            status=201,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(f"Error creating customer: {e}", exc_info=True)
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    customer = Customer(
+        vorname=validated_data.vorname,
+        nachname=validated_data.nachname,
+        telefon=validated_data.telefon,
+        email=str(validated_data.email) if validated_data.email else None,
+    )
+    db.session.add(customer)
+    db.session.commit()
+    data = CustomerResponse.model_validate(customer).model_dump(mode="json")
+    return json_response({"reply": "done", "data": data}, 201)
 
 
 @customers_bp.route("/customers/<int:customer_id>", methods=["GET"])
@@ -207,23 +160,9 @@ def api_get_customer(customer_id: int):
       404:
         description: Customer not found
     """
-    try:
-        customer = Customer.query.get_or_404(customer_id)
-        data = CustomerResponse.model_validate(customer).model_dump(mode="json")
-        return Response(
-            json.dumps({"reply": "done", "data": data}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        current_app.logger.error(
-            f"Error getting customer {customer_id}: {e}", exc_info=True
-        )
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    customer = Customer.query.get_or_404(customer_id)
+    data = CustomerResponse.model_validate(customer).model_dump(mode="json")
+    return json_response({"reply": "done", "data": data})
 
 
 @customers_bp.route("/customers/<int:customer_id>", methods=["PUT"])
@@ -253,29 +192,14 @@ def api_update_customer(validated_data: CustomerCreate, customer_id: int):
       404:
         description: Customer not found
     """
-    try:
-        customer = Customer.query.get_or_404(customer_id)
-        customer.vorname = validated_data.vorname
-        customer.nachname = validated_data.nachname
-        customer.telefon = validated_data.telefon
-        customer.email = str(validated_data.email) if validated_data.email else None
-        db.session.commit()
-        data = CustomerResponse.model_validate(customer).model_dump(mode="json")
-        return Response(
-            json.dumps({"reply": "done", "data": data}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(
-            f"Error updating customer {customer_id}: {e}", exc_info=True
-        )
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    customer = Customer.query.get_or_404(customer_id)
+    customer.vorname = validated_data.vorname
+    customer.nachname = validated_data.nachname
+    customer.telefon = validated_data.telefon
+    customer.email = str(validated_data.email) if validated_data.email else None
+    db.session.commit()
+    data = CustomerResponse.model_validate(customer).model_dump(mode="json")
+    return json_response({"reply": "done", "data": data})
 
 
 @customers_bp.route("/customers/<int:customer_id>", methods=["DELETE"])
@@ -302,24 +226,9 @@ def api_delete_customer(customer_id: int):
       404:
         description: Customer not found
     """
-    try:
-        customer = Customer.query.get_or_404(customer_id)
-        # Detach repairs rather than cascading delete
-        Repair.query.filter_by(customer_id=customer_id).update({"customer_id": None})
-        db.session.delete(customer)
-        db.session.commit()
-        return Response(
-            json.dumps({"reply": "done", "id": customer_id}),
-            status=200,
-            mimetype="application/json",
-        )
-    except Exception as e:
-        db.session.rollback()
-        current_app.logger.error(
-            f"Error deleting customer {customer_id}: {e}", exc_info=True
-        )
-        return Response(
-            json.dumps({"reply": "error", "error": "Internal Server Error"}),
-            status=500,
-            mimetype="application/json",
-        )
+    customer = Customer.query.get_or_404(customer_id)
+    # Detach repairs rather than cascading delete
+    Repair.query.filter_by(customer_id=customer_id).update({"customer_id": None})
+    db.session.delete(customer)
+    db.session.commit()
+    return json_response({"reply": "done", "id": customer_id})

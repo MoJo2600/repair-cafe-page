@@ -56,7 +56,7 @@ message meant for the UI.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/list` | login | all repairs, each with its latest log entry |
+| GET | `/api/list` | login | all repairs, each with its latest log entry; `?active=true`: only Offen, In Bearbeitung and (with handover tracking) those waiting for pickup; `?customer_id=` filters by customer |
 | POST | `/api/repairs` | login | create (intake, optional signature) |
 | GET | `/api/repairs/by-token/<token>` | login | repair by QR token |
 | PUT | `/api/repairs/<id>` | login | update; status rules in [ARCHITECTURE.md](ARCHITECTURE.md#repair-status-model) |
@@ -118,21 +118,17 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET | `/api/config/dropdowns`, `/api/config/pruefgeraete` | login | dropdown data, test devices |
 | GET / PUT | `/api/config/app-config` | login / admin | organisation name, website, app URL |
 | GET | `/api/config/features` | login | feature flags (e.g. label printer enabled) |
-| GET / POST | `/api/config/disclaimer`, `/api/config/cancellation` | login / admin | PDF templates |
 | GET / POST | `/api/config/logo` | public / admin | logo |
 | GET / POST / DELETE | `/api/config/celebration-sound` | public / admin | success sound (MP3) |
 
-### Statistics, export, health
+### Export, health
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/stat-data/<type>` | login | chart data |
 | GET | `/api/export` | admin | all repairs as XLSX |
-| GET | `/api/mailexport` | admin | send the CSV export by e-mail (needs `EMAIL_ENABLED`) |
 | GET | `/api/healthz` | public | health check |
 
-`/api/export` and `/api/mailexport` are not in the OpenAPI spec and have no button in
-the UI yet.
+`/api/export` is not in the OpenAPI spec and has no button in the UI yet.
 
 ## Generated client
 

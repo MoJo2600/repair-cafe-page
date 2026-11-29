@@ -33,9 +33,7 @@ def upgrade():
         sa.Column("failed_attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("cooldown_level", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("locked_until", sa.DateTime(), nullable=True),
-        sa.Column(
-            "created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()
-        ),
+        sa.Column("created_at", sa.DateTime(), nullable=False, server_default=sa.func.now()),
     )
 
 

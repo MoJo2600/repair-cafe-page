@@ -4,36 +4,26 @@ Reads dropdown data from the settings DB table (replaces dropdown_data.yaml).
 """
 
 import io
-import json
 from pathlib import Path
 
-import pymupdf
-from flask import Blueprint, Response, current_app, request, send_file
+from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
 from app.extensions import db
-from app.imports.pdfsigner import FIELD_DATE, FIELD_SIGNATURE
-from app.models import AppConfig, Setting
+from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
-    AppConfigResponse,
     AppConfigUpdate,
     FeaturesResponse,
     PruefgeraetResponse,
 )
+from app.services import app_config_service
 from app.validation import parse_request
 
 config_bp = Blueprint("config", __name__)
 
 _LOGO_DEFAULT = Path(__file__).parent.parent / "static" / "logo.jpg"
-
-
-def _get_disclaimer_store() -> Path:
-    return Path(current_app.config["DATA_DIR"]) / "disclaimer.pdf"
-
-
-def _get_cancellation_store() -> Path:
-    return Path(current_app.config["DATA_DIR"]) / "cancellation.pdf"
 
 
 def _get_logo_store() -> Path:
@@ -70,14 +60,14 @@ def get_dropdown_config():
           $ref: '#/definitions/DropdownConfigResponse'
     """
     repair_types = (
-        Setting.query.filter_by(category="repair_type", is_active=True)
+        Setting.query.filter_by(category=SETTING_REPAIR_TYPE, is_active=True)
         .order_by(Setting.sort_order, Setting.name)
         .all()
     )
     result = {
         "repair_type": [{"id": s.id, "name": s.name} for s in repair_types],
     }
-    return Response(json.dumps(result), status=200, mimetype="application/json")
+    return json_response(result)
 
 
 @config_bp.route("/config/pruefgeraete", methods=["GET"])
@@ -97,208 +87,12 @@ def get_pruefgeraete():
             $ref: '#/definitions/PruefgeraetResponse'
     """
     devices = (
-        Setting.query.filter_by(category="test_device", is_active=True)
+        Setting.query.filter_by(category=SETTING_TEST_DEVICE, is_active=True)
         .order_by(Setting.sort_order, Setting.name)
         .all()
     )
-    result = [
-        PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices
-    ]
-    return Response(json.dumps(result), status=200, mimetype="application/json")
-
-
-@config_bp.route("/config/disclaimer", methods=["GET"])
-def get_disclaimer_template():
-    """
-    Serve the active disclaimer PDF template for inline display.
-    ---
-    operationId: getDisclaimerTemplate
-    tags:
-      - Configuration
-    responses:
-      200:
-        description: Active disclaimer PDF
-      404:
-        description: No disclaimer configured
-    """
-    pdf_service = current_app.pdf_service  # type: ignore
-    path = Path(pdf_service.pdf_path)
-    if not path.exists():
-        return Response(
-            json.dumps({"reply": "error", "error": "No disclaimer PDF configured"}),
-            status=404,
-            mimetype="application/json",
-        )
-    return send_file(str(path), mimetype="application/pdf")
-
-
-def _handle_pdf_template_upload(store_path: Path, pdf_service, label: str) -> Response:
-    """Validate an uploaded PDF template for AcroForm fields, persist it, and reload the PDFService."""
-    if "file" not in request.files:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    uploaded_file = request.files["file"]
-    if not uploaded_file.filename or not uploaded_file.filename.lower().endswith(
-        ".pdf"
-    ):
-        return Response(
-            json.dumps({"reply": "error", "error": "Only PDF files are accepted"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    pdf_bytes = uploaded_file.read()
-    if len(pdf_bytes) < 4 or pdf_bytes[:4] != b"%PDF":
-        return Response(
-            json.dumps({"reply": "error", "error": "Uploaded file is not a valid PDF"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    # Validate required AcroForm fields
-    try:
-        doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-        page = doc.load_page(0)
-        field_names = {w.field_name for w in (page.widgets() or [])}
-        doc.close()
-    except Exception as e:
-        current_app.logger.warning("Uploaded PDF template could not be read: %s", e)
-        return Response(
-            json.dumps({"reply": "error", "error": "Could not read PDF"}),
-            status=400,
-            mimetype="application/json",
-        )
-
-    missing = [f for f in (FIELD_DATE, FIELD_SIGNATURE) if f not in field_names]
-    if missing:
-        found = ", ".join(sorted(field_names)) or "none"
-        return Response(
-            json.dumps(
-                {
-                    "reply": "error",
-                    "error": (
-                        f"PDF is missing required AcroForm fields: {', '.join(missing)}. "
-                        f"Fields found in PDF: {found}"
-                    ),
-                }
-            ),
-            status=422,
-            mimetype="application/json",
-        )
-
-    # Persist and hot-reload
-    store_path.parent.mkdir(parents=True, exist_ok=True)
-    store_path.write_bytes(pdf_bytes)
-
-    pdf_service.reload(str(store_path))
-    current_app.logger.info("%s template replaced via admin upload", label)
-
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
-
-
-@config_bp.route("/config/disclaimer", methods=["POST"])
-@admin_required
-def upload_disclaimer_template():
-    """
-    Upload and activate a new disclaimer PDF template (admin only).
-    The PDF must contain AcroForm fields named 'date' and 'signature'.
-    Takes effect immediately without a server restart.
-    ---
-    operationId: uploadDisclaimerTemplate
-    tags:
-      - Configuration
-    consumes:
-      - multipart/form-data
-    parameters:
-      - name: file
-        in: formData
-        type: file
-        required: true
-        description: PDF file with required AcroForm fields
-    responses:
-      200:
-        description: Template replaced successfully
-        schema:
-          $ref: '#/definitions/APIResponse'
-      400:
-        description: Invalid file
-      422:
-        description: PDF is missing required AcroForm fields
-    """
-    return _handle_pdf_template_upload(
-        _get_disclaimer_store(),
-        current_app.pdf_service,  # type: ignore[attr-defined]
-        "Disclaimer",
-    )
-
-
-@config_bp.route("/config/cancellation", methods=["GET"])
-def get_cancellation_template():
-    """
-    Serve the active cancellation PDF template for inline display.
-    ---
-    operationId: getCancellationTemplate
-    tags:
-      - Configuration
-    responses:
-      200:
-        description: Active cancellation PDF
-      404:
-        description: No cancellation template configured
-    """
-    cancellation_service = current_app.cancellation_pdf_service  # type: ignore[attr-defined]
-    path = Path(cancellation_service.pdf_path)
-    if not path.exists():
-        return Response(
-            json.dumps({"reply": "error", "error": "No cancellation PDF configured"}),
-            status=404,
-            mimetype="application/json",
-        )
-    return send_file(str(path), mimetype="application/pdf")
-
-
-@config_bp.route("/config/cancellation", methods=["POST"])
-@admin_required
-def upload_cancellation_template():
-    """
-    Upload and activate a new cancellation PDF template (admin only).
-    The PDF must contain AcroForm fields named 'date' and 'signature'.
-    Takes effect immediately without a server restart.
-    ---
-    operationId: uploadCancellationTemplate
-    tags:
-      - Configuration
-    consumes:
-      - multipart/form-data
-    parameters:
-      - name: file
-        in: formData
-        type: file
-        required: true
-        description: PDF file with required AcroForm fields
-    responses:
-      200:
-        description: Template replaced successfully
-        schema:
-          $ref: '#/definitions/APIResponse'
-      400:
-        description: Invalid file
-      422:
-        description: PDF is missing required AcroForm fields
-    """
-    return _handle_pdf_template_upload(
-        _get_cancellation_store(),
-        current_app.cancellation_pdf_service,  # type: ignore[attr-defined]
-        "Cancellation",
-    )
+    result = [PruefgeraetResponse.model_validate(s).model_dump(mode="json") for s in devices]
+    return json_response(result)
 
 
 @config_bp.route("/config/logo", methods=["GET"])
@@ -325,11 +119,7 @@ def get_logo():
         return send_file(str(logo_store), mimetype="image/png")
     if _LOGO_DEFAULT.exists():
         return send_file(str(_LOGO_DEFAULT), mimetype="image/jpeg")
-    return Response(
-        json.dumps({"reply": "error", "error": "No logo configured"}),
-        status=404,
-        mimetype="application/json",
-    )
+    return error_response("No logo configured", 404)
 
 
 @config_bp.route("/config/logo", methods=["POST"])
@@ -360,33 +150,16 @@ def upload_logo():
         description: Invalid or missing file
     """
     if "file" not in request.files:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No file provided")
 
     uploaded_file = request.files["file"]
     if not uploaded_file.filename:
-        return Response(
-            json.dumps({"reply": "error", "error": "No filename provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No filename provided")
 
     allowed_extensions = {".png", ".jpg", ".jpeg"}
     suffix = Path(uploaded_file.filename).suffix.lower()
     if suffix not in allowed_extensions:
-        return Response(
-            json.dumps(
-                {
-                    "reply": "error",
-                    "error": "Only PNG and JPEG images are accepted",
-                }
-            ),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Only PNG and JPEG images are accepted")
 
     image_bytes = uploaded_file.read()
 
@@ -394,13 +167,7 @@ def upload_logo():
         img = Image.open(io.BytesIO(image_bytes))
         img.verify()  # Raises on invalid/truncated image data
     except (UnidentifiedImageError, Exception):
-        return Response(
-            json.dumps(
-                {"reply": "error", "error": "Uploaded file is not a valid image"}
-            ),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Uploaded file is not a valid image")
 
     # Re-open after verify() (verify() exhausts the stream/resets internal state)
     img = Image.open(io.BytesIO(image_bytes)).convert("RGBA")
@@ -414,11 +181,7 @@ def upload_logo():
     logo_store.write_bytes(out.getvalue())
     current_app.logger.info("Logo replaced via admin upload")
 
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done"})
 
 
 # ── Celebration sound ──────────────────────────────────────────────────────
@@ -476,33 +239,19 @@ def upload_celebration_sound():
     """
     uploaded_file = request.files.get("file")
     if uploaded_file is None or not uploaded_file.filename:
-        return Response(
-            json.dumps({"reply": "error", "error": "No file provided"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("No file provided")
 
     data = uploaded_file.read(CELEBRATION_SOUND_MAX_BYTES + 1)
     if len(data) > CELEBRATION_SOUND_MAX_BYTES:
-        return Response(
-            json.dumps({"reply": "error", "error": "The file is larger than 2 MB"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("The file is larger than 2 MB")
     if not _is_mp3(data[:4]):
-        return Response(
-            json.dumps({"reply": "error", "error": "Only MP3 files are accepted"}),
-            status=400,
-            mimetype="application/json",
-        )
+        return error_response("Only MP3 files are accepted")
 
     store = _get_celebration_sound_store()
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_bytes(data)
     current_app.logger.info("Celebration sound replaced via admin upload")
-    return Response(
-        json.dumps({"reply": "done"}), status=200, mimetype="application/json"
-    )
+    return json_response({"reply": "done"})
 
 
 @config_bp.route("/config/celebration-sound", methods=["DELETE"])
@@ -522,29 +271,10 @@ def reset_celebration_sound():
     """
     _get_celebration_sound_store().unlink(missing_ok=True)
     current_app.logger.info("Celebration sound reset to the default")
-    return Response(
-        json.dumps({"reply": "done"}), status=200, mimetype="application/json"
-    )
+    return json_response({"reply": "done"})
 
 
 # ── App-level configuration (org name, website) ────────────────────────────
-
-
-def _get_app_config() -> AppConfigResponse:
-    """Read application config from the DB, falling back to schema defaults."""
-    defaults = AppConfigResponse()
-    org_name_row = db.session.get(AppConfig, "org_name")
-    org_website_row = db.session.get(AppConfig, "org_website")
-    app_url_row = db.session.get(AppConfig, "app_url")
-    handover_row = db.session.get(AppConfig, "repair_handover_enabled")
-    return AppConfigResponse(
-        org_name=org_name_row.value if org_name_row else defaults.org_name,
-        org_website=org_website_row.value if org_website_row else defaults.org_website,
-        app_url=app_url_row.value if app_url_row else defaults.app_url,
-        repair_handover_enabled=(
-            handover_row.value if handover_row else defaults.repair_handover_enabled
-        ),
-    )
 
 
 @config_bp.route("/config/app-config", methods=["GET"])
@@ -561,11 +291,7 @@ def get_app_config():
         schema:
           $ref: '#/definitions/AppConfigResponse'
     """
-    return Response(
-        json.dumps(_get_app_config().model_dump()),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response(app_config_service.get_app_config().model_dump())
 
 
 @config_bp.route("/config/app-config", methods=["PUT"])
@@ -606,62 +332,10 @@ def update_app_config():
         return err
     assert body is not None
 
-    from datetime import datetime
-
-    now = datetime.utcnow()
-
-    if body.org_name is not None:
-        row = db.session.get(AppConfig, "org_name")
-        if row:
-            row.value = body.org_name
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="org_name", value=body.org_name, updated_at=now)
-            )
-
-    if body.org_website is not None:
-        row = db.session.get(AppConfig, "org_website")
-        if row:
-            row.value = body.org_website
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="org_website", value=body.org_website, updated_at=now)
-            )
-
-    if body.app_url is not None:
-        row = db.session.get(AppConfig, "app_url")
-        if row:
-            row.value = body.app_url
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(key="app_url", value=body.app_url, updated_at=now)
-            )
-
-    if body.repair_handover_enabled is not None:
-        value = "true" if body.repair_handover_enabled else "false"
-        row = db.session.get(AppConfig, "repair_handover_enabled")
-        if row:
-            row.value = value
-            row.updated_at = now
-        else:
-            db.session.add(
-                AppConfig(
-                    key="repair_handover_enabled",
-                    value=value,
-                    updated_at=now,
-                )
-            )
-
+    app_config_service.update_app_config(body)
     db.session.commit()
 
-    return Response(
-        json.dumps(_get_app_config().model_dump()),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response(app_config_service.get_app_config().model_dump())
 
 
 @config_bp.route("/config/features", methods=["GET"])
@@ -678,15 +352,9 @@ def get_features():
         schema:
           $ref: '#/definitions/FeaturesResponse'
     """
-    return Response(
-        json.dumps(
-            FeaturesResponse(
-                label_printer=bool(
-                    current_app.config.get("LABEL_PRINTER_ENABLED", False)
-                ),
-                repair_handover=_get_app_config().repair_handover_enabled,
-            ).model_dump()
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        FeaturesResponse(
+            label_printer=bool(current_app.config.get("LABEL_PRINTER_ENABLED", False)),
+            repair_handover=app_config_service.is_repair_handover_enabled(),
+        ).model_dump(),
     )

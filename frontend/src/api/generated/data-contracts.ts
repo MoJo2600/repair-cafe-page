@@ -641,9 +641,8 @@ export interface RepairListItem {
   /**
    * Repair status
    * @default "Offen"
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert";
   /**
    * Additional detail for repair status
    * @maxLength 100
@@ -901,9 +900,8 @@ export interface RepairResponse {
   /**
    * Repair status
    * @default "Offen"
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert";
   /**
    * Additional detail for repair status
    * @maxLength 100
@@ -984,9 +982,8 @@ export interface RepairUpdate {
   /**
    * Repair status
    * @default null
-   * @pattern ^(Offen|In Bearbeitung|Repariert|Nicht Repariert)$
    */
-  status?: string | null;
+  status?: "Offen" | "In Bearbeitung" | "Repariert" | "Nicht Repariert" | null;
   /**
    * Additional detail for repair status
    * @maxLength 100
@@ -1038,11 +1035,8 @@ export interface RepairsTimelineResponse {
 }
 
 export interface SettingCreate {
-  /**
-   * @minLength 1
-   * @maxLength 50
-   */
-  category: string;
+  /** Dropdown the value belongs to */
+  category: "repair_type" | "test_device";
   /**
    * @minLength 1
    * @maxLength 200
@@ -1460,25 +1454,9 @@ export interface UpdateAppConfigPayload {
   repair_handover_enabled?: boolean;
 }
 
-export interface UploadCancellationTemplatePayload {
-  /**
-   * PDF file with required AcroForm fields
-   * @format binary
-   */
-  file: File;
-}
-
 export interface UploadCelebrationSoundPayload {
   /**
    * MP3 file (max. 2 MB)
-   * @format binary
-   */
-  file: File;
-}
-
-export interface UploadDisclaimerTemplatePayload {
-  /**
-   * PDF file with required AcroForm fields
    * @format binary
    */
   file: File;
@@ -1544,6 +1522,8 @@ export interface PublishDocumentTemplateVersionParams {
 export interface ListRepairsParams {
   /** Filter repairs by customer ID */
   customer_id?: number;
+  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over */
+  active?: boolean;
 }
 
 export interface GetRepairByQrTokenParams {
@@ -1698,10 +1678,6 @@ export interface DeleteSettingParams {
 
 export interface UpdateSettingParams {
   settingId: number;
-}
-
-export interface GetStatDataParams {
-  type: "repairs" | "devices" | "time";
 }
 
 export interface DeactivateUserParams {

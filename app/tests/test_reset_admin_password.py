@@ -78,11 +78,13 @@ def test_reset_env_var_is_ignored(monkeypatch, tmp_path):
 
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("RESET_ADMIN_PASSWORD", "1")
+    from app.startup import ensure_admin_user, run_startup_tasks
+
     app = create_app("development")
+    run_startup_tasks(app)
     with app.app_context():
         admin = User.query.filter_by(username="admin").one()
         before = admin.password_hash
-        from app import ensure_admin_user
 
         ensure_admin_user(app)
         assert User.query.filter_by(username="admin").one().password_hash == before

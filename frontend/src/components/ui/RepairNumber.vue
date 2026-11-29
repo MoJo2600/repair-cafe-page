@@ -2,7 +2,11 @@
 import { getRepairStatusColor } from '@/domain/repairStatus'
 
 /** The repair number as avatar in its status color (docs/STYLEGUIDE.md → Repair identity). */
-const { id, status = null, size = 48 } = defineProps<{
+const {
+  id,
+  status = null,
+  size = 48,
+} = defineProps<{
   id: number | string | undefined
   status?: string | null
   size?: number
@@ -10,7 +14,7 @@ const { id, status = null, size = 48 } = defineProps<{
 </script>
 
 <template>
-  <v-avatar :color="getRepairStatusColor(status ?? undefined)" :size="size">
+  <v-avatar :color="status ? getRepairStatusColor(status) : undefined" :size="size">
     <span
       v-if="id !== undefined && id !== null"
       class="font-weight-bold"

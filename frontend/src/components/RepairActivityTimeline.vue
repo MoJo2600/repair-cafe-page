@@ -75,7 +75,6 @@ function onEntryClick(entry: RepairThreadEntry) {
         @click="onEntryClick(item.entry)"
       >
         <div :class="{ 'repair-entry': item.entry.type === 'repair' }">
-
           <!-- Status change, or a work log that also changed the status -->
           <div
             v-if="item.entry.type === 'repair' && item.entry.description"
@@ -116,8 +115,7 @@ function onEntryClick(entry: RepairThreadEntry) {
 
           <div
             v-else-if="
-              item.entry.type === 'assignee_change' ||
-              item.entry.type === 'handover_change'
+              item.entry.type === 'assignee_change' || item.entry.type === 'handover_change'
             "
             class="d-flex align-center ga-1 flex-wrap"
           >
@@ -125,7 +123,8 @@ function onEntryClick(entry: RepairThreadEntry) {
           </div>
 
           <div class="text-body-small text-medium-emphasis">
-            {{ item.timestamp }}<template v-if="item.entry.person"> · {{ item.entry.person }}</template>
+            {{ item.timestamp
+            }}<template v-if="item.entry.person"> · {{ item.entry.person }}</template>
             <span v-if="item.attachments > 0" class="ml-2">
               <v-icon icon="mdi-paperclip" size="x-small" />{{ item.attachments }}
             </span>

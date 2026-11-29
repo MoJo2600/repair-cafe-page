@@ -1,60 +1,21 @@
 """
-Main application entry point for RepairCafe Flask application.
-This file initializes the app and starts the scheduler.
+Creates the Flask application: the entry for `flask --app run.py run` (dev-start.sh)
+and, via wsgi.py, for Gunicorn.
 """
-import os
-import time
 
-# Import the application factory
+import sys
+
 from app import create_app
-from app.extensions import scheduler
-from app.tasks.scheduler import setup_scheduler, start_scheduler as start_scheduler_func
 
-# Create the Flask application
 app = create_app()
 
 
-def init_app_resources():
-    """Initialize app resources that should not load during CLI commands."""
-    # Initialize PDFSigner (triggers file check and prints message)
-    app.pdf_service.signer  # type: ignore[attr-defined]
-    app.logger.info("Application resources initialized")
-
-
-def start_scheduler_with_app():
-    """Start the background scheduler with app context."""
-    from app.web.routes import execute_mail_export
-
-    setup_scheduler(scheduler, app, execute_mail_export)
-    start_scheduler_func(scheduler)
-
-
-# Start scheduler when deployed with WSGI server (but not during Flask CLI commands)
-if os.environ.get('START_SCHEDULER') == '1' and not os.environ.get('FLASK_RUN_FROM_CLI'):
-    init_app_resources()
-    start_scheduler_with_app()
-
-
 if __name__ == "__main__":
-    import sys
-    try:
-        # Initialize resources and start the scheduler when running the app directly
-        init_app_resources()
-        start_scheduler_with_app()
-        
-        # Get port from command line or use default from config
-        port = int(sys.argv[1]) if len(sys.argv) > 1 else app.config.get('PORT', 5000)
-        
-        print(f"Starting RepairCafe application on port {port}")
-        print(f"Environment: {'Development' if app.config.get('DEBUG') else 'Production'}")
-        print(f"Registered blueprints: {list(app.blueprints.keys())}")
-        
-        app.run(
-            host='0.0.0.0',
-            port=port,
-            debug=app.config.get('DEBUG', False),
-            threaded=True
-        )
-    except KeyboardInterrupt:
-        time.sleep(5)
-        exit()
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else app.config.get("PORT", 5000)
+    print(f"Starting RepairCafe application on port {port}")
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=app.config.get("DEBUG", False),
+        threaded=True,
+    )

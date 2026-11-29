@@ -9,44 +9,46 @@ from flask import Blueprint, Response, current_app, request
 from pydantic import ValidationError
 from werkzeug.security import check_password_hash
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api, public_endpoint
 from app.auth.oidc import oidc_enabled
+from app.domain import repair_status
 from app.extensions import db, login_manager
-from app.models import AppConfig, Repair, Setting
+from app.models import Repair, Setting
 from app.models import User as DBUser
 from app.schemas import (
     AuthResponse,
     LoginRequest,
+    PinAutoLockRequest,
     PinDashboardCategoryCount,
     PinDashboardRepairItem,
     PinDashboardSummaryResponse,
     PinGeneratedResponse,
-    PinAutoLockRequest,
     PinGenerateRequest,
     PinSessionActionResponse,
     PinSessionStatusResponse,
     PinStatusResponse,
     PinUnlockRequest,
-    RepairsTimelinePoint,
 )
 from app.schemas import UserResponse as UserResponseSchema
+from app.services.app_config_service import is_repair_handover_enabled
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
+    IDLE_TIMEOUT,
     PinSessionRevoked,
     arm_pin_unlock_session,
     current_pin_session,
     end_browser_session,
     expire_pin_session_if_idle,
-    IDLE_TIMEOUT,
     lock_pin_session,
     pin_unlock_available,
     record_pin_activity,
     revoke_pin_unlock_session,
     set_auto_lock,
     unlock_pin_session,
-    utc_now,
 )
+from app.services.stats_service import weekly_status_timeline
 from app.validation import parse_request
 
 auth_bp = Blueprint("auth", __name__)
@@ -110,27 +112,15 @@ def api_login():
     user = DBUser.query.filter_by(username=body.username).first()
     if not user or not check_password_hash(user.password_hash, body.password):
         limiter.record_failure(ip, body.username)
-        return Response(
-            json.dumps({"reply": "error", "error": "Invalid credentials"}),
-            status=401,
-            mimetype="application/json",
-        )
+        return error_response("Invalid credentials", 401)
     limiter.reset_user(body.username)
 
     if not user.is_active:
-        return Response(
-            json.dumps({"reply": "error", "error": "Account is disabled"}),
-            status=403,
-            mimetype="application/json",
-        )
+        return error_response("Account is disabled", 403)
 
     # With SSO enabled, password login is only the break-glass path for local admins.
     if oidc_enabled() and (user.oidc_sub or not user.is_admin):
-        return Response(
-            json.dumps({"reply": "error", "error": "Bitte mit SSO anmelden"}),
-            status=403,
-            mimetype="application/json",
-        )
+        return error_response("Bitte mit SSO anmelden", 403)
 
     flask_login.login_user(user, remember=False)
     try:
@@ -139,21 +129,13 @@ def api_login():
         db.session.rollback()
         flask_login.logout_user()
         current_app.logger.exception("Could not establish PIN session after login")
-        return Response(
-            json.dumps({"reply": "error", "error": "Login temporarily unavailable"}),
-            status=503,
-            mimetype="application/json",
-        )
+        return error_response("Login temporarily unavailable", 503)
     current_app.logger.info(f"User '{user.username}' logged in")
-    return Response(
-        json.dumps(
-            {
-                "reply": "done",
-                "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
-            }
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        },
     )
 
 
@@ -175,15 +157,11 @@ def api_me():
         description: Not authenticated
     """
     user = flask_login.current_user
-    return Response(
-        json.dumps(
-            {
-                "reply": "done",
-                "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
-            }
-        ),
-        status=200,
-        mimetype="application/json",
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        },
     )
 
 
@@ -205,19 +183,13 @@ def api_logout():
         description: Not authenticated
     """
     username = (
-        flask_login.current_user.username
-        if flask_login.current_user.is_authenticated
-        else None
+        flask_login.current_user.username if flask_login.current_user.is_authenticated else None
     )
     revoke_pin_unlock_session()
     flask_login.logout_user()
     if username:
         current_app.logger.info("User '%s' logged out", username)
-    return Response(
-        json.dumps({"reply": "done"}),
-        status=200,
-        mimetype="application/json",
-    )
+    return json_response({"reply": "done"})
 
 
 @auth_bp.route("/auth/pin-session", methods=["GET"])
@@ -250,9 +222,7 @@ def api_pin_session_status():
         user=(
             None
             if locked
-            else UserResponseSchema.model_validate(
-                flask_login.current_user._get_current_object()
-            )
+            else UserResponseSchema.model_validate(flask_login.current_user._get_current_object())
         ),
     )
     return _pin_response(result)
@@ -407,9 +377,7 @@ def api_pin_unlock():
         db.session.rollback()
         return _pin_error(str(error), error.status)
     flask_login.login_user(user, remember=False, fresh=True)
-    return _pin_response(
-        AuthResponse(reply="done", data=UserResponseSchema.model_validate(user))
-    )
+    return _pin_response(AuthResponse(reply="done", data=UserResponseSchema.model_validate(user)))
 
 
 @auth_bp.route("/auth/pin-session/dashboard", methods=["GET"])
@@ -432,25 +400,20 @@ def api_pin_dashboard_summary():
     if isinstance(grant, Response):
         return grant
 
-    from collections import defaultdict
-    from datetime import date, timedelta
-
     from sqlalchemy import func
 
     counts = dict(
-        db.session.query(Repair.status, func.count(Repair.id))
-        .group_by(Repair.status)
-        .all()
+        db.session.query(Repair.status, func.count(Repair.id)).group_by(Repair.status).all()
     )
     total = sum(counts.values())
-    repaired = counts.get("Repariert", 0)
-    not_repaired = counts.get("Nicht Repariert", 0)
+    repaired = counts.get(repair_status.REPAIRED, 0)
+    not_repaired = counts.get(repair_status.NOT_REPAIRED, 0)
     denominator = repaired + not_repaired
 
     next_open_row = (
         db.session.query(Repair.id, Setting.name)
         .outerjoin(Setting, Repair.repair_type_id == Setting.id)
-        .filter(Repair.status == "Offen")
+        .filter(Repair.status == repair_status.OPEN)
         .order_by(Repair.id.asc())
         .first()
     )
@@ -460,7 +423,7 @@ def api_pin_dashboard_summary():
     in_progress_rows = (
         db.session.query(Repair.id, Setting.name)
         .outerjoin(Setting, Repair.repair_type_id == Setting.id)
-        .filter(Repair.status == "In Bearbeitung")
+        .filter(Repair.status == repair_status.IN_PROGRESS)
         .order_by(Repair.id.asc())
         .all()
     )
@@ -469,18 +432,14 @@ def api_pin_dashboard_summary():
         for repair_id, category_name in in_progress_rows
     ]
 
-    handover_config = db.session.get(AppConfig, "repair_handover_enabled")
-    repair_handover_enabled = bool(
-        handover_config
-        and handover_config.value.strip().lower() in {"1", "true", "yes", "on"}
-    )
+    repair_handover_enabled = is_repair_handover_enabled()
     ready_for_pickup_rows = []
     if repair_handover_enabled:
         ready_for_pickup_rows = (
             db.session.query(Repair.id, Setting.name)
             .outerjoin(Setting, Repair.repair_type_id == Setting.id)
             .filter(
-                Repair.status.in_(["Repariert", "Nicht Repariert"]),
+                Repair.status.in_(repair_status.CLOSED_STATUSES),
                 Repair.handed_over_at.is_(None),
             )
             .order_by(Repair.closed_at.asc(), Repair.id.asc())
@@ -504,36 +463,12 @@ def api_pin_dashboard_summary():
         for category_name, category_count in top_category_rows
     ]
 
-    cutoff = date.today() - timedelta(days=365)
-    rows = (
-        db.session.query(Repair.datum, Repair.status)
-        .filter(Repair.datum >= cutoff)
-        .all()
-    )
-    weekly_counts = defaultdict(lambda: defaultdict(int))
-    for row in rows:
-        year, week, _ = row.datum.isocalendar()
-        weekly_counts[f"{year}-{week:02d}"][row.status] += 1
-    timeline = []
-    for week_key in sorted(weekly_counts):
-        year, week = week_key.split("-")
-        label = f"KW {int(week)} {year}"
-        timeline.append(
-            RepairsTimelinePoint(
-                week=week_key,
-                label=label,
-                offen=weekly_counts[week_key].get("Offen", 0),
-                in_bearbeitung=weekly_counts[week_key].get("In Bearbeitung", 0),
-                abgeschlossen=weekly_counts[week_key].get("Repariert", 0),
-                nicht_repariert=weekly_counts[week_key].get("Nicht Repariert", 0),
-            )
-        )
     result = PinDashboardSummaryResponse(
         total_repairs=total,
-        open_repairs=counts.get("Offen", 0),
+        open_repairs=counts.get(repair_status.OPEN, 0),
         next_repair_id=next_repair_id,
         next_repair_category=next_repair_category,
-        in_progress_repairs=counts.get("In Bearbeitung", 0),
+        in_progress_repairs=counts.get(repair_status.IN_PROGRESS, 0),
         in_progress_items=in_progress_items,
         repair_handover_enabled=repair_handover_enabled,
         ready_for_pickup_count=len(ready_for_pickup_items),
@@ -542,7 +477,7 @@ def api_pin_dashboard_summary():
         not_repaired_repairs=not_repaired,
         success_rate=round(repaired / denominator * 100) if denominator else None,
         top_categories=top_categories,
-        timeline=timeline,
+        timeline=weekly_status_timeline(),
     )
     return _pin_response(result)
 

@@ -88,13 +88,6 @@ otherwise Docker creates an empty directory in place of the socket. Setup guide:
 If you don't use a printer and the host has no CUPS, remove the
 `/run/cups/cups.sock` volume line from `compose.yaml`.
 
-### Scheduled e-mail export
-
-`EMAIL_ENABLED=true` with the Mailtrap settings enables `GET /api/mailexport`
-(admin only), which sends all repairs as CSV in a password-protected ZIP. The
-built-in schedule (third Saturday of the month, 20:00) only runs when the backend is
-started with `START_SCHEDULER=1`; the supplied `compose.yaml` does not set it.
-
 ## Configuration changes
 
 The backend reads its environment only at container creation. After editing `.env`:
@@ -119,10 +112,7 @@ and compare your `.env` against `.env.example` for new variables.
 | Location | Contents |
 |---|---|
 | volume `db_data` | MariaDB database |
-| volume `app_data` → `/data` | signed disclaimers and cancellations, attachments and photos, uploaded templates, logo and celebration sound |
-| `./config` → `/config` (read-only) | bundled sample templates (`Disclaimer_sample.pdf`, `Cancellation_sample.pdf`) |
-
-Uploaded templates in `/data` take precedence over the samples in `/config`.
+| volume `app_data` → `/data` | attachments and photos (including signed disclaimers and cancellations), logo and celebration sound |
 
 If you switch `/data` to a bind mount whose files belong to root, run
 `chown -R 1000:1000 <dir>` once on the host.

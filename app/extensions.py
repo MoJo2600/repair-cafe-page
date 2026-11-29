@@ -6,7 +6,6 @@ Extensions are initialized here and imported by other modules.
 import os
 
 import flask_login
-from apscheduler.schedulers.background import BackgroundScheduler
 from flasgger import Swagger
 from flask_cors import CORS
 from flask_migrate import Migrate
@@ -16,7 +15,6 @@ from flask_sqlalchemy import SQLAlchemy
 db = SQLAlchemy()
 migrate = Migrate()
 login_manager = flask_login.LoginManager()
-scheduler = BackgroundScheduler()
 
 
 def init_cors(app):
@@ -26,9 +24,7 @@ def init_cors(app):
     origin), so CORS is off by default. A wildcard combined with credentials
     would let any website make authenticated requests on a user's behalf.
     """
-    origins = [
-        o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
-    ]
+    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     if not origins:
         return
     CORS(
@@ -51,9 +47,13 @@ def init_swagger(app):
         AppConfigResponse,
         AuthConfigResponse,
         AuthResponse,
+        CustomerCreate,
         CustomerResponse,
+        CustomerSearchResponse,
+        CustomerSingleResponse,
         CustomerWithRepairCountResponse,
         DocumentBlankPrintRequest,
+        DocumentRenderContext,
         DocumentRenderRequest,
         DocumentTemplateListResponse,
         DocumentTemplateResponse,
@@ -62,8 +62,11 @@ def init_swagger(app):
         DocumentTemplateVersionCreate,
         DocumentTemplateVersionResponse,
         DocumentTemplateVersionSingleResponse,
+        DropdownConfigResponse,
         FeaturesResponse,
+        IdResponse,
         LoginRequest,
+        PinAutoLockRequest,
         PinDashboardCategoryCount,
         PinDashboardRepairItem,
         PinDashboardSummaryResponse,
@@ -73,47 +76,40 @@ def init_swagger(app):
         PinSessionStatusResponse,
         PinStatusResponse,
         PinUnlockRequest,
-        PinAutoLockRequest,
         PruefgeraetResponse,
         RepairAttachmentListResponse,
         RepairAttachmentResponse,
+        RepairCancellationCreate,
         RepairCreate,
         RepairCreateResponse,
-        RepairCancellationCreate,
-        SettingSingleResponse,
-        SettingCreate,
-        SettingUpdate,
-        IdResponse,
-        UserListResponse,
-        UserSingleResponse,
-        CustomerSingleResponse,
-        CustomerSearchResponse,
-        UserCreate,
-        UserUpdate,
-        CustomerCreate,
-        RepairLogUpdate,
         RepairListItem,
         RepairListResponse,
-        RepairLogCreateResponse,
-        RepairLogSingleResponse,
-        RepairSingleResponse,
-        DropdownConfigResponse,
-        DocumentRenderContext,
-        SettingOption,
-        VdeTestSingleResponse,
         RepairLogCreate,
+        RepairLogCreateResponse,
         RepairLogListResponse,
         RepairLogResponse,
+        RepairLogSingleResponse,
+        RepairLogUpdate,
         RepairResponse,
+        RepairSingleResponse,
         RepairsTimelinePoint,
         RepairsTimelineResponse,
         RepairUpdate,
+        SettingCreate,
+        SettingOption,
         SettingResponse,
+        SettingSingleResponse,
+        SettingUpdate,
+        UserCreate,
+        UserListResponse,
         UserResponse,
+        UserSingleResponse,
+        UserUpdate,
         VdeTestCreate,
         VdeTestCreateResponse,
         VdeTestListResponse,
         VdeTestResponse,
+        VdeTestSingleResponse,
     )
     from app.utils import pydantic_to_swagger
 
@@ -137,21 +133,13 @@ def init_swagger(app):
                 "PinStatusResponse": pydantic_to_swagger(PinStatusResponse),
                 "PinGenerateRequest": pydantic_to_swagger(PinGenerateRequest),
                 "PinGeneratedResponse": pydantic_to_swagger(PinGeneratedResponse),
-                "PinSessionStatusResponse": pydantic_to_swagger(
-                    PinSessionStatusResponse
-                ),
+                "PinSessionStatusResponse": pydantic_to_swagger(PinSessionStatusResponse),
                 "PinUnlockRequest": pydantic_to_swagger(PinUnlockRequest),
                 "PinAutoLockRequest": pydantic_to_swagger(PinAutoLockRequest),
-                "PinSessionActionResponse": pydantic_to_swagger(
-                    PinSessionActionResponse
-                ),
-                "PinDashboardCategoryCount": pydantic_to_swagger(
-                    PinDashboardCategoryCount
-                ),
+                "PinSessionActionResponse": pydantic_to_swagger(PinSessionActionResponse),
+                "PinDashboardCategoryCount": pydantic_to_swagger(PinDashboardCategoryCount),
                 "PinDashboardRepairItem": pydantic_to_swagger(PinDashboardRepairItem),
-                "PinDashboardSummaryResponse": pydantic_to_swagger(
-                    PinDashboardSummaryResponse
-                ),
+                "PinDashboardSummaryResponse": pydantic_to_swagger(PinDashboardSummaryResponse),
                 "FeaturesResponse": pydantic_to_swagger(FeaturesResponse),
                 "LoginRequest": pydantic_to_swagger(LoginRequest),
                 "CustomerResponse": pydantic_to_swagger(CustomerResponse),
@@ -163,42 +151,24 @@ def init_swagger(app):
                 "RepairUpdate": pydantic_to_swagger(RepairUpdate),
                 "RepairResponse": pydantic_to_swagger(RepairResponse),
                 "RepairCreateResponse": pydantic_to_swagger(RepairCreateResponse),
-                "RepairCancellationCreate": pydantic_to_swagger(
-                    RepairCancellationCreate
-                ),
-                "DocumentBlankPrintRequest": pydantic_to_swagger(
-                    DocumentBlankPrintRequest
-                ),
-                "DocumentRenderRequest": pydantic_to_swagger(
-                    DocumentRenderRequest
-                ),
-                "DocumentTemplateUpdate": pydantic_to_swagger(
-                    DocumentTemplateUpdate
-                ),
-                "DocumentTemplateVersionCreate": pydantic_to_swagger(
-                    DocumentTemplateVersionCreate
-                ),
-                "DocumentTemplateResponse": pydantic_to_swagger(
-                    DocumentTemplateResponse
-                ),
+                "RepairCancellationCreate": pydantic_to_swagger(RepairCancellationCreate),
+                "DocumentBlankPrintRequest": pydantic_to_swagger(DocumentBlankPrintRequest),
+                "DocumentRenderRequest": pydantic_to_swagger(DocumentRenderRequest),
+                "DocumentTemplateUpdate": pydantic_to_swagger(DocumentTemplateUpdate),
+                "DocumentTemplateVersionCreate": pydantic_to_swagger(DocumentTemplateVersionCreate),
+                "DocumentTemplateResponse": pydantic_to_swagger(DocumentTemplateResponse),
                 "DocumentTemplateVersionResponse": pydantic_to_swagger(
                     DocumentTemplateVersionResponse
                 ),
-                "DocumentTemplateListResponse": pydantic_to_swagger(
-                    DocumentTemplateListResponse
-                ),
+                "DocumentTemplateListResponse": pydantic_to_swagger(DocumentTemplateListResponse),
                 "DocumentTemplateSingleResponse": pydantic_to_swagger(
                     DocumentTemplateSingleResponse
                 ),
                 "DocumentTemplateVersionSingleResponse": pydantic_to_swagger(
                     DocumentTemplateVersionSingleResponse
                 ),
-                "RepairAttachmentResponse": pydantic_to_swagger(
-                    RepairAttachmentResponse
-                ),
-                "RepairAttachmentListResponse": pydantic_to_swagger(
-                    RepairAttachmentListResponse
-                ),
+                "RepairAttachmentResponse": pydantic_to_swagger(RepairAttachmentResponse),
+                "RepairAttachmentListResponse": pydantic_to_swagger(RepairAttachmentListResponse),
                 "RepairsTimelinePoint": pydantic_to_swagger(RepairsTimelinePoint),
                 "RepairsTimelineResponse": pydantic_to_swagger(RepairsTimelineResponse),
                 "SettingResponse": pydantic_to_swagger(SettingResponse),

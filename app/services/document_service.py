@@ -6,9 +6,9 @@ import html
 import io
 import re
 import uuid
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
-from collections.abc import Mapping
 from typing import Any
 
 from bleach.css_sanitizer import CSSSanitizer
@@ -119,9 +119,7 @@ def validate_placeholders(raw_html: str) -> None:
     tokens = _PLACEHOLDER_RE.findall(raw_html)
     unknown = sorted(set(tokens) - ALLOWED_PLACEHOLDERS)
     if unknown:
-        raise DocumentValidationError(
-            "Unbekannte Platzhalter: " + ", ".join(unknown)
-        )
+        raise DocumentValidationError("Unbekannte Platzhalter: " + ", ".join(unknown))
     remainder = _PLACEHOLDER_RE.sub("", raw_html)
     if "{{" in remainder or "}}" in remainder:
         raise DocumentValidationError("Platzhalter müssen die Form {{ name }} haben")
@@ -156,8 +154,7 @@ def _signature_markup(signature: str | None) -> str:
         raise DocumentValidationError("Ungültige Unterschrift") from exc
     mime = "image/png" if header.endswith("png;base64") else "image/jpeg"
     return (
-        f'<img src="data:{mime};base64,{encoded}" '
-        'alt="Unterschrift" class="document-signature">'
+        f'<img src="data:{mime};base64,{encoded}" ' 'alt="Unterschrift" class="document-signature">'
     )
 
 
@@ -293,16 +290,12 @@ def active_version_for_role(role: str) -> DocumentTemplateVersion:
     return template.active_version
 
 
-def pinned_version_for_role(
-    role: str, version_id: int | None
-) -> DocumentTemplateVersion:
+def pinned_version_for_role(role: str, version_id: int | None) -> DocumentTemplateVersion:
     """Pin a supplied version for a system role, or pin its current active version."""
     if version_id is None:
         return active_version_for_role(role)
     version = (
-        DocumentTemplateVersion.query.options(
-            joinedload(DocumentTemplateVersion.template)
-        )
+        DocumentTemplateVersion.query.options(joinedload(DocumentTemplateVersion.template))
         .join(
             DocumentTemplate,
             DocumentTemplate.id == DocumentTemplateVersion.template_id,
@@ -322,9 +315,7 @@ def pinned_version_for_role(
 
 def pinned_version(template_id: int, version_id: int) -> DocumentTemplateVersion:
     version = (
-        DocumentTemplateVersion.query.options(
-            joinedload(DocumentTemplateVersion.template)
-        )
+        DocumentTemplateVersion.query.options(joinedload(DocumentTemplateVersion.template))
         .filter_by(id=version_id, template_id=template_id)
         .first()
     )
@@ -373,11 +364,7 @@ def store_document_attachment(
     """Stage a PDF under attachments and return commit cleanup information."""
     if not pdf_bytes.startswith(b"%PDF-"):
         raise DocumentValidationError("Generiertes Dokument ist keine gültige PDF-Datei")
-    destination = (
-        Path(current_app.config["DATA_DIR"])
-        / "attachments"
-        / str(repair.id)
-    )
+    destination = attachment_dir(repair.id)
     destination.mkdir(parents=True, exist_ok=True)
     stored_filename = f"{uuid.uuid4().hex}.pdf"
     path = destination / stored_filename
@@ -407,13 +394,23 @@ def store_document_attachment(
     return attachment, path, replaced
 
 
+def read_pdf_upload(uploaded_file) -> bytes:
+    """Bytes of an uploaded PDF (werkzeug FileStorage); checks the name and the %PDF header."""
+    if not uploaded_file.filename or not uploaded_file.filename.lower().endswith(".pdf"):
+        raise DocumentValidationError("Only PDF files are accepted")
+    pdf_bytes = uploaded_file.read()
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise DocumentValidationError("Uploaded file is not a valid PDF")
+    return pdf_bytes
+
+
+def attachment_dir(repair_id: int) -> Path:
+    """Directory of a repair's attachments below DATA_DIR."""
+    return Path(current_app.config["DATA_DIR"]) / "attachments" / str(repair_id)
+
+
 def attachment_path(repair_id: int, attachment: RepairAttachment) -> Path:
-    return (
-        Path(current_app.config["DATA_DIR"])
-        / "attachments"
-        / str(repair_id)
-        / attachment.stored_filename
-    )
+    return attachment_dir(repair_id) / attachment.stored_filename
 
 
 def cleanup_replaced_document_files(replaced: list[tuple[Path, int]]) -> None:
@@ -422,18 +419,12 @@ def cleanup_replaced_document_files(replaced: list[tuple[Path, int]]) -> None:
         try:
             path.unlink(missing_ok=True)
         except OSError as exc:
-            current_app.logger.warning(
-                "Could not remove superseded document %s: %s", path, exc
-            )
+            current_app.logger.warning("Could not remove superseded document %s: %s", path, exc)
 
 
-def latest_document_attachment(
-    repair_id: int, attachment_type: str
-) -> RepairAttachment | None:
+def latest_document_attachment(repair_id: int, attachment_type: str) -> RepairAttachment | None:
     return (
-        RepairAttachment.query.filter_by(
-            repair_id=repair_id, attachment_type=attachment_type
-        )
+        RepairAttachment.query.filter_by(repair_id=repair_id, attachment_type=attachment_type)
         .order_by(RepairAttachment.id.desc())
         .first()
     )

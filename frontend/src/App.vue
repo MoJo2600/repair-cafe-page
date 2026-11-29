@@ -15,7 +15,7 @@
       <v-btn icon aria-label="Neue Reparatur" @click="router.push('/create-repair')">
         <v-icon>mdi-plus</v-icon>
       </v-btn>
-      <v-btn icon aria-label="QR-Code scannen" @click="qrScannerOpen = true">
+      <v-btn icon aria-label="QR-Code scannen" @click="openScanner">
         <v-icon>mdi-qrcode-scan</v-icon>
       </v-btn>
       <div
@@ -60,12 +60,12 @@
     <!-- Global toasts (useToast); unmounted while locked so nothing shows on the PIN screen -->
     <v-snackbar-queue v-if="canUseApp" v-model="toastQueue" location="bottom right" closable />
 
-    <QrScannerDialog v-if="canUseApp" v-model="qrScannerOpen" />
+    <QrScannerDialog v-if="canUseApp && qrScannerRequested" v-model="qrScannerOpen" />
   </v-app>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/authStore'
@@ -73,7 +73,10 @@ import { usePinSession } from '@/composables/usePinSession'
 import { useToastQueue } from '@/composables/useToast'
 import AppNavigation from '@/components/AppNavigation.vue'
 import AutoLockMenu from '@/components/AutoLockMenu.vue'
-import QrScannerDialog from '@/components/QrScannerDialog.vue'
+import { useQrScanner } from '@/composables/useQrScanner'
+
+// Loaded on first use: keeps jsQR out of the start bundle
+const QrScannerDialog = defineAsyncComponent(() => import('@/components/QrScannerDialog.vue'))
 
 const router = useRouter()
 const route = useRoute()
@@ -83,7 +86,7 @@ const { canUseApp, lockNow, secondsUntilLock, setAutoLockForDevice } = usePinSes
 const { smAndDown } = useDisplay()
 
 const navOpen = ref(false)
-const qrScannerOpen = ref(false)
+const { open: qrScannerOpen, requested: qrScannerRequested, openScanner } = useQrScanner()
 
 function formatLockCountdown(seconds: number): string {
   const minutes = Math.floor(seconds / 60)

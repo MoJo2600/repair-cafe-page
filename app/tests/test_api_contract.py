@@ -7,22 +7,21 @@ from pydantic import TypeAdapter
 
 from app.extensions import db
 from app.models import Setting
-from app.tests.conftest import _make_user, login_as
 from app.schemas import (
+    APIResponse,
+    AppConfigResponse,
     AuthConfigResponse,
     AuthResponse,
+    CustomerSearchResponse,
+    CustomerSingleResponse,
+    DropdownConfigResponse,
+    FeaturesResponse,
+    IdResponse,
     PinDashboardSummaryResponse,
     PinSessionActionResponse,
     PinSessionStatusResponse,
     PinStatusResponse,
-    AppConfigResponse,
-    FeaturesResponse,
     PruefgeraetResponse,
-    APIResponse,
-    CustomerSearchResponse,
-    CustomerSingleResponse,
-    DropdownConfigResponse,
-    IdResponse,
     RepairAttachmentListResponse,
     RepairListResponse,
     RepairLogCreateResponse,
@@ -37,6 +36,7 @@ from app.schemas import (
     VdeTestListResponse,
     VdeTestSingleResponse,
 )
+from app.tests.conftest import _make_user, login_as
 
 
 def _validate(model, response, status=200):
@@ -129,7 +129,9 @@ def test_vde_test_endpoints_match_spec(helper_client, helper_user):
 def test_lookup_endpoints_match_spec(helper_client):
     repair_id = _create_repair(helper_client)["id"]
 
-    _validate(RepairAttachmentListResponse, helper_client.get(f"/api/repairs/{repair_id}/attachments"))
+    _validate(
+        RepairAttachmentListResponse, helper_client.get(f"/api/repairs/{repair_id}/attachments")
+    )
     dropdowns = _validate(DropdownConfigResponse, helper_client.get("/api/config/dropdowns"))
     assert [option.name for option in dropdowns.repair_type] == ["Elektro"]
 
@@ -153,7 +155,9 @@ def test_customer_endpoints_match_spec(client, app):
     _validate(CustomerSingleResponse, client.get(f"/api/customers/{customer_id}"))
     _validate(
         CustomerSingleResponse,
-        client.put(f"/api/customers/{customer_id}", json={"vorname": "Max", "nachname": "Mustermann"}),
+        client.put(
+            f"/api/customers/{customer_id}", json={"vorname": "Max", "nachname": "Mustermann"}
+        ),
     )
     found = _validate(CustomerSearchResponse, client.get("/api/customers/search?q=Muster"))
     assert [c.id for c in found.data] == [customer_id]
@@ -227,7 +231,8 @@ def test_auth_endpoints_match_spec(client, helper_user):
     assert client.get("/api/auth/pin-session").status_code == 401
 
     _validate(
-        AuthResponse, client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
+        AuthResponse,
+        client.post("/api/auth/login", json={"username": "helfer", "password": "secret"}),
     )
     _validate(AuthResponse, client.get("/api/auth/me"))
     _validate(PinSessionStatusResponse, client.get("/api/auth/pin-session"))

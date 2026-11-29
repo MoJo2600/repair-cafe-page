@@ -5,7 +5,9 @@ from app.models import Repair
 
 
 def _repair(datum, status):
-    return Repair(datum=datum, geraet_art="Toaster", status=status, qr_token=f"t{id(datum)}{status}")
+    return Repair(
+        datum=datum, geraet_art="Toaster", status=status, qr_token=f"t{id(datum)}{status}"
+    )
 
 
 def test_timeline_groups_by_iso_week(helper_client):

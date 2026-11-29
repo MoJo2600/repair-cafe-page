@@ -19,21 +19,11 @@ services:
     environment:
       FLASK_ENV: production
       DATA_DIR: ${DATA_DIR:-/data}
-      CONFIG_DIR: ${CONFIG_DIR:-/config}
-      SIGNED_PDF_STORAGE_PATH: ${SIGNED_PDF_STORAGE_PATH:-}
-      SIGNED_CANCELLATION_STORAGE_PATH: ${SIGNED_CANCELLATION_STORAGE_PATH:-}
       MYSQL_HOST: db
       MYSQL_DATABASE: ${MYSQL_DATABASE:-repaircafepage}
       MYSQL_USER: ${MYSQL_USER:-repaircafe}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
-      # Optional – email export
-      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
-      MAIL_TOKEN: ${MAIL_TOKEN:-}
-      MAIL_SENDER: ${MAIL_SENDER:-}
-      MAIL_SENDER_NAME: ${MAIL_SENDER_NAME:-RepairCafe}
-      EXPORT_MAIL_RECEIVER: ${EXPORT_MAIL_RECEIVER:-}
-      ZIP_PASSWORD: ${ZIP_PASSWORD:-}
       # Set to "true" only when TLS terminates upstream (HTTPS deployment).
       # Over plain HTTP (local network / Pi) keep this "false".
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
@@ -67,7 +57,6 @@ services:
       - "host-gateway:host-gateway"
     volumes:
       - app_data:/data
-      - ./config:/config:ro
       # Mount the host CUPS Unix socket so `lp` inside the container can submit
       # print jobs to the host's CUPS daemon (configured via /etc/cups/client.conf):
       - /run/cups/cups.sock:/run/cups/cups.sock

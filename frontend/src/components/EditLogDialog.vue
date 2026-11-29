@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import { api } from '@/api/client'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -68,11 +69,14 @@ async function save() {
 
   saving.value = true
   try {
-    const response = await api.updateRepairLog({ repairId: repairId, logId: log.id }, {
-      user_id: userId.value ?? undefined,
-      reparatur_besch: description.value,
-      reparatur_dauer: duration.value ?? 0,
-    })
+    const response = await api.updateRepairLog(
+      { repairId: repairId, logId: log.id },
+      {
+        user_id: userId.value ?? undefined,
+        reparatur_besch: description.value,
+        reparatur_dauer: duration.value ?? 0,
+      }
+    )
     if (response.reply === 'done') {
       toast.success('Logeintrag aktualisiert')
       open.value = false
@@ -183,19 +187,14 @@ async function remove() {
       </v-card-actions>
     </v-card>
 
-    <v-dialog v-model="confirmDelete" max-width="400px">
-      <v-card>
-        <v-card-title class="text-headline-small">Logeintrag löschen</v-card-title>
-        <v-card-text>
-          Soll dieser Logeintrag wirklich gelöscht werden? Diese Aktion kann nicht rückgängig
-          gemacht werden.
-        </v-card-text>
-        <v-card-actions>
-          <v-btn @click="confirmDelete = false">Abbrechen</v-btn>
-          <v-spacer></v-spacer>
-          <v-btn color="error" :loading="deleting" @click="remove">Löschen</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <ConfirmDialog
+      v-model="confirmDelete"
+      title="Logeintrag löschen"
+      :loading="deleting"
+      @confirm="remove"
+    >
+      Soll dieser Logeintrag wirklich gelöscht werden? Diese Aktion kann nicht rückgängig gemacht
+      werden.
+    </ConfirmDialog>
   </ResponsiveDialog>
 </template>

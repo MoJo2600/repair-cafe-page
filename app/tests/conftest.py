@@ -27,6 +27,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.models import User  # noqa: E402
+from app.startup import run_startup_tasks  # noqa: E402
 
 
 @pytest.fixture
@@ -34,6 +35,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
     app = create_app("development")
     app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+    run_startup_tasks(app)
     with app.app_context():
         yield app
         db.session.remove()
@@ -66,12 +68,9 @@ def helper_user(app):
 
 @pytest.fixture
 def helper_client(client, helper_user):
-    resp = client.post(
-        "/api/auth/login", json={"username": "helfer", "password": "secret"}
-    )
+    resp = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
     assert resp.status_code == 200
     return client
-
 
 
 def login_as(client, username, password="secret"):

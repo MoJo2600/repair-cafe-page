@@ -61,7 +61,10 @@ function onVisibilityChange() {
 
 onMounted(() => {
   void load()
-  refreshTimer = window.setInterval(() => void load(), REFRESH_MS)
+  // Hidden tabs skip the refresh; onVisibilityChange catches up when they return
+  refreshTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') void load()
+  }, REFRESH_MS)
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
 onUnmounted(() => {
@@ -91,7 +94,12 @@ const tiles = computed(() => {
     color: getRepairStatusColor(status),
   })
   return [
-    { title: 'Gesamt', value: s?.total_repairs, icon: 'mdi-clipboard-list-outline', color: 'primary' },
+    {
+      title: 'Gesamt',
+      value: s?.total_repairs,
+      icon: 'mdi-clipboard-list-outline',
+      color: 'primary',
+    },
     {
       title: 'Erfolgsquote',
       value: s?.success_rate == null ? undefined : `${s.success_rate} %`,
@@ -124,7 +132,13 @@ const chartData = computed(() => {
   const line = (label: string, key: keyof RepairsTimelinePoint, status: string) => {
     // Same status colors as everywhere else in the app (theme tokens)
     const color = String(colors[getRepairStatusColor(status)])
-    return { label, data: cumulative(key), borderColor: color, backgroundColor: color, tension: 0.3 }
+    return {
+      label,
+      data: cumulative(key),
+      borderColor: color,
+      backgroundColor: color,
+      tension: 0.3,
+    }
   }
   return {
     labels: timeline.value.map((point) => point.label),
@@ -164,7 +178,9 @@ const chartOptions = {
           <v-card-text>
             <v-skeleton-loader v-if="initialLoading" type="heading" color="transparent" />
             <template v-else-if="summary?.next_repair_id != null">
-              <div class="next-repair-number font-weight-black mb-2">#{{ summary.next_repair_id }}</div>
+              <div class="next-repair-number font-weight-black mb-2">
+                #{{ summary.next_repair_id }}
+              </div>
               <TagChip v-if="summary.next_repair_category" :label="summary.next_repair_category" />
             </template>
             <div v-else class="text-headline-small">Keine offenen Reparaturen</div>
@@ -210,10 +226,7 @@ const chartOptions = {
               icon="mdi-package-variant"
               :count="summary.ready_for_pickup_count"
             />
-            <p
-              v-if="!readyForPickupItems.length"
-              class="text-body-large text-medium-emphasis"
-            >
+            <p v-if="!readyForPickupItems.length" class="text-body-large text-medium-emphasis">
               Keine Geräte warten auf Abholung
             </p>
             <div v-else class="pickup-grid">
@@ -272,7 +285,9 @@ const chartOptions = {
           <v-card-text>
             <SectionTitle title="Häufigste Kategorien" icon="mdi-podium" />
             <v-skeleton-loader v-if="initialLoading" type="list-item@3" />
-            <p v-else-if="topCategories.length === 0" class="text-medium-emphasis">Noch keine Daten</p>
+            <p v-else-if="topCategories.length === 0" class="text-medium-emphasis">
+              Noch keine Daten
+            </p>
             <v-list v-else class="pa-0" bg-color="transparent">
               <v-list-item v-for="(entry, index) in topCategories" :key="entry.name" class="px-0">
                 <template #prepend>

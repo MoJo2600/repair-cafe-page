@@ -41,7 +41,12 @@
     <!-- Customer filter indicator -->
     <v-row v-if="customerFilter" class="mb-2">
       <v-col cols="auto">
-        <v-chip closable color="primary" prepend-icon="mdi-account" @click:close="clearCustomerFilter">
+        <v-chip
+          closable
+          color="primary"
+          prepend-icon="mdi-account"
+          @click:close="clearCustomerFilter"
+        >
           {{ customerFilter.name }}
         </v-chip>
       </v-col>
@@ -69,7 +74,11 @@
                 <RepairNumber :id="item.id" :status="item.status" :size="40" />
                 <div class="flex-grow-1 app-mobile-row__body">
                   <div class="text-title-medium">{{ item.geraet_art }}</div>
-                  <RepairMeta :status="item.status" :category="item.repair_type?.name" class="my-1" />
+                  <RepairMeta
+                    :status="item.status"
+                    :category="item.repair_type?.name"
+                    class="my-1"
+                  />
                   <div
                     v-if="repairHandoverEnabled && isClosedRepairStatus(item.status)"
                     class="text-body-small mt-1"
@@ -86,7 +95,9 @@
                   </div>
                   <div class="text-body-small text-medium-emphasis mt-1">
                     Angenommen am {{ formatDate(item.datum) }}
-                    <template v-if="item.closed_at"> · abgeschlossen {{ formatDate(item.closed_at) }}</template>
+                    <template v-if="item.closed_at">
+                      · abgeschlossen {{ formatDate(item.closed_at) }}</template
+                    >
                   </div>
                 </div>
                 <v-menu v-if="labelPrinterEnabled || authStore.isAdmin" location="bottom end">
@@ -179,14 +190,22 @@
             primary-label="Öffnen"
             primary-icon="mdi-open-in-new"
             :has-secondary="labelPrinterEnabled || authStore.isAdmin"
-            @primary="editRepair(item)">
+            @primary="editRepair(item)"
+          >
             <template v-if="labelPrinterEnabled || authStore.isAdmin" #secondary>
               <v-list-item
-v-if="labelPrinterEnabled" prepend-icon="mdi-printer" title="Etikett drucken"
-                @click="printLabel(item.id)" />
+                v-if="labelPrinterEnabled"
+                prepend-icon="mdi-printer"
+                title="Etikett drucken"
+                @click="printLabel(item.id)"
+              />
               <v-list-item
-v-if="authStore.isAdmin" prepend-icon="mdi-delete" title="Löschen"
-                base-color="error" @click="deleteRepair(item.id)" />
+                v-if="authStore.isAdmin"
+                prepend-icon="mdi-delete"
+                title="Löschen"
+                base-color="error"
+                @click="deleteRepair(item.id)"
+              />
             </template>
           </TableRowActions>
         </template>
@@ -196,148 +215,33 @@ v-if="authStore.isAdmin" prepend-icon="mdi-delete" title="Löschen"
         </template>
 
         <template #no-data>
-          <v-empty-state icon="mdi-clipboard-search-outline" title="Keine Reparaturen gefunden" size="56" />
+          <v-empty-state
+            icon="mdi-clipboard-search-outline"
+            title="Keine Reparaturen gefunden"
+            size="56"
+          />
         </template>
       </v-data-table>
     </v-card>
 
     <!-- Delete Confirmation Dialog -->
-    <v-dialog v-model="deleteDialog" max-width="420">
-      <v-card>
-        <v-card-title class="text-title-large">
-          <v-icon color="error" class="mr-2">mdi-delete-alert</v-icon>
-          Reparatur löschen?
-        </v-card-title>
-        <v-card-text>
-          Möchten Sie die Reparatur <strong>#{{ deleteTargetId }}</strong> wirklich löschen? Diese
-          Aktion kann nicht rückgängig gemacht werden.
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="deleting" @click="deleteDialog = false">Abbrechen</v-btn>
-          <v-btn color="error" variant="elevated" :loading="deleting" @click="confirmDelete">Löschen</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <!-- Edit Dialog -->
-    <v-dialog v-model="editDialog" max-width="800" persistent>
-      <v-card>
-        <v-card-title class="text-headline-small">
-          <v-icon icon="mdi-pencil" class="mr-2" />
-          Reparatur bearbeiten #{{ editedItem.id }}
-        </v-card-title>
-        <v-card-text>
-          <v-form ref="editForm">
-            <v-row density="compact">
-              <v-col cols="12" sm="6">
-                <v-text-field v-model="editedItem.datum" label="Datum" type="date" />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="editedItem.status"
-                  :items="statusOptions"
-                  label="Status"
-                  required
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="editedItem.status_detail"
-                  :items="currentStatusDetailOptions"
-                  label="Status Detail"
-                  clearable
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-select
-                  v-model="editedItem.repair_type_id"
-                  :items="repairTypes"
-                  item-value="id"
-                  item-title="name"
-                  label="Reparaturart"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  :model-value="editedItem.customer?.vorname"
-                  label="Vorname"
-                  readonly
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  :model-value="editedItem.customer?.nachname"
-                  label="Nachname"
-                  readonly
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  :model-value="editedItem.customer?.telefon"
-                  label="Telefon"
-                  readonly
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  :model-value="editedItem.customer?.email"
-                  label="E-Mail"
-                  type="email"
-                  readonly
-                />
-              </v-col>
-              <v-col cols="12">
-                <v-text-field v-model="editedItem.geraet_art" label="Geräteart" />
-              </v-col>
-              <v-col cols="12">
-                <v-textarea v-model="editedItem.defekt_besch" label="Defektbeschreibung" rows="3" />
-              </v-col>
-              <v-col cols="12">
-                <v-textarea
-                  v-model="editedItem.reparatur_besch"
-                  label="Reparaturbeschreibung"
-                  rows="3"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-autocomplete
-                  v-model="editedItem.user_id"
-                  :items="userStore.userOptions"
-                  label="Reparateur"
-                  clearable
-                  :loading="userStore.loading"
-                />
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-text-field
-                  v-model.number="editedItem.reparatur_dauer"
-                  label="Dauer (Minuten)"
-                  type="number"
-                />
-              </v-col>
-              <v-col cols="12">
-                <v-switch
-v-model="editedItem.din_pruef" label="DIN-Prüfung" color="primary" :true-value="true"
-                  :false-value="false" hide-details />
-              </v-col>
-            </v-row>
-          </v-form>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" :disabled="saving" @click="closeEditDialog">Abbrechen</v-btn>
-          <v-btn color="primary" variant="elevated" :loading="saving" @click="saveRepair">Speichern</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Reparatur löschen?"
+      icon="mdi-delete-alert"
+      :loading="deleting"
+      @confirm="confirmDelete"
+    >
+      Möchten Sie die Reparatur <strong>#{{ deleteTargetId }}</strong> wirklich löschen? Diese
+      Aktion kann nicht rückgängig gemacht werden.
+    </ConfirmDialog>
   </v-container>
 </template>
 
 <script setup lang="ts">
 import RepairNumber from '@/components/ui/RepairNumber.vue'
 import RepairMeta from '@/components/ui/RepairMeta.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
 import { personName } from '@/utils/person'
 import PageHeader from '@/components/ui/PageHeader.vue'
@@ -346,45 +250,37 @@ import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 import TagChip from '@/components/ui/TagChip.vue'
 import { api } from '@/api/client'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useUserStore } from '@/stores/userStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useConfigStore } from '@/stores/configStore'
+import { usePrintLabel } from '@/composables/usePrintLabel'
 import type { Repair } from '@/api/types'
 import { formatDate, formatDateTime } from '@/utils/date'
 import {
-  REPAIR_STATUSES,
-  REPAIR_STATUS_DETAIL_OPTIONS,
   isOpenRepairStatus,
   isClosedRepairStatus,
   isRepairReadyForPickup,
   isRepairHandedOver,
-  type RepairStatus,
 } from '@/domain/repairStatus'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
 
 const toast = useToast()
 
-type RepairEditForm = Partial<Omit<Repair, 'status' | 'user_id'>> & {
-  status?: RepairStatus
-  user_id?: number | null
-}
-
 const router = useRouter()
 const { smAndDown } = useDisplay()
 const route = useRoute()
-const userStore = useUserStore()
 const authStore = useAuthStore()
 
 const repairs = ref<Repair[]>([])
 const loading = ref(false)
 const totalCount = ref(0)
 
-const labelPrinterEnabled = ref(false)
-const repairHandoverEnabled = ref(false)
-const printingLabelId = ref<number | null>(null)
-
+const configStore = useConfigStore()
+const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
+const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
+const { printLabel } = usePrintLabel()
 
 const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'closed' | 'all'>('open')
 const search = ref('')
@@ -417,48 +313,6 @@ const filteredRepairs = computed(() => {
   return repairs.value.filter((repair) => isClosedRepairStatus(repair.status))
 })
 
-// Edit dialog state
-const editDialog = ref(false)
-const saving = ref(false)
-const editedItem = ref<RepairEditForm>({})
-const defaultItem: RepairEditForm = {
-  datum: '',
-  geraet_art: '',
-  defekt_besch: '',
-  status_detail: '',
-  reparatur_besch: '',
-  user_id: undefined,
-  reparatur_dauer: 0,
-  status: 'Offen',
-  din_pruef: false,
-}
-
-const statusOptions = [...REPAIR_STATUSES]
-
-const currentStatusDetailOptions = computed(() => {
-  if (!editedItem.value.status) return []
-  return (
-    REPAIR_STATUS_DETAIL_OPTIONS[
-    editedItem.value.status as keyof typeof REPAIR_STATUS_DETAIL_OPTIONS
-    ] || []
-  )
-})
-
-// Dropdown options from backend
-const repairTypes = ref<Array<{ id: number; name: string }>>([])
-
-// Load dropdown options from backend
-async function loadDropdownOptions() {
-  try {
-    const config = await api.getDropdownConfig()
-    if (config.repair_type) {
-      repairTypes.value = config.repair_type
-    }
-  } catch (err) {
-    toast.error(errorMessage(err, 'Reparaturarten konnten nicht geladen werden'))
-  }
-}
-
 function customerNameFilter(value: unknown, query: string, item?: { raw: Repair }): boolean {
   if (!query) return true
   const q = query.toLowerCase()
@@ -478,9 +332,7 @@ const headers = computed(() => [
   { title: 'Reparateur', key: 'user', sortable: false },
   { title: 'Kategorie', key: 'repair_type', sortable: false },
   { title: 'Abschlussgrund', key: 'status_detail', sortable: true },
-  ...(repairHandoverEnabled.value
-    ? [{ title: 'Übergabe', key: 'handover', sortable: false }]
-    : []),
+  ...(repairHandoverEnabled.value ? [{ title: 'Übergabe', key: 'handover', sortable: false }] : []),
   { title: 'Dauer', key: 'reparatur_dauer', sortable: true },
   { title: 'Angenommen', key: 'datum', sortable: true },
   { title: 'Abgeschlossen', key: 'closed_at', sortable: true },
@@ -506,35 +358,6 @@ const loadRepairs = async (customerId?: number) => {
 const editRepair = (item: Repair) => {
   if (item.qr_token) {
     router.push(`/edit/${item.qr_token}`)
-  }
-}
-
-const closeEditDialog = () => {
-  editDialog.value = false
-  setTimeout(() => {
-    editedItem.value = { ...defaultItem }
-  }, 300)
-}
-
-const saveRepair = async () => {
-  if (!editedItem.value.id) return
-
-  saving.value = true
-  try {
-    const data = await api.updateRepair({ id: editedItem.value.id }, editedItem.value)
-
-    if (data.reply === 'done') {
-      toast.success('Reparatur gespeichert')
-      closeEditDialog()
-      await loadRepairs(customerFilter.value?.id)
-    } else {
-      throw new Error((data as any).error || 'Failed to update repair')
-    }
-  } catch (err: any) {
-    console.error('Error updating repair:', err)
-    toast.error(err.message || 'Fehler beim Speichern')
-  } finally {
-    saving.value = false
   }
 }
 
@@ -568,42 +391,6 @@ const confirmDelete = async () => {
   }
 }
 
-watch(
-  () => editedItem.value.status,
-  (newStatus, oldStatus) => {
-    if (!newStatus) {
-      editedItem.value.status_detail = ''
-      return
-    }
-
-    if (oldStatus === 'In Bearbeitung' && newStatus === 'Offen') {
-      editedItem.value.user_id = null
-    }
-
-    const allowedDetails =
-      REPAIR_STATUS_DETAIL_OPTIONS[newStatus as keyof typeof REPAIR_STATUS_DETAIL_OPTIONS] || []
-    if (
-      editedItem.value.status_detail &&
-      !allowedDetails.includes(editedItem.value.status_detail)
-    ) {
-      editedItem.value.status_detail = ''
-    }
-  }
-)
-
-const printLabel = async (id: number) => {
-  printingLabelId.value = id
-  try {
-    const result = await api.printRepairLabel({ id: id }, {})
-    toast.success(result.message || 'Label gedruckt')
-  } catch (err: any) {
-    const msg = err?.body?.error || err?.message || 'Fehler beim Drucken'
-    toast.error(msg)
-  } finally {
-    printingLabelId.value = null
-  }
-}
-
 function clearCustomerFilter() {
   customerFilter.value = null
   loadRepairs()
@@ -627,13 +414,10 @@ onMounted(() => {
   ) {
     filterStatus.value = route.query.status
   }
-  loadDropdownOptions()
-  userStore.fetchUsers()
   loadRepairs(customerId)
-  api.getFeatures()
-    .then((f) => {
-      labelPrinterEnabled.value = f.label_printer ?? false
-      repairHandoverEnabled.value = f.repair_handover ?? false
+  configStore
+    .loadFeatures()
+    .then(() => {
       if (
         !repairHandoverEnabled.value &&
         (filterStatus.value === 'pickup' || filterStatus.value === 'handed_over')

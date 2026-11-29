@@ -22,3 +22,13 @@ export function dataUrlToFile(dataUrl: string, filename: string): File {
   for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i)
   return new File([arr], filename, { type: mime })
 }
+
+/** Let the browser save a Blob (e.g. a generated PDF) under the given file name. */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

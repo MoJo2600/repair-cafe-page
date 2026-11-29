@@ -125,9 +125,7 @@ def generate_label_image(
         if org_name:
             draw.text((102, LABEL_HEIGHT - 80), org_name, fill="black", font=font_small)
         if org_website:
-            draw.text(
-                (102, LABEL_HEIGHT - 38), org_website, fill="black", font=font_small
-            )
+            draw.text((102, LABEL_HEIGHT - 38), org_website, fill="black", font=font_small)
     except Exception as exc:
         logger.warning("Could not load logo for label: %s", exc)
 
@@ -177,7 +175,10 @@ class LabelService:
             logger.info("Label printed for repair %s on %s", repair_id, self.printer_name)
             return {"reply": "done", "message": f"Label printed for repair #{repair_id}"}
         except FileNotFoundError:
-            return {"reply": "error", "error": "lp not found — install cups-client: sudo apt-get install cups-client"}
+            return {
+                "reply": "error",
+                "error": "lp not found — install cups-client: sudo apt-get install cups-client",
+            }
         except Exception as exc:
             logger.warning("Label printing for repair %s failed: %s", repair_id, exc)
             return {"reply": "error", "error": "Label printing failed, see the server log"}

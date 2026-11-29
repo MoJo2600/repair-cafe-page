@@ -1,6 +1,5 @@
 """Admin management and authenticated rendering of versioned documents."""
 
-import json
 from datetime import datetime
 
 import flask_login
@@ -8,6 +7,7 @@ from flask import Blueprint, Response, make_response
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload, selectinload
 
+from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import DocumentTemplate, DocumentTemplateVersion, Repair
@@ -35,14 +35,6 @@ from app.validation import validate_request
 document_templates_bp = Blueprint("document_templates", __name__)
 
 
-def _error(message: str, status: int = 400) -> Response:
-    return Response(
-        json.dumps({"reply": "error", "error": message}),
-        status=status,
-        mimetype="application/json",
-    )
-
-
 def _get_template(template_id: int) -> DocumentTemplate | None:
     return (
         DocumentTemplate.query.options(
@@ -54,9 +46,7 @@ def _get_template(template_id: int) -> DocumentTemplate | None:
     )
 
 
-@document_templates_bp.route(
-    "/document-templates/active/<string:role>", methods=["GET"]
-)
+@document_templates_bp.route("/document-templates/active/<string:role>", methods=["GET"])
 def get_active_document_template(role: str):
     """Get the active published version for a fixed document role.
     ---
@@ -77,15 +67,15 @@ def get_active_document_template(role: str):
         description: Unknown role or no active version
     """
     if role not in {"disclaimer", "cancellation"}:
-        return _error("Unbekannter Dokumenttyp", 404)
+        return error_response("Unbekannter Dokumenttyp", 404)
     try:
         version = active_version_for_role(role)
     except LookupError as exc:
-        return _error(str(exc), 404)
+        return error_response(str(exc), 404)
     response = DocumentTemplateSingleResponse(
         reply="done", data=DocumentTemplateResponse.model_validate(version.template)
     )
-    return Response(response.model_dump_json(), status=200, mimetype="application/json")
+    return json_response(response)
 
 
 @document_templates_bp.route("/document-templates", methods=["GET"])
@@ -116,11 +106,10 @@ def list_document_templates():
         data=[DocumentTemplateResponse.model_validate(item) for item in templates],
         count=len(templates),
     )
-    return Response(payload.model_dump_json(), status=200, mimetype="application/json")
+    return json_response(payload)
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>", methods=["GET"]
-)
+
+@document_templates_bp.route("/document-templates/<int:template_id>", methods=["GET"])
 @admin_required
 def get_document_template(template_id: int):
     """Get a template and its version history.
@@ -142,16 +131,14 @@ def get_document_template(template_id: int):
     """
     template = _get_template(template_id)
     if not template:
-        return _error("Dokumentvorlage nicht gefunden", 404)
+        return error_response("Dokumentvorlage nicht gefunden", 404)
     response = DocumentTemplateSingleResponse(
         reply="done", data=DocumentTemplateResponse.model_validate(template)
     )
-    return Response(response.model_dump_json(), status=200, mimetype="application/json")
+    return json_response(response)
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>", methods=["PUT"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>", methods=["PUT"])
 @admin_required
 @validate_request(DocumentTemplateUpdate)
 def update_document_template(validated_data: DocumentTemplateUpdate, template_id: int):
@@ -179,7 +166,7 @@ def update_document_template(validated_data: DocumentTemplateUpdate, template_id
     """
     template = _get_template(template_id)
     if not template:
-        return _error("Dokumentvorlage nicht gefunden", 404)
+        return error_response("Dokumentvorlage nicht gefunden", 404)
     changes = validated_data.model_dump(exclude_unset=True)
     for field, value in changes.items():
         setattr(template, field, value)
@@ -187,11 +174,10 @@ def update_document_template(validated_data: DocumentTemplateUpdate, template_id
     response = DocumentTemplateSingleResponse(
         reply="done", data=DocumentTemplateResponse.model_validate(template)
     )
-    return Response(response.model_dump_json(), status=200, mimetype="application/json")
+    return json_response(response)
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/versions", methods=["POST"]
-)
+
+@document_templates_bp.route("/document-templates/<int:template_id>/versions", methods=["POST"])
 @admin_required
 @validate_request(DocumentTemplateVersionCreate)
 def create_document_template_version(
@@ -223,11 +209,11 @@ def create_document_template_version(
     """
     template = db.session.get(DocumentTemplate, template_id)
     if not template:
-        return _error("Dokumentvorlage nicht gefunden", 404)
+        return error_response("Dokumentvorlage nicht gefunden", 404)
     try:
         sanitized = sanitize_template_html(validated_data.html)
     except DocumentValidationError as exc:
-        return _error(str(exc))
+        return error_response(str(exc))
     next_number = (
         db.session.query(func.max(DocumentTemplateVersion.version_number))
         .filter_by(template_id=template_id)
@@ -245,7 +231,7 @@ def create_document_template_version(
     response = DocumentTemplateVersionSingleResponse(
         reply="done", data=DocumentTemplateVersionResponse.model_validate(version)
     )
-    return Response(response.model_dump_json(), status=201, mimetype="application/json")
+    return json_response(response, 201)
 
 
 @document_templates_bp.route(
@@ -277,11 +263,11 @@ def publish_document_template_version(template_id: int, version_id: int):
     """
     template = _get_template(template_id)
     if not template:
-        return _error("Dokumentvorlage nicht gefunden", 404)
+        return error_response("Dokumentvorlage nicht gefunden", 404)
     try:
         version = pinned_version(template_id, version_id)
     except LookupError as exc:
-        return _error(str(exc), 404)
+        return error_response(str(exc), 404)
     if version.published_at is None:
         version.published_at = datetime.now()
     template.active_version_id = version.id
@@ -290,7 +276,7 @@ def publish_document_template_version(template_id: int, version_id: int):
     response = DocumentTemplateSingleResponse(
         reply="done", data=DocumentTemplateResponse.model_validate(template)
     )
-    return Response(response.model_dump_json(), status=200, mimetype="application/json")
+    return json_response(response)
 
 
 def _version_for_request(
@@ -302,9 +288,7 @@ def _version_for_request(
     return version
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/preview", methods=["POST"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>/preview", methods=["POST"])
 @validate_request(DocumentRenderRequest)
 def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     """Render a signed HTML preview from a pinned version.
@@ -334,28 +318,26 @@ def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     try:
         version = _version_for_request(template_id, validated_data.version_id)
         repair = (
-            Repair.query.options(
-                joinedload(Repair.customer), joinedload(Repair.repair_type)
-            ).get(validated_data.repair_id)
+            Repair.query.options(joinedload(Repair.customer), joinedload(Repair.repair_type)).get(
+                validated_data.repair_id
+            )
             if validated_data.repair_id
             else None
         )
         if validated_data.repair_id and not repair:
-            return _error("Reparatur nicht gefunden", 404)
+            return error_response("Reparatur nicht gefunden", 404)
         body = render_document_html(
             version,
             repair=repair,
             signature=validated_data.signature,
             context=(
-                validated_data.context.model_dump(mode="python")
-                if validated_data.context
-                else None
+                validated_data.context.model_dump(mode="python") if validated_data.context else None
             ),
         )
     except LookupError as exc:
-        return _error(str(exc), 404)
+        return error_response(str(exc), 404)
     except DocumentValidationError as exc:
-        return _error(str(exc))
+        return error_response(str(exc))
     response = make_response(body)
     response.mimetype = "text/html"
     response.headers["Content-Security-Policy"] = (
@@ -364,9 +346,7 @@ def preview_document(validated_data: DocumentRenderRequest, template_id: int):
     return response
 
 
-@document_templates_bp.route(
-    "/document-templates/<int:template_id>/render", methods=["POST"]
-)
+@document_templates_bp.route("/document-templates/<int:template_id>/render", methods=["POST"])
 @validate_request(DocumentRenderRequest)
 def render_document(validated_data: DocumentRenderRequest, template_id: int):
     """Render a PDF from a pinned version without storing an attachment.
@@ -398,28 +378,26 @@ def render_document(validated_data: DocumentRenderRequest, template_id: int):
             template_id, validated_data.version_id, require_published=True
         )
         repair = (
-            Repair.query.options(
-                joinedload(Repair.customer), joinedload(Repair.repair_type)
-            ).get(validated_data.repair_id)
+            Repair.query.options(joinedload(Repair.customer), joinedload(Repair.repair_type)).get(
+                validated_data.repair_id
+            )
             if validated_data.repair_id
             else None
         )
         if validated_data.repair_id and not repair:
-            return _error("Reparatur nicht gefunden", 404)
+            return error_response("Reparatur nicht gefunden", 404)
         pdf = render_document_pdf(
             version,
             repair=repair,
             signature=validated_data.signature,
             context=(
-                validated_data.context.model_dump(mode="python")
-                if validated_data.context
-                else None
+                validated_data.context.model_dump(mode="python") if validated_data.context else None
             ),
         )
     except LookupError as exc:
-        return _error(str(exc), 404)
+        return error_response(str(exc), 404)
     except DocumentValidationError as exc:
-        return _error(str(exc))
+        return error_response(str(exc))
     return Response(
         pdf,
         status=200,
@@ -463,9 +441,9 @@ def print_blank_document(validated_data: DocumentBlankPrintRequest, template_id:
         )
         pdf = render_document_pdf(version)
     except LookupError as exc:
-        return _error(str(exc), 404)
+        return error_response(str(exc), 404)
     except DocumentValidationError as exc:
-        return _error(str(exc))
+        return error_response(str(exc))
     return Response(
         pdf,
         status=200,

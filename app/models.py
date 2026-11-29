@@ -3,12 +3,13 @@ SQLAlchemy models for RepairCafe application
 """
 
 from datetime import date, datetime
-from typing import Optional
+from typing import Literal, Optional, get_args
 
 import flask_login
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.domain.repair_status import OPEN
 from app.extensions import db
 
 
@@ -109,6 +110,13 @@ class AppConfig(db.Model):
         return f"<AppConfig {self.key}={self.value!r}>"
 
 
+# Setting categories: admin-managed dropdown values
+SETTING_REPAIR_TYPE = "repair_type"
+SETTING_TEST_DEVICE = "test_device"
+SettingCategory = Literal["repair_type", "test_device"]
+assert get_args(SettingCategory) == (SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE)
+
+
 class Setting(db.Model):
     """Configuration setting stored in DB (replaces dropdown_data.yaml)."""
 
@@ -161,13 +169,11 @@ class Repair(db.Model):
     __tablename__ = "repairs"
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
-    customer_id: Mapped[Optional[int]] = mapped_column(
-        db.Integer, db.ForeignKey("customers.id")
-    )
+    customer_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("customers.id"))
     repair_type_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("settings.id", ondelete="SET NULL"), nullable=True
     )
-    datum: Mapped[date] = mapped_column(db.Date, nullable=False, default=datetime.today)
+    datum: Mapped[date] = mapped_column(db.Date, nullable=False, default=datetime.today, index=True)
     geraet_art: Mapped[str] = mapped_column(db.String(100), nullable=False)
     defekt_besch: Mapped[Optional[str]] = mapped_column(db.String(400))
     unterschrift_haft: Mapped[Optional[bool]] = mapped_column(db.Boolean)
@@ -175,13 +181,11 @@ class Repair(db.Model):
     din_pruef: Mapped[Optional[bool]] = mapped_column(db.Boolean)
     status_detail: Mapped[Optional[str]] = mapped_column(db.String(100))
     reparatur_besch: Mapped[Optional[str]] = mapped_column(db.String(400))
-    user_id: Mapped[Optional[int]] = mapped_column(
-        db.Integer, db.ForeignKey("users.id")
-    )
+    user_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("users.id"))
     reparatur_dauer: Mapped[Optional[int]] = mapped_column(
         db.SmallInteger, default=0, server_default="0"
     )
-    status: Mapped[str] = mapped_column(db.String(20), nullable=False, default="Offen")
+    status: Mapped[str] = mapped_column(db.String(20), nullable=False, default=OPEN, index=True)
     closed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_by_id: Mapped[Optional[int]] = mapped_column(
@@ -253,9 +257,7 @@ class Repair(db.Model):
             "reparatur_dauer": self.reparatur_dauer,
             "status": self.status,
             "closed_at": self.closed_at.isoformat() if self.closed_at else None,
-            "handed_over_at": (
-                self.handed_over_at.isoformat() if self.handed_over_at else None
-            ),
+            "handed_over_at": (self.handed_over_at.isoformat() if self.handed_over_at else None),
             "handed_over_by_id": self.handed_over_by_id,
             "qr_token": self.qr_token,
         }
@@ -278,12 +280,8 @@ class RepairLog(db.Model):
     __tablename__ = "repair_logs"
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
-    repair_id: Mapped[int] = mapped_column(
-        db.Integer, db.ForeignKey("repairs.id"), nullable=False
-    )
-    user_id: Mapped[Optional[int]] = mapped_column(
-        db.Integer, db.ForeignKey("users.id")
-    )
+    repair_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey("repairs.id"), nullable=False)
+    user_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("users.id"))
     reparatur_dauer: Mapped[int] = mapped_column(db.SmallInteger, nullable=False)
     reparatur_besch: Mapped[str] = mapped_column(db.String(400), nullable=False)
     log_type: Mapped[str] = mapped_column(db.String(20), nullable=False, default="work")
@@ -334,23 +332,17 @@ class VdeTest(db.Model):
     __tablename__ = "vde_tests"
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
-    repair_id: Mapped[int] = mapped_column(
-        db.Integer, db.ForeignKey("repairs.id"), nullable=False
-    )
+    repair_id: Mapped[int] = mapped_column(db.Integer, db.ForeignKey("repairs.id"), nullable=False)
 
     # General information
     prufer: Mapped[Optional[str]] = mapped_column(
         db.String(100)
     )  # Legacy text; derived from prufer_user
-    prufer_user_id: Mapped[Optional[int]] = mapped_column(
-        db.Integer, db.ForeignKey("users.id")
-    )
+    prufer_user_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("users.id"))
     electrician: Mapped[Optional[str]] = mapped_column(
         db.String(100)
     )  # Electrician supervising EuP test
-    pruefgeraet_name: Mapped[Optional[str]] = mapped_column(
-        db.String(100)
-    )  # Testing device name
+    pruefgeraet_name: Mapped[Optional[str]] = mapped_column(db.String(100))  # Testing device name
     pruefgeraet_serial: Mapped[Optional[str]] = mapped_column(
         db.String(100)
     )  # Testing device serial number
@@ -434,9 +426,7 @@ class DocumentTemplate(db.Model):
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(db.String(200), nullable=False)
-    role: Mapped[str] = mapped_column(
-        db.String(30), nullable=False, unique=True, index=True
-    )
+    role: Mapped[str] = mapped_column(db.String(30), nullable=False, unique=True, index=True)
     active_version_id: Mapped[Optional[int]] = mapped_column(
         db.Integer,
         db.ForeignKey(
@@ -486,7 +476,8 @@ class DocumentTemplateVersion(db.Model):
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
     template_id: Mapped[int] = mapped_column(
-        db.Integer, db.ForeignKey("document_templates.id", ondelete="CASCADE"),
+        db.Integer,
+        db.ForeignKey("document_templates.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -530,13 +521,9 @@ class RepairAttachment(db.Model):
     log_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("repair_logs.id", ondelete="SET NULL"), nullable=True
     )
-    attachment_type: Mapped[str] = mapped_column(
-        db.String(50), nullable=False, default="misc"
-    )
+    attachment_type: Mapped[str] = mapped_column(db.String(50), nullable=False, default="misc")
     original_filename: Mapped[str] = mapped_column(db.String(255), nullable=False)
-    stored_filename: Mapped[str] = mapped_column(
-        db.String(255), nullable=False, unique=True
-    )
+    stored_filename: Mapped[str] = mapped_column(db.String(255), nullable=False, unique=True)
     content_type: Mapped[str] = mapped_column(db.String(100), nullable=False)
     size: Mapped[int] = mapped_column(db.Integer, nullable=False)
     uploaded_at: Mapped[datetime] = mapped_column(

@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useRepairStore } from '@/stores/repairStore'
 import { useUserStore } from '@/stores/userStore'
+import { useConfigStore } from '@/stores/configStore'
 import { redirectTarget } from '@/utils/redirect'
 
 /** Minimum gap between activity heartbeats sent to the server. */
@@ -45,6 +46,7 @@ export function usePinSession() {
   const authStore = useAuthStore()
   const repairStore = useRepairStore()
   const userStore = useUserStore()
+  const configStore = useConfigStore()
 
   const canUseApp = computed(() => authStore.isAuthenticated && !authStore.isLocked)
   /** The PC locks itself when idle: only in the workshop network and unless switched off. */
@@ -132,23 +134,25 @@ export function usePinSession() {
     }
     if (now - lastActivityRequest < ACTIVITY_REQUEST_INTERVAL_MS) return
     lastActivityRequest = now
-    void authStore.recordActivity().then((active) => {
-      if (!active && authStore.isLocked) {
-        void router.replace({ name: 'PinLock' })
-      }
-    })
+    // If the server reports the session as locked, recordActivity() sets
+    // isLocked and the watcher below opens the lock screen
+    void authStore.recordActivity()
+  }
+
+  /** The one place that sends the app to the lock screen after it locked. */
+  async function openLockScreen() {
+    if (authStore.pinSessionEligible && route.name !== 'PinLock') {
+      await router.replace({ name: 'PinLock' })
+    }
   }
 
   async function lockNow() {
     clearIdleTimer()
     if (!authStore.pinSessionEligible || authStore.isLocked || !authStore.pinUnlockAvailable) return
+    // On success isLocked becomes true; the watcher below clears data, tells the
+    // other tabs and opens the lock screen
     const locked = await authStore.lockSession()
-    if (locked) {
-      channel?.postMessage('session-changed')
-      await router.replace({ name: 'PinLock' })
-    } else {
-      scheduleIdleLock()
-    }
+    if (!locked) scheduleIdleLock()
   }
 
   async function revalidate() {
@@ -157,7 +161,8 @@ export function usePinSession() {
     if (!eligible) {
       await router.replace({ name: 'Login' })
     } else if (authStore.isLocked) {
-      await router.replace({ name: 'PinLock' })
+      // Also when isLocked did not change, so the watcher below does not fire
+      await openLockScreen()
     } else {
       handleUserActivity()
       if (route.name === 'PinLock') {
@@ -172,10 +177,9 @@ export function usePinSession() {
       if (locked) {
         repairStore.clear()
         userStore.clear()
+        configStore.clear()
         channel?.postMessage('session-changed')
-        if (authStore.pinSessionEligible && route.name !== 'PinLock') {
-          void router.replace({ name: 'PinLock' })
-        }
+        void openLockScreen()
       } else if (canUseApp.value) {
         scheduleIdleLock()
       }
@@ -196,6 +200,7 @@ export function usePinSession() {
       if (nextId === previousId) return
       repairStore.clear()
       userStore.clear()
+      configStore.clear()
       if (nextId && previousId) {
         void router.replace({ name: 'Home' })
       }

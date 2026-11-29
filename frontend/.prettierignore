@@ -1,0 +1,5 @@
+# Generated files; CI compares them with a fresh generation
+src/api/generated/
+openapi.json
+pnpm-lock.yaml
+dist/

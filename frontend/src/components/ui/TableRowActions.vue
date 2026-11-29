@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { useSlots } from 'vue'
 
-const { primaryLabel, primaryIcon = 'mdi-pencil', hasSecondary = true } = defineProps<{
+const {
+  primaryLabel,
+  primaryIcon = 'mdi-pencil',
+  hasSecondary = true,
+} = defineProps<{
   primaryLabel: string
   primaryIcon?: string
   hasSecondary?: boolean

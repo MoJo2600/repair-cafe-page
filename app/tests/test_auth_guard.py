@@ -49,7 +49,9 @@ def test_anonymous_requests_are_rejected(app, client):
     assert not unprotected, "endpoints reachable without login:\n" + "\n".join(unprotected)
 
 
-@pytest.mark.parametrize("url", ["/api/healthz", "/api/config/logo", "/api/config/celebration-sound"])
+@pytest.mark.parametrize(
+    "url", ["/api/healthz", "/api/config/logo", "/api/config/celebration-sound"]
+)
 def test_public_endpoints_need_no_login(client, url):
     assert client.get(url).status_code != 401
 
@@ -61,7 +63,7 @@ def test_logged_in_user_can_list_repairs(helper_client):
 
 @pytest.mark.parametrize(
     "method,url",
-    [("GET", "/api/export"), ("GET", "/api/mailexport"), ("POST", "/api/users")],
+    [("GET", "/api/export"), ("POST", "/api/users")],
 )
 def test_admin_endpoints_reject_helpers(helper_client, method, url):
     assert helper_client.open(url, method=method, json={}).status_code == 403

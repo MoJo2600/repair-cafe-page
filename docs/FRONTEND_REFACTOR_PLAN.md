@@ -78,8 +78,9 @@ stale fetches with a revision counter.
 | **P1 – structure** | Items 8 → 7 → 9 → 13 → 10 (toast first; later steps use it) | done (+ VForm refs and `markLocked` from 12), checked in the browser |
 | **UI rework** | Workshop/touch focus (shared PC + tablets); consistent look via docs/STYLEGUIDE.md | done: overview, repair page, app shell, style guide + shared ui components applied to all pages, new repair flow, dashboard / lock screen with PIN keypad, lint rules; checked in the browser |
 | **P2 – API layer** | Item 6, item 11 (backend writes the status log); see P2 plan below | done, checked in the browser |
-| **P3 – checks** | Vitest + `@vue/test-utils` (status transitions, PIN/idle lock, dialogs) — configure `server.deps.inline: ['vuetify']`; clear `any` warnings; lint rule for SFC block order | open |
-| **Housekeeping** | Dependabot: group frontend npm updates into one PR so the lockfile is updated once; run CI on Node 26 like the Docker image | open |
+| **P3 – checks** | Vitest + happy-dom in CI: status rules, repair store actions, PIN/idle lock (done). Open: dialog tests with `@vue/test-utils` (configure `server.deps.inline: ['vuetify']`); clear `any` warnings; lint rule for SFC block order | in progress |
+| **Housekeeping** | Dependabot groups npm and pip updates (minor+patch in one PR, majors in a second) so each lock file changes once; CI runs on Node 26 like the Docker image | done |
+| **Architecture review 2026-11** | Shared stores/composables (config, print label, confirm dialog, customer search, handover), lock redirect in one place, settings page split, lazy QR scanner and template editor, active-only polling paused in hidden tabs | done; also wizard steps as components (`components/create-repair/`, `CreateRepairPage` 665 → ~330 lines) and the status panel / mobile action bar of `LogRepairWorkPage` (`components/repair-work/`, 673 → ~520 lines) |
 
 ## P0 changes
 
