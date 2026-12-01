@@ -7,12 +7,12 @@ import io
 
 import pytest
 
-from app.api.config import CELEBRATION_SOUND_MAX_BYTES
 from app.tests.conftest import _make_user, login_as
 
 URL = "/api/config/celebration-sound"
 MP3_ID3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 64
 MP3_FRAME = b"\xff\xfb\x90\x64" + b"\x00" * 64
+DEFAULT_MAX_BYTES = 2 * 1024 * 1024  # default of the "uploads" setting
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_non_mp3_is_rejected(admin_client):
 
 
 def test_too_large_is_rejected(admin_client):
-    resp = _upload(admin_client, MP3_ID3 + b"\x00" * CELEBRATION_SOUND_MAX_BYTES)
+    resp = _upload(admin_client, MP3_ID3 + b"\x00" * DEFAULT_MAX_BYTES)
     assert resp.status_code == 400
 
 

@@ -101,10 +101,8 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
       PUBLIC_URL: ${PUBLIC_URL:-}
-      # ── Label Printer Configuration ─────────────────────────────────────────
-      # Enables the print button in the UI and POST /api/repairs/<id>/print-label
+      # Label printer: configured under Einstellungen; these only seed it once
       LABEL_PRINTER_ENABLED: ${LABEL_PRINTER_ENABLED:-false}
-      # Must match the exact CUPS queue name on the Docker host (`lpstat -p`)
       LABEL_PRINTER_NAME: ${LABEL_PRINTER_NAME:-SLP650}
     extra_hosts:
       - "host-gateway:host-gateway"
@@ -122,32 +120,30 @@ services:
 - `- /run/cups/cups.sock:/run/cups/cups.sock`: Bind-mounts the host's active CUPS socket into the container. Because it is a Unix domain socket, **no firewall changes, port mappings, or Docker bridge subnet rules (`Allow from 172.17.0.0/16`) are needed on the Docker host**.
 - Make sure the `cups` service is installed and running on the Docker host (`sudo systemctl enable --now cups`) **before** starting the container so that `/run/cups/cups.sock` exists on the host as a socket file (otherwise Docker would create an empty directory at `/run/cups/cups.sock`).
 
-### 3. Environment Configuration (`.env` / `.env.example`)
+### 3. Printer Settings (Einstellungen)
 
-In your `.env` file (copied from [`.env.example`](../.env.example)), configure:
+Configure the printer in the app under **Einstellungen → Werkstatt → Etikettendrucker**.
+Changes apply to the next print, no restart needed:
+
+- **Etikettendruck aktivieren** shows the "Print Label" button and enables
+  `POST /api/repairs/<id>/print-label`.
+- **Druckerwarteschlange**: exact CUPS queue name (verify with `lpstat -p`).
+  Local USB printer on the Docker host: the local USB queue (e.g. `SLP650`).
+  Remote print server via the host: the local IPP Everywhere relay queue
+  (e.g. `SLP650 -> ipp://<printserver>:631/printers/SII_SLP650`).
+- **CUPS-Druckserver** (optional): send jobs straight to a CUPS server on the LAN
+  (`host[:port]`, passed to `lp -h`) and use that server's queue name. Leave empty to
+  use the mounted host socket.
+
+QR codes on the label link to `PUBLIC_URL` (see Pitfall 5), so set it in `.env`:
 
 ```dotenv
-# Browser-facing URL of the RepairCafePage instance.
-# Required for SSO. Label QR codes use the app URL from Einstellungen instead (see Pitfall 5).
 PUBLIC_URL=https://repairs.example.org
-
-# -- Label Printer (Optional, CUPS) ------------------------------------------
-# Set to true to expose the "Print Label" button in the UI and enable the
-# POST /api/repairs/<id>/print-label endpoint.
-LABEL_PRINTER_ENABLED=true
-
-# Exact CUPS queue name configured on the Docker host (verify with `lpstat -p`).
-# - Local USB printer on Docker host: name of the local USB queue (e.g. SLP650).
-# - Remote print server (e.g. Raspberry Pi): name of the local IPP Everywhere
-#   relay queue on the Docker host (e.g. SLP650 -> ipp://<printserver>:631/printers/SII_SLP650).
-LABEL_PRINTER_NAME=SLP650
 ```
 
-After changing `.env`, always recreate the `backend` container (a simple `docker compose restart` does not reload `.env`):
-
-```bash
-docker compose up -d --force-recreate backend
-```
+`LABEL_PRINTER_ENABLED`, `LABEL_PRINTER_NAME` and `CUPS_SERVER` in the environment only
+seed these settings once on the first start (useful for unattended installs); after that
+they are ignored. See [CONFIGURATION.md](CONFIGURATION.md#label-printer).
 
 ### 4. DevContainer Template (`.devcontainer/docker-compose.yml`)
 
@@ -481,11 +477,11 @@ Adding `ServerAlias *` to `/etc/cups/cupsd.conf` on the remote print server reso
 
 If you use an IP address in `ipp://<IP>:631/printers/SII_SLP650`, assign a **static IP / DHCP reservation** to the Raspberry Pi print server in your router (e.g., Fritz!Box -> Home Network -> Network -> Edit device -> "Always assign this network device the same IPv4 address"). Otherwise, if the print server's IP changes, print jobs on the Docker host will hang waiting for the old IP.
 
-### 5. QR Code Target URL (app URL) and Custom Label Logo
+### 5. QR Code Target URL (PUBLIC_URL) and Custom Label Logo
 
 Each printed label includes a QR code pointing to `<app_url>/edit/<qr_token>` so repairers can scan the label with a smartphone or tablet to open the repair record directly.
-- Look at [`app/api/repairs.py`](../app/api/repairs.py): it uses the app URL from **Einstellungen** (stored in the database), falling back to the host of the request that triggered the print.
-- **Make sure the app URL in Einstellungen** is set to the actual LAN IP/hostname or domain of your RepairCafePage instance (e.g., `http://192.168.178.50` or `https://repaircafe.example.org`), **not** `http://localhost`, otherwise phones scanning the printed QR code will try to open `localhost` on the phone itself.
+- Look at [`app/api/repairs.py`](../app/api/repairs.py): it uses the `PUBLIC_URL` environment variable (shown read-only under **Einstellungen**), falling back to the host of the request that triggered the print.
+- **Make sure `PUBLIC_URL`** is set to the actual LAN IP/hostname or domain of your RepairCafePage instance (e.g., `http://192.168.178.50` or `https://repaircafe.example.org`), **not** `http://localhost`, otherwise phones scanning the printed QR code will try to open `localhost` on the phone itself.
 - **Custom Logo:** To print your own Repair Café logo on the bottom-left of the label instead of the default logo, upload it under **Einstellungen** (stored as `/data/logo.png`). Organisation name and website on the label are set there too.
 
 ### 6. Re-enabling a Paused Queue After Printer Power-Off

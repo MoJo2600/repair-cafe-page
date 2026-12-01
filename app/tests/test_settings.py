@@ -27,19 +27,24 @@ def test_unknown_category_is_rejected(admin_client):
 
 
 def test_app_config_update_stores_only_sent_values(admin_client):
-    admin_client.put(
-        "/api/config/app-config",
-        json={"org_name": "Repair Café Test", "app_url": "https://rc.example"},
-    )
+    admin_client.put("/api/config/app-config", json={"org_name": "Repair Café Test"})
     resp = admin_client.put("/api/config/app-config", json={"repair_handover_enabled": True})
 
     assert resp.status_code == 200
     assert resp.get_json() == {
         "org_name": "Repair Café Test",
         "org_website": "",
-        "app_url": "https://rc.example",
         "repair_handover_enabled": True,
+        "public_url": "",
     }
+
+
+def test_app_config_shows_public_url_from_environment(admin_client, app):
+    app.config["PUBLIC_URL"] = "https://rc.example"
+
+    assert admin_client.get("/api/config/app-config").get_json()["public_url"] == (
+        "https://rc.example"
+    )
 
 
 def test_user_with_local_mail_domain_can_be_edited(admin_client):

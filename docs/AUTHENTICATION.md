@@ -23,39 +23,52 @@ other origins are rejected.
 ## Local login
 
 Without OIDC settings everyone logs in with username and password. Failed attempts
-are limited per IP and per username (`LOGIN_MAX_*`).
+are limited per IP and per username (Einstellungen → Anmeldung).
 
 ## SSO (OIDC)
 
 Any provider with discovery and the authorization code flow works (tested with
 Authentik).
 
-1. Register an OIDC application at the provider with the redirect URI
-   `<PUBLIC_URL>/api/auth/oidc/callback`.
-2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `PUBLIC_URL`.
-3. Use HTTPS and `SESSION_COOKIE_SECURE=true`.
+1. Set `PUBLIC_URL` in `.env`, use HTTPS and `SESSION_COOKIE_SECURE=true`.
+2. Register an OIDC application at the provider with the redirect URI
+   `<PUBLIC_URL>/api/auth/oidc/callback` (shown on the settings page).
+3. Log in as a local admin and open **Einstellungen → Anmeldung → Single Sign-on**:
+   enter the issuer URL, check it with **Verbindung testen**, enter client ID and
+   secret, switch SSO on and save. It applies to the next login, without a restart.
 
-While SSO is enabled, password login is only available to **local admins** as a
-break-glass option.
+The client secret is stored encrypted (key derived from `FLASK_SECRET_KEY`) and never
+shown again; leave the field empty to keep it. If `FLASK_SECRET_KEY` changes, the
+secret cannot be decrypted any more and has to be entered again.
 
-Login requests fresh authentication (`prompt=login`), so on a shared PC the next person
-cannot reuse the previous person's provider session. Requests that already passed
-Cloudflare Access (header `Cf-Access-Jwt-Assertion`) skip this and reuse the provider
-session, so there is only one login from outside.
+While SSO is active, password login is only available to **local admins** as a
+break-glass option, so a broken SSO configuration can always be fixed. SSO can only
+be switched on when issuer, client ID, secret and `PUBLIC_URL` are set. Accounts
+created by SSO have no password: if SSO is switched off, they cannot log in.
+
+On the first start the settings are taken once from `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET` (SSO is switched on when all three are set), `OIDC_SCOPES` and
+the claim variables below; afterwards these variables are ignored.
+
+Inside the [workshop network](#workshop-network) login requests fresh authentication
+(`prompt=login`), so on a shared PC the next person cannot reuse the previous person's
+provider session. From outside (personal devices, Cloudflare Access that just logged in
+at the provider) the provider session is reused, so there is only one login.
 
 ### Claims
 
-Claim names refer to top-level claims. Set an optional mapping to empty to disable it.
+Claim names refer to top-level claims and are set under **Scopes, Claims und Gruppen**
+on the settings page. Set an optional mapping to empty to disable it.
 `sub`, `email`, `name` and `preferred_username` have their usual meaning.
 
 | Claim | Effect |
 |---|---|
-| `OIDC_ADMIN_CLAIM` | admin if boolean `true` or the string `"true"`; any other value means non-admin. Synchronized on every login |
-| `OIDC_GROUPS_CLAIM` + `OIDC_DENIED_GROUPS` | login refused if the user is in a denied group (deny-list; empty = no restriction) |
-| `OIDC_PIN_CLAIM` | the user's PIN, only with `PIN_MODE=oidc` |
+| Admin-Claim (`repaircafe_admin`) | admin if boolean `true` or the string `"true"`; any other value means non-admin. Synchronized on every login |
+| Gruppen-Claim (`groups`) + Gesperrte Gruppen | login refused if the user is in a denied group (deny-list; empty = no restriction) |
+| PIN-Claim (`pin_code`) | the user's PIN, only when the PINs come from the provider |
 
 If the admin or PIN claim is **missing** from the token (usually because its scope is
-not in `OIDC_SCOPES`), the stored admin flag and PIN are kept and a warning is logged.
+not in the scopes), the stored admin flag and PIN are kept and a warning is logged.
 A PIN claim that is present but empty or invalid removes the stored PIN.
 
 Switching to a different issuer for an existing database needs a deliberate account
@@ -63,17 +76,16 @@ migration: subjects are not re-linked across issuers.
 
 ### Example: easyVerein via Authentik
 
-```dotenv
-PIN_MODE=oidc
-OIDC_SCOPES=openid email profile repaircafe
-OIDC_PIN_CLAIM=door_code
-OIDC_ADMIN_CLAIM=repaircafe_admin
-OIDC_GROUPS_CLAIM=groups
-OIDC_DENIED_GROUPS=Kind
-```
+| Field | Value |
+|---|---|
+| Scopes | `openid email profile repaircafe` |
+| PIN-Claim | `door_code` |
+| Admin-Claim | `repaircafe_admin` |
+| Gruppen-Claim | `groups` |
+| Gesperrte Gruppen | `Kind` |
 
-For a standard provider without a PIN claim use `PIN_MODE=local` with the default
-scopes.
+Then set **PIN-Verwaltung** to "Beim Identitätsanbieter" (see [PINs](#pins)). For a
+standard provider without a PIN claim keep "In dieser Anwendung" and the default scopes.
 
 ## PINs
 
@@ -82,49 +94,66 @@ stored only as hashes keyed with `FLASK_SECRET_KEY` — never in plain text, nev
 user lists or profile data. Keep the secret key stable: changing it invalidates all
 PINs.
 
-There are two deployment-wide modes; exactly one is active.
+There are two deployment-wide modes; exactly one is active. It is chosen under
+**Einstellungen → Anmeldung → PIN-Verwaltung**.
 
-**`PIN_MODE=local`** — users open their profile (their name in the sidebar) and
+**In dieser Anwendung (`local`)** — users open their profile (their name in the sidebar) and
 generate a PIN. It is shown once and cannot be retrieved later; a forgotten PIN is
 replaced, with confirmation. Nothing is generated automatically. Provider PIN claims
 are ignored.
 
-**`PIN_MODE=oidc`** — the PIN comes from `OIDC_PIN_CLAIM` and is refreshed on every
+**Beim Identitätsanbieter (`oidc`)** — the PIN comes from the PIN claim and is refreshed on every
 SSO login. Generating PINs in the profile (and through the API) is disabled; users look
 up their PIN at the provider (e.g. their easyVerein profile). If a provider reassigns a
 PIN, it is removed from its previous holder. There is no local fallback.
 
 ### Switching PIN mode
 
-**Switching deletes all stored PINs.** Back up the database and stop all backend
-instances first. The backend refuses to start until the exact transition is
-acknowledged:
+**Switching deletes all stored PINs.** On the settings page choose the other mode,
+click **Umstellen** and confirm; the dialog shows how many PINs will be deleted.
+Back up the database first if you might want them back. The switch is atomic and
+takes effect immediately for all users; accounts and sessions are kept. Local users
+generate new PINs; provider PINs return at the next SSO login. Switching to the
+provider requires SSO to be configured.
 
-```dotenv
-PIN_MODE=local
-PIN_MODE_RESET_ACK=oidc-to-local      # or local-to-oidc
-```
-
-Start the backend, then remove `PIN_MODE_RESET_ACK`. The reset happens once and
-atomically; later restarts do not delete new PINs. Accounts and sessions are kept.
-Local users generate new PINs; provider PINs return at the next SSO login. Don't run
-old-mode and new-mode backends at the same time — PIN operations fail while the
-stored mode differs from the configuration.
+On the very first start the mode is taken from `PIN_MODE` (`local` or `oidc`) if set.
+Without it, a database that already holds PINs starts in `oidc` (they came from the
+provider before modes existed); otherwise the mode is `oidc` when SSO is configured,
+else `local`. After that `PIN_MODE` is ignored (with a warning in the log if it
+differs), and `PIN_MODE_RESET_ACK` is no longer used.
 
 ## PIN lock and unlock
 
-On a shared PC the session locks itself after **60 seconds** without activity (or
+On a shared PC the session locks itself after **60 seconds** (adjustable under
+Einstellungen → Anmeldung) without activity (or
 with the lock button). The lock screen shows a dashboard and a PIN keypad. Entering
 any active helper's PIN switches the session to that helper; the primary login stays.
 Auto-lock can be switched off per browser session, e.g. on a personal device.
 
 Because the PIN may also be a member's door code, lock and unlock are only offered
-**inside the workshop network**. Requests that come through Cloudflare (headers
-`Cf-Ray`, `Cf-Connecting-Ip` or `Cf-Access-Jwt-Assertion`) get no lock button, no idle
-lock and no PIN unlock. A session that was locked in the workshop and is then opened
-from outside must log in again.
+**inside the [workshop network](#workshop-network)**. Requests from outside get no lock
+button, no idle lock and no PIN unlock. A session that was locked in the workshop and
+is then opened from outside must log in again.
 
-Wrong PINs are limited (`PIN_MAX_*`):
+### Workshop network
+
+Set under **Einstellungen → Anmeldung → Werkstattnetz**; the card shows your own IP
+and whether it counts as workshop. A request is outside the workshop when
+
+- **Zugriffe über Cloudflare gelten als extern** is on (default) and it carries a
+  header the Cloudflare edge sets (`Cf-Ray`, `Cf-Connecting-Ip`,
+  `Cf-Access-Jwt-Assertion`). A client cannot remove these; adding them on the LAN only
+  disables PIN unlock for itself. Without Cloudflare the switch has no effect.
+- **IP-Bereiche** are set (CIDR, e.g. `192.168.178.0/24`) and its client IP is in none
+  of them. Empty means every address counts as workshop.
+
+The client IP is the address the frontend nginx reports: the `X-Real-IP` set by a
+reverse proxy in a private network in front of it (Nginx Proxy Manager sets the real
+visitor, also `CF-Connecting-IP` behind a Cloudflare tunnel), otherwise the direct
+peer. If a proxy in front does not forward the real IP, every request seems to come
+from the proxy; check the shown IP before relying on the ranges.
+
+Wrong PINs are limited (defaults; adjustable under Einstellungen → Anmeldung):
 
 - per browser session: logged out after 5 wrong PINs, with a 60 s pause after every 3,
 - per primary login account: 5 within 15 minutes, across all its browsers,

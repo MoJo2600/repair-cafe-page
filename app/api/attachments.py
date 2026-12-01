@@ -18,6 +18,7 @@ from app.auth.decorators import forbidden, may_delete
 from app.extensions import db
 from app.models import ATTACHMENT_TYPES, Repair, RepairAttachment, RepairLog
 from app.schemas import RepairAttachmentResponse
+from app.services import runtime_settings
 from app.services.document_service import attachment_dir
 
 attachments_bp = Blueprint("attachments", __name__)
@@ -37,7 +38,6 @@ _ALLOWED_TYPES = {
 # Served inline; everything else is sent as a download.
 _INLINE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 _HEIC_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b"msf1"}
-_MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB per file
 
 
 def cleanup_repair_attachments(repair_id: int) -> None:
@@ -256,6 +256,7 @@ def api_upload_repair_attachments(repair_id):
     for old in replaced:
         db.session.delete(old)
 
+    max_mb = runtime_settings.load(runtime_settings.UPLOADS).attachment_max_mb
     created = []
     saved_paths = []
     for f, ct in uploads:
@@ -267,11 +268,11 @@ def api_upload_repair_attachments(repair_id):
         saved_paths.append(dest_path)
         size = dest_path.stat().st_size
 
-        if size > _MAX_FILE_SIZE:
+        if size > max_mb * 1024 * 1024:
             db.session.rollback()
             for path in saved_paths:
                 path.unlink(missing_ok=True)
-            return error_response(f"File too large (max {_MAX_FILE_SIZE // (1024*1024)} MB)")
+            return error_response(f"File too large (max {max_mb} MB)")
 
         attachment = RepairAttachment(
             repair_id=repair_id,

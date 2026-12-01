@@ -30,25 +30,52 @@
     },
     "AppConfigResponse": {
       "properties": {
-        "app_url": {
-          "default": "",
-          "description": "Application base URL used for QR code links on labels",
-          "type": "string"
-        },
         "org_name": {
           "default": "Repair Caf\u00e9",
           "description": "Organisation display name",
+          "maxLength": 200,
           "type": "string"
         },
         "org_website": {
           "default": "",
           "description": "Organisation website URL printed on the label",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "public_url": {
+          "default": "",
+          "description": "Browser-facing application URL from the PUBLIC_URL environment variable (read-only); used for QR codes on labels and SSO redirects",
           "type": "string"
         },
         "repair_handover_enabled": {
           "default": false,
           "description": "Whether completed devices can be tracked until customer pickup",
           "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "AppConfigUpdate": {
+      "properties": {
+        "org_name": {
+          "default": null,
+          "description": "Organisation display name",
+          "maxLength": 200,
+          "type": "string",
+          "x-nullable": true
+        },
+        "org_website": {
+          "default": null,
+          "description": "Organisation website URL printed on the label",
+          "maxLength": 200,
+          "type": "string",
+          "x-nullable": true
+        },
+        "repair_handover_enabled": {
+          "default": null,
+          "description": "Whether completed devices can be tracked until customer pickup",
+          "type": "boolean",
+          "x-nullable": true
         }
       },
       "type": "object"
@@ -556,7 +583,7 @@
       "properties": {
         "label_printer": {
           "default": false,
-          "description": "Whether the label printer is enabled",
+          "description": "Whether labels can be printed",
           "type": "boolean"
         },
         "repair_handover": {
@@ -595,6 +622,57 @@
       ],
       "type": "object"
     },
+    "LabelPrinterSettings": {
+      "properties": {
+        "cups_server": {
+          "default": "",
+          "description": "CUPS print server as host[:port]; empty uses the local CUPS socket",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_.:\\[\\]-]*$",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Show the print button and allow printing labels",
+          "type": "boolean"
+        },
+        "printer_name": {
+          "default": "SLP650",
+          "description": "CUPS queue name (lpstat -p)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.-]*$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LabelPrinterSettingsUpdate": {
+      "properties": {
+        "cups_server": {
+          "default": null,
+          "description": "CUPS print server as host[:port]; empty uses the local CUPS socket",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9_.:\\[\\]-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "enabled": {
+          "default": null,
+          "description": "Show the print button and allow printing labels",
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "printer_name": {
+          "default": null,
+          "description": "CUPS queue name (lpstat -p)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.-]*$",
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "LoginRequest": {
       "properties": {
         "password": {
@@ -610,6 +688,180 @@
       "required": [
         "username",
         "password"
+      ],
+      "type": "object"
+    },
+    "OidcSettingsResponse": {
+      "properties": {
+        "active": {
+          "description": "Whether SSO login is offered right now",
+          "type": "boolean"
+        },
+        "admin_claim": {
+          "default": "repaircafe_admin",
+          "description": "Boolean claim granting admin rights; empty disables the mapping",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "client_id": {
+          "default": "",
+          "description": "Client ID of the registered app",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "client_secret_set": {
+          "description": "Whether a client secret is stored",
+          "type": "boolean"
+        },
+        "denied_groups": {
+          "default": "",
+          "description": "Comma-separated, case-sensitive groups whose SSO login is refused",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Offer SSO login (requires issuer, client and secret)",
+          "type": "boolean"
+        },
+        "groups_claim": {
+          "default": "groups",
+          "description": "Claim with the user's groups; empty disables group checks",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "issuer": {
+          "default": "",
+          "description": "Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+          "maxLength": 500,
+          "pattern": "^(https?://\\S+)?$",
+          "type": "string"
+        },
+        "pin_claim": {
+          "default": "pin_code",
+          "description": "Claim with the six-digit PIN (when PINs come from the provider)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "redirect_uri": {
+          "description": "Redirect URI to register at the provider; empty without PUBLIC_URL",
+          "type": "string"
+        },
+        "scopes": {
+          "default": "openid email profile",
+          "description": "Space-separated scopes; must include openid",
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_secret_set",
+        "redirect_uri",
+        "active"
+      ],
+      "type": "object"
+    },
+    "OidcSettingsUpdate": {
+      "properties": {
+        "admin_claim": {
+          "default": null,
+          "description": "Boolean claim granting admin rights; empty disables the mapping",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "client_id": {
+          "default": null,
+          "description": "Client ID of the registered app",
+          "maxLength": 255,
+          "type": "string",
+          "x-nullable": true
+        },
+        "client_secret": {
+          "default": null,
+          "description": "Client secret (write-only, stored encrypted)",
+          "maxLength": 500,
+          "type": "string",
+          "x-nullable": true
+        },
+        "denied_groups": {
+          "default": null,
+          "description": "Comma-separated, case-sensitive groups whose SSO login is refused",
+          "maxLength": 1000,
+          "type": "string",
+          "x-nullable": true
+        },
+        "enabled": {
+          "default": null,
+          "description": "Offer SSO login (requires issuer, client and secret)",
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "groups_claim": {
+          "default": null,
+          "description": "Claim with the user's groups; empty disables group checks",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "issuer": {
+          "default": null,
+          "description": "Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+          "maxLength": 500,
+          "pattern": "^(https?://\\S+)?$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "pin_claim": {
+          "default": null,
+          "description": "Claim with the six-digit PIN (when PINs come from the provider)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "scopes": {
+          "default": null,
+          "description": "Space-separated scopes; must include openid",
+          "maxLength": 500,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "OidcTestRequest": {
+      "properties": {
+        "issuer": {
+          "maxLength": 500,
+          "minLength": 1,
+          "pattern": "^https?://\\S+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issuer"
+      ],
+      "type": "object"
+    },
+    "OidcTestResponse": {
+      "properties": {
+        "message": {
+          "description": "What was found or what went wrong",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "message"
       ],
       "type": "object"
     },
@@ -751,6 +1003,62 @@
       },
       "required": [
         "pin_code"
+      ],
+      "type": "object"
+    },
+    "PinModeChange": {
+      "properties": {
+        "confirm_delete_pins": {
+          "description": "Must be true: all stored PINs are deleted",
+          "type": "boolean"
+        },
+        "current_mode": {
+          "description": "Mode the admin saw; the change is refused if it differs",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        },
+        "mode": {
+          "description": "New PIN mode",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "current_mode",
+        "confirm_delete_pins"
+      ],
+      "type": "object"
+    },
+    "PinModeResponse": {
+      "properties": {
+        "mode": {
+          "description": "Current PIN mode",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        },
+        "oidc_enabled": {
+          "description": "Whether SSO is configured (required for oidc)",
+          "type": "boolean"
+        },
+        "pin_count": {
+          "description": "Users with a stored PIN (deleted on a mode change)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "pin_count",
+        "oidc_enabled"
       ],
       "type": "object"
     },
@@ -1845,6 +2153,136 @@
       },
       "type": "object"
     },
+    "SecuritySettings": {
+      "properties": {
+        "login_max_failed_per_ip": {
+          "default": 10,
+          "description": "Failed password logins per client IP within the window",
+          "maximum": 200,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "login_max_failed_per_user": {
+          "default": 5,
+          "description": "Failed password logins per username within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "login_rate_window_minutes": {
+          "default": 15,
+          "description": "Window for the password login limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "pin_idle_timeout_seconds": {
+          "default": 60,
+          "description": "Inactivity before a session with auto-lock switched on is locked (seconds)",
+          "maximum": 3600,
+          "minimum": 15,
+          "type": "integer"
+        },
+        "pin_max_failed_global": {
+          "default": 15,
+          "description": "Wrong PINs across all sessions within the window before PIN unlock pauses",
+          "maximum": 200,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "pin_max_failed_per_account": {
+          "default": 5,
+          "description": "Wrong PINs per primary login account within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "pin_max_failed_per_session": {
+          "default": 5,
+          "description": "Wrong PINs per browser session before it is logged out",
+          "maximum": 20,
+          "minimum": 3,
+          "type": "integer"
+        },
+        "pin_rate_window_minutes": {
+          "default": 15,
+          "description": "Window for the account and global PIN limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "SecuritySettingsUpdate": {
+      "properties": {
+        "login_max_failed_per_ip": {
+          "default": null,
+          "description": "Failed password logins per client IP within the window",
+          "maximum": 200,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "login_max_failed_per_user": {
+          "default": null,
+          "description": "Failed password logins per username within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "login_rate_window_minutes": {
+          "default": null,
+          "description": "Window for the password login limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_idle_timeout_seconds": {
+          "default": null,
+          "description": "Inactivity before a session with auto-lock switched on is locked (seconds)",
+          "maximum": 3600,
+          "minimum": 15,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_global": {
+          "default": null,
+          "description": "Wrong PINs across all sessions within the window before PIN unlock pauses",
+          "maximum": 200,
+          "minimum": 5,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_per_account": {
+          "default": null,
+          "description": "Wrong PINs per primary login account within the window",
+          "maximum": 50,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_max_failed_per_session": {
+          "default": null,
+          "description": "Wrong PINs per browser session before it is logged out",
+          "maximum": 20,
+          "minimum": 3,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "pin_rate_window_minutes": {
+          "default": null,
+          "description": "Window for the account and global PIN limits (minutes)",
+          "maximum": 1440,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "SettingCreate": {
       "properties": {
         "category": {
@@ -2001,6 +2439,61 @@
           "$ref": "#/definitions/SettingOption"
         },
         "type": "array"
+      },
+      "type": "object"
+    },
+    "UploadSettings": {
+      "properties": {
+        "attachment_max_mb": {
+          "default": 20,
+          "description": "Largest single repair attachment (photo, video, PDF)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "celebration_sound_max_mb": {
+          "default": 2,
+          "description": "Largest celebration sound (MP3)",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "request_max_mb": {
+          "default": 25,
+          "description": "Largest upload request (all files of one upload)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "UploadSettingsUpdate": {
+      "properties": {
+        "attachment_max_mb": {
+          "default": null,
+          "description": "Largest single repair attachment (photo, video, PDF)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "celebration_sound_max_mb": {
+          "default": null,
+          "description": "Largest celebration sound (MP3)",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "request_max_mb": {
+          "default": null,
+          "description": "Largest upload request (all files of one upload)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        }
       },
       "type": "object"
     },
@@ -2519,6 +3012,52 @@
         "data"
       ],
       "type": "object"
+    },
+    "WorkshopNetworkResponse": {
+      "properties": {
+        "cloudflare_is_external": {
+          "default": true,
+          "description": "Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+          "type": "boolean"
+        },
+        "current_ip": {
+          "description": "Client IP of this request as the backend sees it",
+          "type": "string"
+        },
+        "current_is_workshop": {
+          "description": "Whether this request counts as coming from the workshop",
+          "type": "boolean"
+        },
+        "workshop_networks": {
+          "default": "",
+          "description": "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop",
+          "maxLength": 2000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "current_ip",
+        "current_is_workshop"
+      ],
+      "type": "object"
+    },
+    "WorkshopNetworkSettingsUpdate": {
+      "properties": {
+        "cloudflare_is_external": {
+          "default": null,
+          "description": "Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "workshop_networks": {
+          "default": null,
+          "description": "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop",
+          "maxLength": 2000,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
     }
   },
   "info": {
@@ -2636,7 +3175,7 @@
             "description": "Account disabled"
           },
           "503": {
-            "description": "Deployment PIN mode mismatch"
+            "description": "PIN storage busy"
           }
         },
         "summary": "Return the current user's PIN status, never the PIN itself.",
@@ -2891,13 +3430,13 @@
         "operationId": "getAppConfig",
         "responses": {
           "200": {
-            "description": "Current application configuration",
+            "description": "Current general settings",
             "schema": {
               "$ref": "#/definitions/AppConfigResponse"
             }
           }
         },
-        "summary": "Get application-level configuration (organisation name and website).",
+        "summary": "Get the general settings (organisation, optional features) and the public URL.",
         "tags": [
           "Configuration"
         ]
@@ -2908,30 +3447,15 @@
           {
             "in": "body",
             "name": "body",
+            "required": true,
             "schema": {
-              "properties": {
-                "app_url": {
-                  "description": "Application base URL for QR code links on printed labels",
-                  "type": "string"
-                },
-                "org_name": {
-                  "type": "string"
-                },
-                "org_website": {
-                  "type": "string"
-                },
-                "repair_handover_enabled": {
-                  "description": "Track completed devices until customer pickup",
-                  "type": "boolean"
-                }
-              },
-              "type": "object"
+              "$ref": "#/definitions/AppConfigUpdate"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "Updated configuration",
+            "description": "Updated general settings",
             "schema": {
               "$ref": "#/definitions/AppConfigResponse"
             }
@@ -2940,7 +3464,7 @@
             "description": "Invalid request body"
           }
         },
-        "summary": "Update application-level configuration (admin only).",
+        "summary": "Update the general settings (admin only); omitted fields stay unchanged.",
         "tags": [
           "Configuration"
         ]
@@ -3038,7 +3562,52 @@
             }
           }
         },
-        "summary": "Return server-side feature flags derived from environment variables.",
+        "summary": "Return which optional features are switched on and fully configured.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/label-printer": {
+      "get": {
+        "operationId": "getLabelPrinterSettings",
+        "responses": {
+          "200": {
+            "description": "Current label printer settings",
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettings"
+            }
+          }
+        },
+        "summary": "Get the label printer settings (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateLabelPrinterSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated label printer settings",
+            "schema": {
+              "$ref": "#/definitions/LabelPrinterSettings"
+            }
+          },
+          "400": {
+            "description": "Invalid request body"
+          }
+        },
+        "summary": "Update the label printer settings (admin only); omitted fields stay unchanged.",
         "tags": [
           "Configuration"
         ]
@@ -3097,6 +3666,130 @@
         ]
       }
     },
+    "/api/config/oidc": {
+      "get": {
+        "operationId": "getOidcSettings",
+        "responses": {
+          "200": {
+            "description": "Current SSO settings",
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsResponse"
+            }
+          }
+        },
+        "summary": "Get the SSO (OIDC) settings without the client secret (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "description": "An omitted client_secret keeps the stored one.<br/>",
+        "operationId": "updateOidcSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated SSO settings",
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid value, or SSO switched on while incomplete"
+          }
+        },
+        "summary": "Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/oidc/test": {
+      "post": {
+        "operationId": "testOidcProvider",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OidcTestRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check result (ok is false when the provider was not usable)",
+            "schema": {
+              "$ref": "#/definitions/OidcTestResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid issuer URL"
+          }
+        },
+        "summary": "Fetch the provider's discovery document for an issuer (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/pin-mode": {
+      "get": {
+        "operationId": "getPinMode",
+        "responses": {
+          "200": {
+            "description": "Current PIN mode",
+            "schema": {
+              "$ref": "#/definitions/PinModeResponse"
+            }
+          }
+        },
+        "summary": "Get the PIN mode and how many PINs a change would delete (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updatePinMode",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PinModeChange"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "New PIN mode",
+            "schema": {
+              "$ref": "#/definitions/PinModeResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request or deletion not confirmed"
+          },
+          "409": {
+            "description": "Mode changed meanwhile, or SSO is not configured for mode oidc"
+          }
+        },
+        "summary": "Switch the PIN mode (admin only). Deletes ALL stored PINs.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
     "/api/config/pruefgeraete": {
       "get": {
         "operationId": "getPruefgeraete",
@@ -3112,6 +3805,141 @@
           }
         },
         "summary": "Get list of testing devices (Pr\u00fcfger\u00e4te) from DB.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/security": {
+      "get": {
+        "operationId": "getSecuritySettings",
+        "responses": {
+          "200": {
+            "description": "Current security settings",
+            "schema": {
+              "$ref": "#/definitions/SecuritySettings"
+            }
+          }
+        },
+        "summary": "Get the limits for wrong PINs and failed password logins (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateSecuritySettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/SecuritySettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated security settings",
+            "schema": {
+              "$ref": "#/definitions/SecuritySettings"
+            }
+          },
+          "400": {
+            "description": "Invalid request body or value out of range"
+          }
+        },
+        "summary": "Update the limits for wrong PINs and failed password logins (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/uploads": {
+      "get": {
+        "operationId": "getUploadSettings",
+        "responses": {
+          "200": {
+            "description": "Current upload limits",
+            "schema": {
+              "$ref": "#/definitions/UploadSettings"
+            }
+          }
+        },
+        "summary": "Get the upload size limits (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateUploadSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UploadSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated upload limits",
+            "schema": {
+              "$ref": "#/definitions/UploadSettings"
+            }
+          },
+          "400": {
+            "description": "Invalid value"
+          }
+        },
+        "summary": "Update the upload size limits (admin only); omitted fields stay unchanged.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/workshop-network": {
+      "get": {
+        "operationId": "getWorkshopNetworkSettings",
+        "responses": {
+          "200": {
+            "description": "Current settings and the classification of this request",
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkResponse"
+            }
+          }
+        },
+        "summary": "Get how requests from the workshop network are recognized (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateWorkshopNetworkSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated settings and the classification of this request",
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid IP range"
+          }
+        },
+        "summary": "Update how requests from the workshop network are recognized (admin only).",
         "tags": [
           "Configuration"
         ]

@@ -29,7 +29,9 @@
 				"dbaeumer.vscode-eslint",
 				"Vue.volar",
 				"mtxr.sqltools-driver-mysql",
-				"esbenp.prettier-vscode"
+				"esbenp.prettier-vscode",
+				"ms-python.black-formatter",
+				"ms-python.isort"
 			]
 		}
 	},

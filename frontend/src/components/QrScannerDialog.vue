@@ -12,7 +12,7 @@ const open = defineModel<boolean>({ required: true })
 const router = useRouter()
 const toast = useToast()
 
-// Labels encode <APP_URL>/edit/<qr_token> (see label_service.py)
+// Labels encode <PUBLIC_URL>/edit/<qr_token> (see label_service.py)
 const REPAIR_URL_PATTERN = /\/edit\/([a-f0-9]{32})\b/
 
 const videoElement = ref<HTMLVideoElement | null>(null)

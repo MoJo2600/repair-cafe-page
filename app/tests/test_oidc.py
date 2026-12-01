@@ -6,7 +6,9 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app.extensions import db
-from app.models import PinUnlockSession, User
+from app.models import AppConfig, PinUnlockSession, User
+from app.schemas import OidcSettingsUpdate
+from app.services import runtime_settings
 from app.services.pin_service import hash_pin_code
 
 
@@ -30,18 +32,24 @@ class FakeOidcProvider:
         return {"userinfo": dict(self.claims)}
 
 
+def _oidc_settings(**changes):
+    runtime_settings.save(runtime_settings.OIDC, OidcSettingsUpdate(**changes))
+    db.session.commit()
+
+
 @pytest.fixture
-def sso(app):
-    app.config.update(
-        OIDC_ISSUER="https://auth.example/application/o/repaircafe-page/",
-        OIDC_CLIENT_ID="repaircafe-page",
-        OIDC_CLIENT_SECRET="secret",
-        PUBLIC_URL="https://reparaturen.example",
-        OIDC_DENIED_GROUPS=["Kind"],
-        OIDC_PIN_CLAIM="door_code",
+def sso(app, monkeypatch):
+    app.config["PUBLIC_URL"] = "https://reparaturen.example"
+    _oidc_settings(
+        enabled=True,
+        issuer="https://auth.example/application/o/repaircafe-page/",
+        client_id="repaircafe-page",
+        client_secret="secret",
+        denied_groups="Kind",
+        pin_claim="door_code",
     )
     fake = FakeOidcProvider()
-    app.extensions["oidc_client"] = fake
+    monkeypatch.setattr("app.auth.oidc.oidc_client", lambda settings=None: fake)
     return fake
 
 
@@ -104,7 +112,7 @@ def test_callback_keeps_pin_and_admin_when_claims_are_missing(client, sso):
 
 
 def test_empty_claim_names_disable_admin_and_pin_mapping(app, client, sso):
-    app.config.update(OIDC_ADMIN_CLAIM="", OIDC_PIN_CLAIM="")
+    _oidc_settings(admin_claim="", pin_claim="")
     _sso_login(client, sso, repaircafe_admin=True)
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.is_admin is False
@@ -209,9 +217,7 @@ def test_reassigned_provider_pin_moves_to_new_holder(client, sso):
 
 
 def test_custom_claim_names(client, sso, app):
-    app.config.update(
-        OIDC_PIN_CLAIM="member_pin", OIDC_ADMIN_CLAIM="staff", OIDC_GROUPS_CLAIM="roles"
-    )
+    _oidc_settings(pin_claim="member_pin", admin_claim="staff", groups_claim="roles")
     assert _sso_login(client, sso, member_pin="001234", staff=True).status_code == 302
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.pin_code_hash == hash_pin_code("001234")
@@ -241,10 +247,9 @@ def test_invalid_or_removed_provider_pin_clears_old_value(client, sso, value):
 
 
 def test_local_mode_does_not_sync_provider_pin(client, sso, app):
-    from app.services.pin_service import generate_pin, reconcile_pin_mode
+    from app.services.pin_service import change_pin_mode, generate_pin
 
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="oidc-to-local")
-    reconcile_pin_mode()
+    change_pin_mode("local", "oidc")
     _sso_login(client, sso)
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.pin_code_hash is None
@@ -253,18 +258,26 @@ def test_local_mode_does_not_sync_provider_pin(client, sso, app):
     assert user.pin_code_hash == hash_pin_code(code)
 
 
-def test_provider_scopes_are_configurable(app):
-    from app.auth.oidc import init_oidc
+def test_provider_client_follows_the_settings(app):
+    from app.auth.oidc import oidc_client
 
-    app.config.update(
-        OIDC_ISSUER="https://provider.example",
-        OIDC_CLIENT_ID="test",
-        OIDC_CLIENT_SECRET="test",
-        PUBLIC_URL="https://app.example",
-        OIDC_SCOPES="openid profile email custom",
+    app.config["PUBLIC_URL"] = "https://app.example"
+    _oidc_settings(
+        enabled=True,
+        issuer="https://provider.example",
+        client_id="test",
+        client_secret="test",
+        scopes="openid profile email custom",
     )
-    init_oidc(app)
-    assert app.extensions["oidc_client"].client_kwargs["scope"] == "openid profile email custom"
+    first = oidc_client()
+    assert first.client_kwargs["scope"] == "openid profile email custom"
+    assert oidc_client() is first
+
+    _oidc_settings(scopes="openid email")
+
+    second = oidc_client()
+    assert second is not first
+    assert second.client_kwargs["scope"] == "openid email"
 
 
 def _local_user(username, is_admin, oidc_sub=None):
@@ -298,3 +311,198 @@ def test_password_login_unrestricted_without_sso(client):
     _local_user("helfer", is_admin=False)
     resp = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
     assert resp.status_code == 200
+
+
+def test_sso_can_be_switched_off_at_runtime(client, sso):
+    _oidc_settings(enabled=False)
+
+    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": False}
+    assert client.get("/api/auth/oidc/login").status_code == 404
+
+
+# ── Settings page (/api/config/oidc) ──────────────────────────────────────────
+
+
+@pytest.fixture
+def admin_client(client, app):
+    _local_user("ssoadmin", is_admin=True)
+    client.post("/api/auth/login", json={"username": "ssoadmin", "password": "secret"})
+    app.config["PUBLIC_URL"] = "https://reparaturen.example"
+    return client
+
+
+COMPLETE = {
+    "enabled": True,
+    "issuer": "https://auth.example/o/rc/",
+    "client_id": "rc",
+    "client_secret": "s3cret",
+}
+
+
+def test_oidc_settings_are_admin_only(client):
+    _local_user("helfer", is_admin=False)
+    client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
+
+    assert client.get("/api/config/oidc").status_code == 403
+    assert client.put("/api/config/oidc", json={}).status_code == 403
+    assert client.post("/api/config/oidc/test", json={"issuer": "https://x"}).status_code == 403
+
+
+def test_oidc_secret_is_stored_encrypted_and_never_returned(admin_client):
+    resp = admin_client.put("/api/config/oidc", json=COMPLETE)
+
+    assert resp.status_code == 200, resp.get_json()
+    body = resp.get_json()
+    assert "client_secret" not in body
+    assert body["client_secret_set"] is True
+    assert body["active"] is True
+    assert body["redirect_uri"] == "https://reparaturen.example/api/auth/oidc/callback"
+    stored = db.session.get(AppConfig, "oidc.client_secret").value
+    assert stored and "s3cret" not in stored
+    assert runtime_settings.load(runtime_settings.OIDC).client_secret == "s3cret"
+
+
+def test_omitted_secret_is_kept(admin_client):
+    admin_client.put("/api/config/oidc", json=COMPLETE)
+
+    admin_client.put("/api/config/oidc", json={"client_id": "other"})
+
+    assert runtime_settings.load(runtime_settings.OIDC).client_secret == "s3cret"
+
+
+@pytest.mark.parametrize("missing", ["issuer", "client_id", "client_secret"])
+def test_incomplete_sso_cannot_be_switched_on(admin_client, missing):
+    resp = admin_client.put("/api/config/oidc", json={**COMPLETE, missing: ""})
+
+    assert resp.status_code == 400
+    assert runtime_settings.load(runtime_settings.OIDC).enabled is False
+
+
+def test_sso_needs_public_url(admin_client, app):
+    app.config["PUBLIC_URL"] = ""
+
+    resp = admin_client.put("/api/config/oidc", json=COMPLETE)
+
+    assert resp.status_code == 400
+    assert "PUBLIC_URL" in resp.get_json()["error"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"scopes": "email profile"}, {"issuer": "auth.example"}, {"admin_claim": "a b"}],
+)
+def test_invalid_oidc_values_are_rejected(admin_client, change):
+    assert admin_client.put("/api/config/oidc", json=change).status_code == 400
+
+
+def test_denied_groups_are_normalized(admin_client):
+    resp = admin_client.put("/api/config/oidc", json={"denied_groups": " Kind,, Gast ,Kind"})
+
+    assert resp.get_json()["denied_groups"] == "Kind, Gast"
+
+
+def test_secret_is_lost_when_the_secret_key_changes(app):
+    _oidc_settings(client_secret="s3cret")
+    app.config["SECRET_KEY"] = "another-secret-key"
+
+    assert runtime_settings.load(runtime_settings.OIDC).client_secret == ""
+
+
+def test_environment_seeds_sso_once(app, monkeypatch):
+    AppConfig.query.filter(AppConfig.key.like("oidc.%")).delete(synchronize_session=False)
+    db.session.commit()
+    monkeypatch.setenv("OIDC_ISSUER", "https://auth.example/o/rc/")
+    monkeypatch.setenv("OIDC_CLIENT_ID", "rc")
+    monkeypatch.setenv("OIDC_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("OIDC_ADMIN_CLAIM", "")
+    monkeypatch.setenv("OIDC_SCOPES", "")
+    monkeypatch.setenv("OIDC_DENIED_GROUPS", "Kind,Gast")
+
+    runtime_settings.seed_from_environment()
+
+    settings = runtime_settings.load(runtime_settings.OIDC)
+    assert settings.enabled is True
+    assert settings.client_secret == "s3cret"
+    assert settings.admin_claim == ""  # an empty variable disabled the mapping
+    assert settings.scopes == "openid email profile"  # empty scopes are invalid
+    assert settings.denied_group_names() == {"Kind", "Gast"}
+
+
+class _Response:
+    def __init__(self, status, body):
+        self.status_code = status
+        self._body = body
+
+    def json(self):
+        if isinstance(self._body, Exception):
+            raise self._body
+        return self._body
+
+
+DISCOVERY = {
+    "issuer": "https://auth.example/o/rc/",
+    "authorization_endpoint": "https://auth.example/authorize",
+    "token_endpoint": "https://auth.example/token",
+    "jwks_uri": "https://auth.example/jwks",
+}
+
+
+@pytest.mark.parametrize(
+    "response, ok, text",
+    [
+        (_Response(200, DISCOVERY), True, "Anbieter gefunden"),
+        (_Response(404, {}), False, "HTTP 404"),
+        (_Response(200, ValueError("no json")), False, "kein Discovery-Dokument"),
+        (_Response(200, {**DISCOVERY, "jwks_uri": ""}), False, "jwks_uri"),
+        (_Response(200, {**DISCOVERY, "issuer": "https://other"}), False, "anderen Issuer"),
+    ],
+)
+def test_provider_check(admin_client, monkeypatch, response, ok, text):
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return response
+
+    monkeypatch.setattr("app.auth.oidc.requests.get", fake_get)
+
+    body = admin_client.post(
+        "/api/config/oidc/test", json={"issuer": "https://auth.example/o/rc/"}
+    ).get_json()
+
+    assert calls == ["https://auth.example/o/rc/.well-known/openid-configuration"]
+    assert body["ok"] is ok
+    assert text in body["message"]
+
+
+def test_provider_check_reports_unreachable_provider(admin_client, monkeypatch):
+    import requests
+
+    def fail(url, **kwargs):
+        raise requests.ConnectionError("refused")
+
+    monkeypatch.setattr("app.auth.oidc.requests.get", fail)
+
+    body = admin_client.post(
+        "/api/config/oidc/test", json={"issuer": "https://x.example"}
+    ).get_json()
+
+    assert body == {
+        "ok": False,
+        "message": "Anbieter nicht erreichbar: https://x.example/.well-known/openid-configuration",
+    }
+
+
+def test_login_outside_the_workshop_ranges_skips_prompt(client, sso):
+    from app.schemas import WorkshopNetworkSettingsUpdate
+
+    runtime_settings.save(
+        runtime_settings.WORKSHOP_NETWORK,
+        WorkshopNetworkSettingsUpdate(workshop_networks="192.168.178.0/24"),
+    )
+    db.session.commit()
+
+    client.get("/api/auth/oidc/login", environ_base={"REMOTE_ADDR": "203.0.113.5"})
+    assert "prompt" not in sso.last_authorize_kwargs
+    client.get("/api/auth/oidc/login", environ_base={"REMOTE_ADDR": "192.168.178.20"})
+    assert sso.last_authorize_kwargs["prompt"] == "login"

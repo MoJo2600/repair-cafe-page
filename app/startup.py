@@ -14,14 +14,16 @@ from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import User
 from app.services.document_service import ensure_system_document_templates
-from app.services.pin_service import reconcile_pin_mode
+from app.services.pin_service import ensure_pin_state
+from app.services.runtime_settings import seed_from_environment
 
 
 def run_startup_tasks(app: Flask) -> None:
     """
     Make the database ready for the app: an admin exists, the built-in document
-    templates exist and the stored PIN mode matches PIN_MODE. A PIN mode change
-    without PIN_MODE_RESET_ACK raises RuntimeError and must stop the start.
+    templates exist, every runtime setting has a row and the PIN mode is set
+    (both seeded once from the environment). An invalid configuration raises
+    RuntimeError and must stop the start.
     """
     with app.app_context():
         # Only for tests and throwaway setups; migrations create the real schema
@@ -29,7 +31,8 @@ def run_startup_tasks(app: Flask) -> None:
             db.create_all()
         ensure_admin_user(app)
         ensure_system_document_templates()
-        reconcile_pin_mode()
+        seed_from_environment()
+        ensure_pin_state()
 
 
 def ensure_admin_user(app: Flask) -> None:

@@ -42,42 +42,9 @@ class BaseConfig:
     # (behind the TLS-terminating proxy the request scheme is not reliable).
     PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
 
-    # OIDC login. Enabled when issuer, client id/secret and PUBLIC_URL are set.
-    # While enabled, password login is restricted to local admin accounts (break-glass).
-    OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "")
-    OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "")
-    OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "")
-    OIDC_SCOPES = os.environ.get("OIDC_SCOPES", "openid email profile")
-    OIDC_PIN_CLAIM = os.environ.get("OIDC_PIN_CLAIM", "pin_code")
-    OIDC_ADMIN_CLAIM = os.environ.get("OIDC_ADMIN_CLAIM", "repaircafe_admin")
-    OIDC_GROUPS_CLAIM = os.environ.get("OIDC_GROUPS_CLAIM", "groups")
-    PIN_MODE = os.environ.get("PIN_MODE", "oidc")
-    PIN_MODE_RESET_ACK = os.environ.get("PIN_MODE_RESET_ACK", "")
-    OIDC_DENIED_GROUPS = [
-        g.strip() for g in os.environ.get("OIDC_DENIED_GROUPS", "").split(",") if g.strip()
-    ]
-
-    # PIN unlock limits (wrong PINs). Per session: the session is logged out on
-    # reaching the limit. Per account / global: counted within the rate window.
-    PIN_MAX_FAILED_PER_SESSION = int(os.environ.get("PIN_MAX_FAILED_PER_SESSION", "5"))
-    PIN_MAX_FAILED_PER_ACCOUNT = int(os.environ.get("PIN_MAX_FAILED_PER_ACCOUNT", "5"))
-    PIN_MAX_FAILED_GLOBAL = int(os.environ.get("PIN_MAX_FAILED_GLOBAL", "15"))
-    PIN_RATE_WINDOW_MINUTES = int(os.environ.get("PIN_RATE_WINDOW_MINUTES", "15"))
-
-    # Password login limits (failed attempts within the rate window). Checked
-    # per client IP and per username; kept in memory, so with several gunicorn
-    # workers each worker counts separately.
-    LOGIN_MAX_FAILED_PER_IP = int(os.environ.get("LOGIN_MAX_FAILED_PER_IP", "10"))
-    LOGIN_MAX_FAILED_PER_USER = int(os.environ.get("LOGIN_MAX_FAILED_PER_USER", "5"))
-    LOGIN_RATE_WINDOW_MINUTES = int(os.environ.get("LOGIN_RATE_WINDOW_MINUTES", "15"))
-
-    # Label printer (CUPS via mounted socket /run/cups/cups.sock)
-    LABEL_PRINTER_ENABLED = os.environ.get("LABEL_PRINTER_ENABLED", "false").lower() in (
-        "true",
-        "1",
-        "yes",
-    )
-    LABEL_PRINTER_NAME = os.environ.get("LABEL_PRINTER_NAME", "SLP650")
+    # Settings an admin changes at runtime (organisation, label printer, limits, SSO, ...)
+    # live in the database: app/services/runtime_settings.py. Their former
+    # environment variables only seed the database once.
 
     @property
     def SQLALCHEMY_DATABASE_URI(self):

@@ -12,6 +12,8 @@ import qrcode
 from flask import current_app, has_app_context
 from PIL import Image, ImageDraw, ImageFont
 
+from app.schemas import LabelPrinterSettings
+
 logger = logging.getLogger(__name__)
 
 # SLP 650 native resolution: 300 DPI, label size 51mm x 28mm = 602 x 330 pixels
@@ -132,59 +134,70 @@ def generate_label_image(
     return img
 
 
-class LabelService:
-    """Service for printing QR code labels via CUPS (Unix socket)."""
+def label_printer_ready(settings: LabelPrinterSettings) -> bool:
+    """Printing is offered when switched on and a queue is configured."""
+    return settings.enabled and bool(settings.printer_name)
 
-    def __init__(self, printer_name: str = "SLP650"):
-        self.printer_name = printer_name
 
-    def print_label(
-        self,
-        repair_data: dict,
-        app_url: str = "",
-        org_name: str = "Repair Café",
-        org_website: str = "",
-    ) -> dict:
-        """
-        Generate and print a label for the given repair via CUPS.
+def print_label(
+    settings: LabelPrinterSettings,
+    repair_data: dict,
+    app_url: str = "",
+    org_name: str = "Repair Café",
+    org_website: str = "",
+) -> dict:
+    """
+    Generate and print a label for the given repair via CUPS.
 
-        Returns a dict with keys ``reply`` ("done" or "error") and ``message``/``error``.
-        """
-        repair_id = repair_data.get("id", "?")
-        label_image = generate_label_image(
-            repair_data, app_url=app_url, org_name=org_name, org_website=org_website
+    Returns a dict with keys ``reply`` ("done" or "error") and ``message``/``error``.
+    """
+    repair_id = repair_data.get("id", "?")
+    label_image = generate_label_image(
+        repair_data, app_url=app_url, org_name=org_name, org_website=org_website
+    )
+    return _print_cups(settings, label_image, repair_id)
+
+
+def _lp_command(settings: LabelPrinterSettings, path: str) -> list[str]:
+    command = ["lp", "-d", settings.printer_name]
+    if settings.cups_server:
+        command += ["-h", settings.cups_server]
+    return command + [path]
+
+
+def _print_cups(settings: LabelPrinterSettings, image: Image.Image, repair_id) -> dict:
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            prefix=f"label_{repair_id}_", suffix=".png", delete=False
+        ) as tmp_file:
+            tmp_path = tmp_file.name
+        image.save(tmp_path, format="PNG")
+        # The print server comes from the settings only; a CUPS_SERVER variable
+        # left in the container environment must not override it.
+        env = {k: v for k, v in os.environ.items() if k != "CUPS_SERVER"}
+        proc = subprocess.Popen(
+            _lp_command(settings, tmp_path),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
         )
-        return self._print_cups(label_image, repair_id)
-
-    def _print_cups(self, image: Image.Image, repair_id) -> dict:
-        tmp_path: str | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                prefix=f"label_{repair_id}_", suffix=".png", delete=False
-            ) as tmp_file:
-                tmp_path = tmp_file.name
-            image.save(tmp_path, format="PNG")
-            proc = subprocess.Popen(
-                ["lp", "-d", self.printer_name, tmp_path],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            _, stderr = proc.communicate()
-            if proc.returncode != 0:
-                raise RuntimeError(stderr.decode().strip())
-            logger.info("Label printed for repair %s on %s", repair_id, self.printer_name)
-            return {"reply": "done", "message": f"Label printed for repair #{repair_id}"}
-        except FileNotFoundError:
-            return {
-                "reply": "error",
-                "error": "lp not found — install cups-client: sudo apt-get install cups-client",
-            }
-        except Exception as exc:
-            logger.warning("Label printing for repair %s failed: %s", repair_id, exc)
-            return {"reply": "error", "error": "Label printing failed, see the server log"}
-        finally:
-            if tmp_path:
-                try:
-                    os.remove(tmp_path)
-                except OSError:
-                    pass
+        _, stderr = proc.communicate()
+        if proc.returncode != 0:
+            raise RuntimeError(stderr.decode().strip())
+        logger.info("Label printed for repair %s on %s", repair_id, settings.printer_name)
+        return {"reply": "done", "message": f"Label printed for repair #{repair_id}"}
+    except FileNotFoundError:
+        return {
+            "reply": "error",
+            "error": "lp not found — install cups-client: sudo apt-get install cups-client",
+        }
+    except Exception as exc:
+        logger.warning("Label printing for repair %s failed: %s", repair_id, exc)
+        return {"reply": "error", "error": "Label printing failed, see the server log"}
+    finally:
+        if tmp_path:
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass

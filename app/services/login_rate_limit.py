@@ -8,6 +8,8 @@ from collections import deque
 
 from flask import current_app, request
 
+from app.services import runtime_settings
+
 
 class LoginRateLimiter:
     """Counts failed logins per client IP and per username in a sliding window."""
@@ -24,12 +26,12 @@ class LoginRateLimiter:
 
     def retry_after(self, ip: str, username: str) -> int | None:
         """Seconds until the next attempt is allowed, or None if not blocked."""
-        cfg = current_app.config
-        window = cfg["LOGIN_RATE_WINDOW_MINUTES"] * 60
+        cfg = runtime_settings.load(runtime_settings.SECURITY)
+        window = cfg.login_rate_window_minutes * 60
         now = time.monotonic()
         limits = (
-            (f"ip:{ip}", cfg["LOGIN_MAX_FAILED_PER_IP"]),
-            (f"user:{username.lower()}", cfg["LOGIN_MAX_FAILED_PER_USER"]),
+            (f"ip:{ip}", cfg.login_max_failed_per_ip),
+            (f"user:{username.lower()}", cfg.login_max_failed_per_user),
         )
         waits = []
         with self._lock:
@@ -42,7 +44,7 @@ class LoginRateLimiter:
 
     def record_failure(self, ip: str, username: str) -> None:
         now = time.monotonic()
-        window = current_app.config["LOGIN_RATE_WINDOW_MINUTES"] * 60
+        window = runtime_settings.load(runtime_settings.SECURITY).login_rate_window_minutes * 60
         with self._lock:
             # Drop keys without recent failures so the dict cannot grow unbounded.
             for key in [k for k, v in self._failures.items() if not self._recent(k, now, window)]:

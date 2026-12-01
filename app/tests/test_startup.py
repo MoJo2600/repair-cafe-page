@@ -38,7 +38,7 @@ def test_startup_tasks_prepare_the_database(bare_app):
         # The user edit form requires every name field
         assert admin.vorname and admin.nachname
         assert {t.role for t in DocumentTemplate.query} == {"disclaimer", "cancellation"}
-        assert db.session.get(PinState, 1).mode == bare_app.config["PIN_MODE"]
+        assert db.session.get(PinState, 1).mode == "oidc"  # PIN_MODE from conftest
 
 
 def test_startup_tasks_are_idempotent(bare_app):
@@ -50,9 +50,11 @@ def test_startup_tasks_are_idempotent(bare_app):
         assert DocumentTemplate.query.count() == 2
 
 
-def test_unacknowledged_pin_mode_change_stops_the_start(bare_app):
+def test_pin_mode_variable_only_seeds_the_first_start(bare_app, monkeypatch):
     run_startup_tasks(bare_app)
-    bare_app.config["PIN_MODE"] = "local" if bare_app.config["PIN_MODE"] == "oidc" else "oidc"
+    monkeypatch.setenv("PIN_MODE", "local")
 
-    with pytest.raises(RuntimeError, match="PIN_MODE_RESET_ACK"):
-        run_startup_tasks(bare_app)
+    run_startup_tasks(bare_app)
+
+    with bare_app.app_context():
+        assert db.session.get(PinState, 1).mode == "oidc"

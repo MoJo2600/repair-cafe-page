@@ -27,25 +27,47 @@ export interface APIResponse {
 
 export interface AppConfigResponse {
   /**
-   * Application base URL used for QR code links on labels
-   * @default ""
-   */
-  app_url?: string;
-  /**
    * Organisation display name
+   * @maxLength 200
    * @default "Repair Café"
    */
   org_name?: string;
   /**
    * Organisation website URL printed on the label
+   * @maxLength 200
    * @default ""
    */
   org_website?: string;
+  /**
+   * Browser-facing application URL from the PUBLIC_URL environment variable (read-only); used for QR codes on labels and SSO redirects
+   * @default ""
+   */
+  public_url?: string;
   /**
    * Whether completed devices can be tracked until customer pickup
    * @default false
    */
   repair_handover_enabled?: boolean;
+}
+
+export interface AppConfigUpdate {
+  /**
+   * Organisation display name
+   * @maxLength 200
+   * @default null
+   */
+  org_name?: string | null;
+  /**
+   * Organisation website URL printed on the label
+   * @maxLength 200
+   * @default null
+   */
+  org_website?: string | null;
+  /**
+   * Whether completed devices can be tracked until customer pickup
+   * @default null
+   */
+  repair_handover_enabled?: boolean | null;
 }
 
 export interface AuthConfigResponse {
@@ -292,7 +314,7 @@ export interface DropdownConfigResponse {
 
 export interface FeaturesResponse {
   /**
-   * Whether the label printer is enabled
+   * Whether labels can be printed
    * @default false
    */
   label_printer?: boolean;
@@ -319,6 +341,50 @@ export interface IdResponse {
   reply: string;
 }
 
+export interface LabelPrinterSettings {
+  /**
+   * CUPS print server as host[:port]; empty uses the local CUPS socket
+   * @maxLength 200
+   * @default ""
+   * @pattern ^[A-Za-z0-9_.:\[\]-]*$
+   */
+  cups_server?: string;
+  /**
+   * Show the print button and allow printing labels
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * CUPS queue name (lpstat -p)
+   * @maxLength 100
+   * @default "SLP650"
+   * @pattern ^[A-Za-z0-9_.-]*$
+   */
+  printer_name?: string;
+}
+
+export interface LabelPrinterSettingsUpdate {
+  /**
+   * CUPS print server as host[:port]; empty uses the local CUPS socket
+   * @maxLength 200
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:\[\]-]*$
+   */
+  cups_server?: string | null;
+  /**
+   * Show the print button and allow printing labels
+   * @default null
+   */
+  enabled?: boolean | null;
+  /**
+   * CUPS queue name (lpstat -p)
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.-]*$
+   */
+  printer_name?: string | null;
+}
+
 export interface LoginRequest {
   /** @minLength 1 */
   password: string;
@@ -327,6 +393,141 @@ export interface LoginRequest {
    * @maxLength 100
    */
   username: string;
+}
+
+export interface OidcSettingsResponse {
+  /** Whether SSO login is offered right now */
+  active: boolean;
+  /**
+   * Boolean claim granting admin rights; empty disables the mapping
+   * @maxLength 100
+   * @default "repaircafe_admin"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  admin_claim?: string;
+  /**
+   * Client ID of the registered app
+   * @maxLength 255
+   * @default ""
+   */
+  client_id?: string;
+  /** Whether a client secret is stored */
+  client_secret_set: boolean;
+  /**
+   * Comma-separated, case-sensitive groups whose SSO login is refused
+   * @maxLength 1000
+   * @default ""
+   */
+  denied_groups?: string;
+  /**
+   * Offer SSO login (requires issuer, client and secret)
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * Claim with the user's groups; empty disables group checks
+   * @maxLength 100
+   * @default "groups"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  groups_claim?: string;
+  /**
+   * Issuer URL; discovery at <issuer>/.well-known/openid-configuration
+   * @maxLength 500
+   * @default ""
+   * @pattern ^(https?://\S+)?$
+   */
+  issuer?: string;
+  /**
+   * Claim with the six-digit PIN (when PINs come from the provider)
+   * @maxLength 100
+   * @default "pin_code"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  pin_claim?: string;
+  /** Redirect URI to register at the provider; empty without PUBLIC_URL */
+  redirect_uri: string;
+  /**
+   * Space-separated scopes; must include openid
+   * @maxLength 500
+   * @default "openid email profile"
+   */
+  scopes?: string;
+}
+
+export interface OidcSettingsUpdate {
+  /**
+   * Boolean claim granting admin rights; empty disables the mapping
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  admin_claim?: string | null;
+  /**
+   * Client ID of the registered app
+   * @maxLength 255
+   * @default null
+   */
+  client_id?: string | null;
+  /**
+   * Client secret (write-only, stored encrypted)
+   * @maxLength 500
+   * @default null
+   */
+  client_secret?: string | null;
+  /**
+   * Comma-separated, case-sensitive groups whose SSO login is refused
+   * @maxLength 1000
+   * @default null
+   */
+  denied_groups?: string | null;
+  /**
+   * Offer SSO login (requires issuer, client and secret)
+   * @default null
+   */
+  enabled?: boolean | null;
+  /**
+   * Claim with the user's groups; empty disables group checks
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  groups_claim?: string | null;
+  /**
+   * Issuer URL; discovery at <issuer>/.well-known/openid-configuration
+   * @maxLength 500
+   * @default null
+   * @pattern ^(https?://\S+)?$
+   */
+  issuer?: string | null;
+  /**
+   * Claim with the six-digit PIN (when PINs come from the provider)
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  pin_claim?: string | null;
+  /**
+   * Space-separated scopes; must include openid
+   * @maxLength 500
+   * @default null
+   */
+  scopes?: string | null;
+}
+
+export interface OidcTestRequest {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   * @pattern ^https?://\S+$
+   */
+  issuer: string;
+}
+
+export interface OidcTestResponse {
+  /** What was found or what went wrong */
+  message: string;
+  ok: boolean;
 }
 
 export interface PinAutoLockRequest {
@@ -380,6 +581,24 @@ export interface PinGenerateRequest {
 export interface PinGeneratedResponse {
   /** @pattern ^[0-9]{6}$ */
   pin_code: string;
+}
+
+export interface PinModeChange {
+  /** Must be true: all stored PINs are deleted */
+  confirm_delete_pins: boolean;
+  /** Mode the admin saw; the change is refused if it differs */
+  current_mode: "local" | "oidc";
+  /** New PIN mode */
+  mode: "local" | "oidc";
+}
+
+export interface PinModeResponse {
+  /** Current PIN mode */
+  mode: "local" | "oidc";
+  /** Whether SSO is configured (required for oidc) */
+  oidc_enabled: boolean;
+  /** Users with a stored PIN (deleted on a mode change) */
+  pin_count: number;
 }
 
 export interface PinSessionActionResponse {
@@ -1034,6 +1253,124 @@ export interface RepairsTimelineResponse {
   data?: RepairsTimelinePoint[];
 }
 
+export interface SecuritySettings {
+  /**
+   * Failed password logins per client IP within the window
+   * @min 3
+   * @max 200
+   * @default 10
+   */
+  login_max_failed_per_ip?: number;
+  /**
+   * Failed password logins per username within the window
+   * @min 3
+   * @max 50
+   * @default 5
+   */
+  login_max_failed_per_user?: number;
+  /**
+   * Window for the password login limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default 15
+   */
+  login_rate_window_minutes?: number;
+  /**
+   * Inactivity before a session with auto-lock switched on is locked (seconds)
+   * @min 15
+   * @max 3600
+   * @default 60
+   */
+  pin_idle_timeout_seconds?: number;
+  /**
+   * Wrong PINs across all sessions within the window before PIN unlock pauses
+   * @min 5
+   * @max 200
+   * @default 15
+   */
+  pin_max_failed_global?: number;
+  /**
+   * Wrong PINs per primary login account within the window
+   * @min 3
+   * @max 50
+   * @default 5
+   */
+  pin_max_failed_per_account?: number;
+  /**
+   * Wrong PINs per browser session before it is logged out
+   * @min 3
+   * @max 20
+   * @default 5
+   */
+  pin_max_failed_per_session?: number;
+  /**
+   * Window for the account and global PIN limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default 15
+   */
+  pin_rate_window_minutes?: number;
+}
+
+export interface SecuritySettingsUpdate {
+  /**
+   * Failed password logins per client IP within the window
+   * @min 3
+   * @max 200
+   * @default null
+   */
+  login_max_failed_per_ip?: number | null;
+  /**
+   * Failed password logins per username within the window
+   * @min 3
+   * @max 50
+   * @default null
+   */
+  login_max_failed_per_user?: number | null;
+  /**
+   * Window for the password login limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default null
+   */
+  login_rate_window_minutes?: number | null;
+  /**
+   * Inactivity before a session with auto-lock switched on is locked (seconds)
+   * @min 15
+   * @max 3600
+   * @default null
+   */
+  pin_idle_timeout_seconds?: number | null;
+  /**
+   * Wrong PINs across all sessions within the window before PIN unlock pauses
+   * @min 5
+   * @max 200
+   * @default null
+   */
+  pin_max_failed_global?: number | null;
+  /**
+   * Wrong PINs per primary login account within the window
+   * @min 3
+   * @max 50
+   * @default null
+   */
+  pin_max_failed_per_account?: number | null;
+  /**
+   * Wrong PINs per browser session before it is logged out
+   * @min 3
+   * @max 20
+   * @default null
+   */
+  pin_max_failed_per_session?: number | null;
+  /**
+   * Window for the account and global PIN limits (minutes)
+   * @min 1
+   * @max 1440
+   * @default null
+   */
+  pin_rate_window_minutes?: number | null;
+}
+
 export interface SettingCreate {
   /** Dropdown the value belongs to */
   category: "repair_type" | "test_device";
@@ -1107,6 +1444,54 @@ export interface SettingUpdate {
 }
 
 export type SettingsGroupedResponse = Record<string, SettingOption[]>;
+
+export interface UploadSettings {
+  /**
+   * Largest single repair attachment (photo, video, PDF)
+   * @min 1
+   * @max 100
+   * @default 20
+   */
+  attachment_max_mb?: number;
+  /**
+   * Largest celebration sound (MP3)
+   * @min 1
+   * @max 20
+   * @default 2
+   */
+  celebration_sound_max_mb?: number;
+  /**
+   * Largest upload request (all files of one upload)
+   * @min 1
+   * @max 100
+   * @default 25
+   */
+  request_max_mb?: number;
+}
+
+export interface UploadSettingsUpdate {
+  /**
+   * Largest single repair attachment (photo, video, PDF)
+   * @min 1
+   * @max 100
+   * @default null
+   */
+  attachment_max_mb?: number | null;
+  /**
+   * Largest celebration sound (MP3)
+   * @min 1
+   * @max 20
+   * @default null
+   */
+  celebration_sound_max_mb?: number | null;
+  /**
+   * Largest upload request (all files of one upload)
+   * @min 1
+   * @max 100
+   * @default null
+   */
+  request_max_mb?: number | null;
+}
 
 export interface UserCreate {
   /**
@@ -1440,18 +1825,41 @@ export interface VdeTestSingleResponse {
   reply: string;
 }
 
+export interface WorkshopNetworkResponse {
+  /**
+   * Requests through Cloudflare (tunnel / Access) count as outside the workshop
+   * @default true
+   */
+  cloudflare_is_external?: boolean;
+  /** Client IP of this request as the backend sees it */
+  current_ip: string;
+  /** Whether this request counts as coming from the workshop */
+  current_is_workshop: boolean;
+  /**
+   * Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop
+   * @maxLength 2000
+   * @default ""
+   */
+  workshop_networks?: string;
+}
+
+export interface WorkshopNetworkSettingsUpdate {
+  /**
+   * Requests through Cloudflare (tunnel / Access) count as outside the workshop
+   * @default null
+   */
+  cloudflare_is_external?: boolean | null;
+  /**
+   * Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop
+   * @maxLength 2000
+   * @default null
+   */
+  workshop_networks?: string | null;
+}
+
 export interface OidcLoginParams {
   /** Relative path to return to after login */
   next?: string;
-}
-
-export interface UpdateAppConfigPayload {
-  /** Application base URL for QR code links on printed labels */
-  app_url?: string;
-  org_name?: string;
-  org_website?: string;
-  /** Track completed devices until customer pickup */
-  repair_handover_enabled?: boolean;
 }
 
 export interface UploadCelebrationSoundPayload {

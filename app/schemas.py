@@ -2,6 +2,7 @@
 Pydantic schemas for request validation and response serialization
 """
 
+import ipaddress
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional
 
@@ -11,9 +12,11 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    create_model,
     field_validator,
     model_validator,
 )
+from pydantic.fields import FieldInfo
 from pydantic.functional_serializers import PlainSerializer
 
 # Workshop installations use local mail domains (the generated admin is
@@ -608,43 +611,334 @@ class SettingResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# App configuration schemas
+# Runtime settings (app_config table, see app/services/runtime_settings.py)
 # ---------------------------------------------------------------------------
 
 
-class AppConfigResponse(BaseModel):
-    """Schema for application-level configuration."""
+def settings_update_model(model: type[BaseModel], name: str) -> type[BaseModel]:
+    """Update schema for a settings group: every field optional (None = unchanged),
+    with the same limits and descriptions as the group model."""
+    fields: dict = {
+        field_name: (Optional[info.annotation], FieldInfo.merge_field_infos(info, default=None))
+        for field_name, info in model.model_fields.items()
+    }
+    return create_model(
+        name,
+        __doc__=f"Changes to {model.__name__}; omitted fields stay unchanged.",
+        **fields,
+    )
 
-    org_name: str = Field("Repair Café", description="Organisation display name")
-    org_website: str = Field("", description="Organisation website URL printed on the label")
-    app_url: str = Field("", description="Application base URL used for QR code links on labels")
+
+class GeneralSettings(BaseModel):
+    """Settings group "general": organisation and optional features."""
+
+    org_name: str = Field("Repair Café", max_length=200, description="Organisation display name")
+    org_website: str = Field(
+        "", max_length=200, description="Organisation website URL printed on the label"
+    )
     repair_handover_enabled: bool = Field(
         False,
         description="Whether completed devices can be tracked until customer pickup",
     )
 
 
-class AppConfigUpdate(BaseModel):
-    """Schema for updating application-level configuration."""
+class AppConfigResponse(GeneralSettings):
+    """General settings plus read-only values from the deployment environment."""
 
-    org_name: Optional[str] = Field(None, max_length=200)
-    org_website: Optional[str] = Field(None, max_length=200)
-    app_url: Optional[str] = Field(None, max_length=200)
-    repair_handover_enabled: Optional[bool] = Field(
-        None,
-        description="Enable tracking of completed devices until customer pickup",
+    public_url: str = Field(
+        "",
+        description=(
+            "Browser-facing application URL from the PUBLIC_URL environment variable "
+            "(read-only); used for QR codes on labels and SSO redirects"
+        ),
     )
 
 
-# ---------------------------------------------------------------------------
-# Feature-flag schema (read-only, derived from env vars)
-# ---------------------------------------------------------------------------
+AppConfigUpdate = settings_update_model(GeneralSettings, "AppConfigUpdate")
+
+
+# Queue names and hosts are passed to `lp` as arguments; keep them free of
+# whitespace and shell/option characters.
+_CUPS_QUEUE_PATTERN = r"^[A-Za-z0-9_.-]*$"
+_CUPS_SERVER_PATTERN = r"^[A-Za-z0-9_.:\[\]-]*$"
+
+
+class LabelPrinterSettings(BaseModel):
+    """Settings group "label_printer": QR label printing via CUPS (`lp`)."""
+
+    enabled: bool = Field(False, description="Show the print button and allow printing labels")
+    printer_name: str = Field(
+        "SLP650",
+        max_length=100,
+        pattern=_CUPS_QUEUE_PATTERN,
+        description="CUPS queue name (lpstat -p)",
+    )
+    cups_server: str = Field(
+        "",
+        max_length=200,
+        pattern=_CUPS_SERVER_PATTERN,
+        description="CUPS print server as host[:port]; empty uses the local CUPS socket",
+    )
+
+
+LabelPrinterSettingsUpdate = settings_update_model(
+    LabelPrinterSettings, "LabelPrinterSettingsUpdate"
+)
+
+
+class SecuritySettings(BaseModel):
+    """Settings group "security": limits for wrong PINs and failed password logins.
+
+    The bounds keep an admin from switching the protection off or locking
+    everyone out by accident."""
+
+    pin_max_failed_per_session: int = Field(
+        5,
+        ge=3,
+        le=20,
+        description="Wrong PINs per browser session before it is logged out",
+    )
+    pin_max_failed_per_account: int = Field(
+        5,
+        ge=3,
+        le=50,
+        description="Wrong PINs per primary login account within the window",
+    )
+    pin_max_failed_global: int = Field(
+        15,
+        ge=5,
+        le=200,
+        description="Wrong PINs across all sessions within the window before PIN unlock pauses",
+    )
+    pin_rate_window_minutes: int = Field(
+        15, ge=1, le=1440, description="Window for the account and global PIN limits (minutes)"
+    )
+    pin_idle_timeout_seconds: int = Field(
+        60,
+        ge=15,
+        le=3600,
+        description="Inactivity before a session with auto-lock switched on is locked (seconds)",
+    )
+    login_max_failed_per_ip: int = Field(
+        10, ge=3, le=200, description="Failed password logins per client IP within the window"
+    )
+    login_max_failed_per_user: int = Field(
+        5, ge=3, le=50, description="Failed password logins per username within the window"
+    )
+    login_rate_window_minutes: int = Field(
+        15, ge=1, le=1440, description="Window for the password login limits (minutes)"
+    )
+
+
+SecuritySettingsUpdate = settings_update_model(SecuritySettings, "SecuritySettingsUpdate")
+
+
+class UploadSettings(BaseModel):
+    """Settings group "uploads": size limits in MB.
+
+    nginx.frontend.conf caps request bodies at 100 MB (also Cloudflare's limit on
+    the free plan), hence the upper bounds."""
+
+    request_max_mb: int = Field(
+        25, ge=1, le=100, description="Largest upload request (all files of one upload)"
+    )
+    attachment_max_mb: int = Field(
+        20, ge=1, le=100, description="Largest single repair attachment (photo, video, PDF)"
+    )
+    celebration_sound_max_mb: int = Field(
+        2, ge=1, le=20, description="Largest celebration sound (MP3)"
+    )
+
+
+UploadSettingsUpdate = settings_update_model(UploadSettings, "UploadSettingsUpdate")
+
+
+class WorkshopNetworkSettings(BaseModel):
+    """Settings group "workshop_network": which requests come from the workshop.
+
+    Only there PIN lock/unlock and the idle lock are offered (the PIN may also be
+    a door code) and SSO asks for a fresh login (shared PCs)."""
+
+    cloudflare_is_external: bool = Field(
+        True,
+        description="Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+    )
+    workshop_networks: str = Field(
+        "",
+        max_length=2000,
+        description=(
+            "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); "
+            "empty: every address counts as workshop"
+        ),
+    )
+
+    @field_validator("workshop_networks")
+    @classmethod
+    def _normalize_networks(cls, value: str) -> str:
+        networks = []
+        for part in value.replace(";", ",").replace("\n", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                network = str(ipaddress.ip_network(part, strict=False))
+            except ValueError:
+                raise ValueError(f"invalid IP range: {part}") from None
+            if network not in networks:
+                networks.append(network)
+        return ", ".join(networks)
+
+    def networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        return [ipaddress.ip_network(n) for n in self.workshop_networks.split(", ") if n]
+
+
+WorkshopNetworkSettingsUpdate = settings_update_model(
+    WorkshopNetworkSettings, "WorkshopNetworkSettingsUpdate"
+)
+
+
+class WorkshopNetworkResponse(WorkshopNetworkSettings):
+    """Workshop network settings plus how the admin's own request is classified."""
+
+    current_ip: str = Field(..., description="Client IP of this request as the backend sees it")
+    current_is_workshop: bool = Field(
+        ..., description="Whether this request counts as coming from the workshop"
+    )
+
+
+# Claim names are top-level keys of the ID token / userinfo; empty disables a mapping.
+_CLAIM_PATTERN = r"^[A-Za-z0-9_.:-]*$"
+
+
+class OidcSettings(BaseModel):
+    """Settings group "oidc": SSO login via an OpenID Connect provider.
+
+    client_secret is stored encrypted and never returned by the API."""
+
+    enabled: bool = Field(False, description="Offer SSO login (requires issuer, client and secret)")
+    issuer: str = Field(
+        "",
+        max_length=500,
+        pattern=r"^(https?://\S+)?$",
+        description="Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+    )
+    client_id: str = Field("", max_length=255, description="Client ID of the registered app")
+    client_secret: str = Field(
+        "", max_length=500, description="Client secret (write-only, stored encrypted)"
+    )
+    scopes: str = Field(
+        "openid email profile",
+        max_length=500,
+        description="Space-separated scopes; must include openid",
+    )
+    pin_claim: str = Field(
+        "pin_code",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Claim with the six-digit PIN (when PINs come from the provider)",
+    )
+    admin_claim: str = Field(
+        "repaircafe_admin",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Boolean claim granting admin rights; empty disables the mapping",
+    )
+    groups_claim: str = Field(
+        "groups",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Claim with the user's groups; empty disables group checks",
+    )
+    denied_groups: str = Field(
+        "",
+        max_length=1000,
+        description="Comma-separated, case-sensitive groups whose SSO login is refused",
+    )
+
+    @field_validator("issuer", "client_id", "client_secret")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("scopes")
+    @classmethod
+    def _require_openid(cls, value: str) -> str:
+        scopes = value.split()
+        if "openid" not in scopes:
+            raise ValueError("scopes must include openid")
+        return " ".join(scopes)
+
+    @field_validator("denied_groups")
+    @classmethod
+    def _normalize_groups(cls, value: str) -> str:
+        groups = dict.fromkeys(g.strip() for g in value.split(",") if g.strip())
+        return ", ".join(groups)
+
+    def denied_group_names(self) -> set[str]:
+        return {g.strip() for g in self.denied_groups.split(",") if g.strip()}
+
+
+OidcSettingsUpdate = settings_update_model(OidcSettings, "OidcSettingsUpdate")
+
+OidcSettingsResponse = create_model(
+    "OidcSettingsResponse",
+    __doc__="OIDC settings without the secret, plus derived values.",
+    **{
+        name: (info.annotation, info)
+        for name, info in OidcSettings.model_fields.items()
+        if name != "client_secret"
+    },
+    client_secret_set=(bool, Field(..., description="Whether a client secret is stored")),
+    redirect_uri=(
+        str,
+        Field(
+            ..., description="Redirect URI to register at the provider; empty without PUBLIC_URL"
+        ),
+    ),
+    active=(bool, Field(..., description="Whether SSO login is offered right now")),
+)
+
+
+class OidcTestRequest(BaseModel):
+    """Issuer whose discovery document should be checked."""
+
+    issuer: str = Field(..., min_length=1, max_length=500, pattern=r"^https?://\S+$")
+
+
+class OidcTestResponse(BaseModel):
+    """Result of fetching the provider's discovery document."""
+
+    ok: bool
+    message: str = Field(..., description="What was found or what went wrong")
+
+
+PinMode = Literal["local", "oidc"]
+
+
+class PinModeResponse(BaseModel):
+    """Who owns the PINs: this app (local) or the identity provider (oidc)."""
+
+    mode: PinMode = Field(..., description="Current PIN mode")
+    pin_count: int = Field(..., description="Users with a stored PIN (deleted on a mode change)")
+    oidc_enabled: bool = Field(..., description="Whether SSO is configured (required for oidc)")
+
+
+class PinModeChange(BaseModel):
+    """Switch the PIN mode. Deletes ALL stored PINs, so it must be confirmed."""
+
+    mode: PinMode = Field(..., description="New PIN mode")
+    current_mode: PinMode = Field(
+        ..., description="Mode the admin saw; the change is refused if it differs"
+    )
+    confirm_delete_pins: Literal[True] = Field(
+        ..., description="Must be true: all stored PINs are deleted"
+    )
 
 
 class FeaturesResponse(BaseModel):
-    """Schema for server-side feature flags."""
+    """Effective state of the optional features (switched on and fully configured)."""
 
-    label_printer: bool = Field(False, description="Whether the label printer is enabled")
+    label_printer: bool = Field(False, description="Whether labels can be printed")
     repair_handover: bool = Field(
         False, description="Whether customer handover tracking is enabled"
     )

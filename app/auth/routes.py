@@ -31,16 +31,16 @@ from app.schemas import (
     PinUnlockRequest,
 )
 from app.schemas import UserResponse as UserResponseSchema
-from app.services.app_config_service import is_repair_handover_enabled
+from app.services import runtime_settings
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
-    IDLE_TIMEOUT,
     PinSessionRevoked,
     arm_pin_unlock_session,
     current_pin_session,
     end_browser_session,
     expire_pin_session_if_idle,
+    idle_timeout,
     lock_pin_session,
     pin_unlock_available,
     record_pin_activity,
@@ -218,7 +218,7 @@ def api_pin_session_status():
         locked=locked,
         pin_unlock_available=available,
         auto_lock_enabled=grant.auto_lock_enabled,
-        idle_timeout_seconds=int(IDLE_TIMEOUT.total_seconds()),
+        idle_timeout_seconds=int(idle_timeout().total_seconds()),
         user=(
             None
             if locked
@@ -432,7 +432,9 @@ def api_pin_dashboard_summary():
         for repair_id, category_name in in_progress_rows
     ]
 
-    repair_handover_enabled = is_repair_handover_enabled()
+    repair_handover_enabled = runtime_settings.load(
+        runtime_settings.GENERAL
+    ).repair_handover_enabled
     ready_for_pickup_rows = []
     if repair_handover_enabled:
         ready_for_pickup_rows = (
@@ -518,7 +520,7 @@ def api_pin_status():
       403:
         description: Account disabled
       503:
-        description: Deployment PIN mode mismatch
+        description: PIN storage busy
     """
     if not flask_login.current_user.is_active:
         return _pin_error("Account is disabled", 403)

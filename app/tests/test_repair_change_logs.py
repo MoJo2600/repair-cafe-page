@@ -32,7 +32,7 @@ def _logs(repair_id: int) -> list[RepairLog]:
 
 
 def _enable_handover() -> None:
-    db.session.add(AppConfig(key="repair_handover_enabled", value="true"))
+    db.session.get(AppConfig, "general.repair_handover_enabled").value = "true"
     db.session.commit()
 
 

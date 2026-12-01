@@ -34,9 +34,9 @@ On every container start, `entrypoint.backend.sh` runs, before Gunicorn:
 
 1. `run_migrations.py` — Alembic upgrade to head.
 2. `run_startup_tasks.py` (`app/startup.py`) — creates an admin with a generated
-   password if none exists, creates the built-in document templates, and checks that the
-   PIN mode in the database matches `PIN_MODE`. An unacknowledged PIN mode change stops
-   the start.
+   password if none exists, creates the built-in document templates, writes missing
+   runtime settings and, on the very first start, the PIN mode (both seeded once from
+   the environment).
 
 Production runs `wsgi.py` in Gunicorn with **one worker and four threads**. The login
 rate limiter keeps its counters in that worker's memory.
@@ -53,7 +53,7 @@ Every `/api` request passes two `before_request` hooks:
    - no session → **401** `Authentication required`
    - the session's PIN grant does not belong to the current user → **401**
      `Primary login required`
-   - session idle for more than 60 s inside the workshop network → **423**
+   - session idle longer than the auto-lock time (default 60 s) inside the workshop network → **423**
      `Session locked` (the frontend shows the PIN lock screen)
 
 Admin-only endpoints additionally use `@admin_required`. Request bodies are validated
@@ -81,12 +81,13 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | Module | Does |
 |---|---|
 | `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
-| `services/app_config_service.py` | organisation settings from `app_config` (name, website, app URL, handover switch) |
+| `services/runtime_settings.py` | admin-editable settings groups (general, label printer, security, oidc, uploads, workshop network; secrets encrypted) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
 | `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |
 | `services/export_service.py`, `web/routes.py` | XLSX export (`GET /api/export`) |
+| `services/workshop_network.py` | whether a request comes from the workshop (Cloudflare headers, IP ranges) |
 | `services/pin_service.py`, `pin_unlock_service.py` | PIN hashing, PIN mode, lock / unlock, limits |
 | `services/login_rate_limit.py` | password login limits |
 
@@ -232,9 +233,9 @@ CI fails if either generated file is out of date. See [API.md](API.md).
 
 ```
 POST /api/repairs/<id>/print-label
-  → LabelService: PNG 602 × 330 px (51 × 28 mm at 300 dpi)
-      date, customer, device, QR code (<app URL>/edit/<qr_token>), #id, logo, organisation
-  → lp -d $LABEL_PRINTER_NAME label.png
+  → label_service: PNG 602 × 330 px (51 × 28 mm at 300 dpi)
+      date, customer, device, QR code (<PUBLIC_URL>/edit/<qr_token>), #id, logo, organisation
+  → lp -d <queue> [-h <print server>] label.png   (settings "label_printer")
   → /run/cups/cups.sock (mounted from the host; /etc/cups/client.conf in the image)
   → host CUPS queue ──► USB printer, or IPP relay to a print server (e.g. Raspberry Pi)
 ```

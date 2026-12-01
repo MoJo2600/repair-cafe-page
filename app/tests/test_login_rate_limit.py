@@ -4,6 +4,10 @@ Failed password logins are limited per username and per client IP.
 
 import pytest
 
+from app.extensions import db
+from app.schemas import SecuritySettingsUpdate
+from app.services import runtime_settings
+
 
 def _login(client, username, password, ip="198.51.100.1"):
     return client.post(
@@ -15,7 +19,11 @@ def _login(client, username, password, ip="198.51.100.1"):
 
 @pytest.fixture
 def limits(app):
-    app.config.update(LOGIN_MAX_FAILED_PER_USER=3, LOGIN_MAX_FAILED_PER_IP=5)
+    runtime_settings.save(
+        runtime_settings.SECURITY,
+        SecuritySettingsUpdate(login_max_failed_per_user=3, login_max_failed_per_ip=5),
+    )
+    db.session.commit()
 
 
 def test_username_is_blocked_after_failures_even_with_right_password(client, helper_user, limits):

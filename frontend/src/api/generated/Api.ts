@@ -13,6 +13,7 @@
 import {
   APIResponse,
   AppConfigResponse,
+  AppConfigUpdate,
   AuthConfigResponse,
   AuthResponse,
   CreateDocumentTemplateVersionParams,
@@ -50,16 +51,24 @@ import {
   GetVdeTestParams,
   GetVdeTestPdfParams,
   IdResponse,
+  LabelPrinterSettings,
+  LabelPrinterSettingsUpdate,
   ListRepairAttachmentsParams,
   ListRepairLogsParams,
   ListRepairsParams,
   ListVdeTestsParams,
   LoginRequest,
   OidcLoginParams,
+  OidcSettingsResponse,
+  OidcSettingsUpdate,
+  OidcTestRequest,
+  OidcTestResponse,
   PinAutoLockRequest,
   PinDashboardSummaryResponse,
   PinGenerateRequest,
   PinGeneratedResponse,
+  PinModeChange,
+  PinModeResponse,
   PinSessionActionResponse,
   PinSessionStatusResponse,
   PinStatusResponse,
@@ -88,12 +97,13 @@ import {
   RepairsTimelineResponse,
   ResetRepairHandoverParams,
   SearchCustomersParams,
+  SecuritySettings,
+  SecuritySettingsUpdate,
   SettingCreate,
   SettingResponse,
   SettingSingleResponse,
   SettingUpdate,
   SettingsGroupedResponse,
-  UpdateAppConfigPayload,
   UpdateCustomerParams,
   UpdateDocumentTemplateParams,
   UpdateRepairLogParams,
@@ -106,6 +116,8 @@ import {
   UploadRepairAttachmentsPayload,
   UploadRepairDisclaimerParams,
   UploadRepairDisclaimerPayload,
+  UploadSettings,
+  UploadSettingsUpdate,
   UserCreate,
   UserListResponse,
   UserSingleResponse,
@@ -114,6 +126,8 @@ import {
   VdeTestCreateResponse,
   VdeTestListResponse,
   VdeTestSingleResponse,
+  WorkshopNetworkResponse,
+  WorkshopNetworkSettingsUpdate,
 } from "./data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
 
@@ -342,7 +356,7 @@ export class Api<
    *
    * @tags Configuration
    * @name GetAppConfig
-   * @summary Get application-level configuration (organisation name and website).
+   * @summary Get the general settings (organisation, optional features) and the public URL.
    * @request GET:/api/config/app-config
    */
   getAppConfig = (params: RequestParams = {}) =>
@@ -357,13 +371,10 @@ export class Api<
    *
    * @tags Configuration
    * @name UpdateAppConfig
-   * @summary Update application-level configuration (admin only).
+   * @summary Update the general settings (admin only); omitted fields stay unchanged.
    * @request PUT:/api/config/app-config
    */
-  updateAppConfig = (
-    body: UpdateAppConfigPayload,
-    params: RequestParams = {},
-  ) =>
+  updateAppConfig = (body: AppConfigUpdate, params: RequestParams = {}) =>
     this.request<AppConfigResponse, void>({
       path: `/api/config/app-config`,
       method: "PUT",
@@ -441,13 +452,48 @@ export class Api<
    *
    * @tags Configuration
    * @name GetFeatures
-   * @summary Return server-side feature flags derived from environment variables.
+   * @summary Return which optional features are switched on and fully configured.
    * @request GET:/api/config/features
    */
   getFeatures = (params: RequestParams = {}) =>
     this.request<FeaturesResponse, any>({
       path: `/api/config/features`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetLabelPrinterSettings
+   * @summary Get the label printer settings (admin only).
+   * @request GET:/api/config/label-printer
+   */
+  getLabelPrinterSettings = (params: RequestParams = {}) =>
+    this.request<LabelPrinterSettings, any>({
+      path: `/api/config/label-printer`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateLabelPrinterSettings
+   * @summary Update the label printer settings (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/label-printer
+   */
+  updateLabelPrinterSettings = (
+    body: LabelPrinterSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<LabelPrinterSettings, void>({
+      path: `/api/config/label-printer`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });
@@ -486,6 +532,87 @@ export class Api<
    * No description
    *
    * @tags Configuration
+   * @name GetOidcSettings
+   * @summary Get the SSO (OIDC) settings without the client secret (admin only).
+   * @request GET:/api/config/oidc
+   */
+  getOidcSettings = (params: RequestParams = {}) =>
+    this.request<OidcSettingsResponse, any>({
+      path: `/api/config/oidc`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description An omitted client_secret keeps the stored one.<br/>
+   *
+   * @tags Configuration
+   * @name UpdateOidcSettings
+   * @summary Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/oidc
+   */
+  updateOidcSettings = (body: OidcSettingsUpdate, params: RequestParams = {}) =>
+    this.request<OidcSettingsResponse, void>({
+      path: `/api/config/oidc`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name TestOidcProvider
+   * @summary Fetch the provider's discovery document for an issuer (admin only).
+   * @request POST:/api/config/oidc/test
+   */
+  testOidcProvider = (body: OidcTestRequest, params: RequestParams = {}) =>
+    this.request<OidcTestResponse, void>({
+      path: `/api/config/oidc/test`,
+      method: "POST",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetPinMode
+   * @summary Get the PIN mode and how many PINs a change would delete (admin only).
+   * @request GET:/api/config/pin-mode
+   */
+  getPinMode = (params: RequestParams = {}) =>
+    this.request<PinModeResponse, any>({
+      path: `/api/config/pin-mode`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdatePinMode
+   * @summary Switch the PIN mode (admin only). Deletes ALL stored PINs.
+   * @request PUT:/api/config/pin-mode
+   */
+  updatePinMode = (body: PinModeChange, params: RequestParams = {}) =>
+    this.request<PinModeResponse, void>({
+      path: `/api/config/pin-mode`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
    * @name GetPruefgeraete
    * @summary Get list of testing devices (Prüfgeräte) from DB.
    * @request GET:/api/config/pruefgeraete
@@ -494,6 +621,111 @@ export class Api<
     this.request<PruefgeraetResponse[], any>({
       path: `/api/config/pruefgeraete`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetSecuritySettings
+   * @summary Get the limits for wrong PINs and failed password logins (admin only).
+   * @request GET:/api/config/security
+   */
+  getSecuritySettings = (params: RequestParams = {}) =>
+    this.request<SecuritySettings, any>({
+      path: `/api/config/security`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateSecuritySettings
+   * @summary Update the limits for wrong PINs and failed password logins (admin only).
+   * @request PUT:/api/config/security
+   */
+  updateSecuritySettings = (
+    body: SecuritySettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<SecuritySettings, void>({
+      path: `/api/config/security`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetUploadSettings
+   * @summary Get the upload size limits (admin only).
+   * @request GET:/api/config/uploads
+   */
+  getUploadSettings = (params: RequestParams = {}) =>
+    this.request<UploadSettings, any>({
+      path: `/api/config/uploads`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateUploadSettings
+   * @summary Update the upload size limits (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/uploads
+   */
+  updateUploadSettings = (
+    body: UploadSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<UploadSettings, void>({
+      path: `/api/config/uploads`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetWorkshopNetworkSettings
+   * @summary Get how requests from the workshop network are recognized (admin only).
+   * @request GET:/api/config/workshop-network
+   */
+  getWorkshopNetworkSettings = (params: RequestParams = {}) =>
+    this.request<WorkshopNetworkResponse, any>({
+      path: `/api/config/workshop-network`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateWorkshopNetworkSettings
+   * @summary Update how requests from the workshop network are recognized (admin only).
+   * @request PUT:/api/config/workshop-network
+   */
+  updateWorkshopNetworkSettings = (
+    body: WorkshopNetworkSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<WorkshopNetworkResponse, void>({
+      path: `/api/config/workshop-network`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

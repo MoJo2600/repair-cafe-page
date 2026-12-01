@@ -1,8 +1,9 @@
 <script setup lang="ts">
-/** Settings tab "Allgemein": organisation, logo, optional features, celebration sound. */
+/** Settings tab "Allgemein": organisation, logo, optional features, celebration sound, upload limits. */
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '@/api/client'
 import { CELEBRATION_SOUND_URL } from '@/composables/useCelebration'
+import UploadSettingsCard from '@/components/settings/UploadSettingsCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useConfigStore } from '@/stores/configStore'
 import { errorMessage } from '@/utils/errors'
@@ -15,9 +16,10 @@ const configStore = useConfigStore()
 const orgForm = ref({
   org_name: '',
   org_website: '',
-  app_url: '',
   repair_handover_enabled: false,
 })
+/** PUBLIC_URL of the deployment; read-only, set in the server environment. */
+const publicUrl = ref('')
 const orgSaving = ref(false)
 const featuresSaving = ref(false)
 
@@ -27,9 +29,9 @@ async function loadOrgConfig() {
     orgForm.value = {
       org_name: cfg.org_name ?? '',
       org_website: cfg.org_website ?? '',
-      app_url: cfg.app_url ?? '',
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
+    publicUrl.value = cfg.public_url ?? ''
   } catch (err) {
     toast.error(errorMessage(err, 'Konfiguration konnte nicht geladen werden'))
   }
@@ -41,12 +43,10 @@ async function saveOrg() {
     const cfg = await api.updateAppConfig({
       org_name: orgForm.value.org_name,
       org_website: orgForm.value.org_website,
-      app_url: orgForm.value.app_url,
     })
     orgForm.value = {
       org_name: cfg.org_name ?? '',
       org_website: cfg.org_website ?? '',
-      app_url: cfg.app_url ?? '',
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
     configStore.clear()
@@ -112,6 +112,8 @@ async function uploadLogo() {
 
 // ── Celebration sound ────────────────────────────────────────────────────────
 
+/** Shown in the hint; updated when the upload limits are saved below. */
+const soundMaxMb = ref(2)
 const soundFile = ref<File | null>(null)
 const soundUploading = ref(false)
 const soundResetting = ref(false)
@@ -154,7 +156,18 @@ async function resetSound() {
 
 onUnmounted(() => soundPreview?.pause())
 
-onMounted(loadOrgConfig)
+async function loadSoundLimit() {
+  try {
+    soundMaxMb.value = (await api.getUploadSettings()).celebration_sound_max_mb ?? 2
+  } catch {
+    // keep the default in the hint; the upload card reports load errors
+  }
+}
+
+onMounted(() => {
+  void loadOrgConfig()
+  void loadSoundLimit()
+})
 </script>
 
 <template>
@@ -185,10 +198,12 @@ onMounted(loadOrgConfig)
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field
-              v-model="orgForm.app_url"
-              label="App-URL (für QR-Codes)"
-              hide-details="auto"
-              placeholder="https://repaircafe.example.org"
+              :model-value="publicUrl || 'nicht gesetzt'"
+              label="Öffentliche URL (für QR-Codes)"
+              readonly
+              prepend-inner-icon="mdi-lock"
+              hint="Festgelegt über die Umgebungsvariable PUBLIC_URL. Ist sie leer, verweisen QR-Codes auf die Adresse, über die gedruckt wird."
+              persistent-hint
             />
           </v-col>
         </v-row>
@@ -255,8 +270,8 @@ onMounted(loadOrgConfig)
         <div class="text-title-small mb-1">Jubelton</div>
         <p class="mb-4">
           Wird auf dem Dashboard abgespielt, wenn ein Gerät repariert wurde. Laden Sie eine
-          MP3-Datei hoch (max. 2 MB). Geöffnete Dashboards übernehmen den neuen Ton nach dem
-          Neuladen.
+          MP3-Datei hoch (max. {{ soundMaxMb }} MB). Geöffnete Dashboards übernehmen den neuen Ton
+          nach dem Neuladen.
         </p>
         <v-row class="ga-4 align-center">
           <v-col cols="12" sm>
@@ -290,6 +305,8 @@ onMounted(loadOrgConfig)
         </v-btn>
       </v-card-actions>
     </v-card>
+
+    <UploadSettingsCard @saved="(s) => (soundMaxMb = s.celebration_sound_max_mb ?? soundMaxMb)" />
 
     <v-card>
       <v-card-title>Sonstiges</v-card-title>

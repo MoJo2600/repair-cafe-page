@@ -48,7 +48,7 @@ def test_active_lists_open_and_in_progress(helper_client):
 
 def test_active_includes_pickup_when_handover_is_enabled(helper_client):
     ids = _setup(helper_client)
-    db.session.add(AppConfig(key="repair_handover_enabled", value="true"))
+    db.session.get(AppConfig, "general.repair_handover_enabled").value = "true"
     db.session.commit()
 
     assert _ids(helper_client, "?active=true") == {

@@ -50,7 +50,8 @@ On start the backend:
 1. runs all pending database migrations (`entrypoint.backend.sh`),
 2. creates an admin account `admin` if no admin exists and prints its random password
    to the log,
-3. checks that `PIN_MODE` matches the database (see [AUTHENTICATION.md](AUTHENTICATION.md#switching-pin-mode)).
+3. writes missing settings, seeded once from the environment (see
+   [CONFIGURATION.md](CONFIGURATION.md)).
 
 ```bash
 docker compose logs backend | grep -A3 "INITIAL ADMIN"
@@ -75,8 +76,9 @@ The backend trusts one proxy hop for `X-Forwarded-For/-Proto/-Host`.
 Camera features (QR scanner, device photos) need a secure context, i.e. HTTPS or
 `localhost`.
 
-Requests that arrive through Cloudflare are treated as "outside the workshop": no PIN
-lock and no PIN unlock. See [AUTHENTICATION.md](AUTHENTICATION.md#pin-lock-and-unlock).
+PIN lock and unlock are only offered inside the workshop network: by default every
+request except those through Cloudflare. Cloudflare is optional; IP ranges of the
+workshop can be set too. See [AUTHENTICATION.md](AUTHENTICATION.md#workshop-network).
 
 ### Label printer
 
@@ -165,9 +167,9 @@ Nothing is written to the logs. The old `RESET_ADMIN_PASSWORD` variable is ignor
 | Symptom | Check |
 |---|---|
 | Backend restarts with `FLASK_SECRET_KEY must be a random value…` | set a real key (`openssl rand -hex 32`), then recreate the backend |
-| Backend stops with a `PIN_MODE` error | see [AUTHENTICATION.md](AUTHENTICATION.md#switching-pin-mode) |
+| Log: `PIN_MODE=… is ignored` | the PIN mode is switched under Einstellungen → Anmeldung; remove `PIN_MODE` from `.env` |
 | Login works but you are logged out immediately | `SESSION_COOKIE_SECURE=true` while serving plain HTTP |
 | SSO redirect fails | `PUBLIC_URL` must match the browser URL; redirect URI `<PUBLIC_URL>/api/auth/oidc/callback` |
-| Label QR codes point to `localhost` | set the app URL in **Einstellungen** |
+| Label QR codes point to `localhost` | set `PUBLIC_URL` to the address users open |
 | `Permission denied` under `/data` | files owned by root, see [Persistent data](#persistent-data) |
-| Uploads fail with 413 | nginx accepts at most 25 MB per request |
+| Uploads fail with 413 | raise the limits under Einstellungen → Allgemein → Upload-Limits (at most 100 MB, the nginx cap; a proxy in front may have its own limit) |

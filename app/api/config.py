@@ -5,21 +5,40 @@ Reads dropdown data from the settings DB table (replaces dropdown_data.yaml).
 
 import io
 from pathlib import Path
+from typing import Any, Callable
 
 from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ValidationError
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
+from app.auth.oidc import check_discovery, oidc_enabled, oidc_settings
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
+    AppConfigResponse,
     AppConfigUpdate,
     FeaturesResponse,
+    LabelPrinterSettingsUpdate,
+    OidcSettings,
+    OidcSettingsResponse,
+    OidcSettingsUpdate,
+    OidcTestRequest,
+    PinModeChange,
+    PinModeResponse,
     PruefgeraetResponse,
+    SecuritySettingsUpdate,
+    UploadSettings,
+    UploadSettingsUpdate,
+    WorkshopNetworkResponse,
+    WorkshopNetworkSettingsUpdate,
 )
-from app.services import app_config_service
-from app.validation import parse_request
+from app.services import pin_service, runtime_settings
+from app.services.label_service import label_printer_ready
+from app.services.login_rate_limit import client_ip
+from app.services.workshop_network import is_workshop_request
+from app.validation import parse_request, validation_error_response
 
 config_bp = Blueprint("config", __name__)
 
@@ -31,7 +50,6 @@ def _get_logo_store() -> Path:
 
 
 _CELEBRATION_SOUND_DEFAULT = Path(__file__).parent.parent / "static" / "fanfare.mp3"
-CELEBRATION_SOUND_MAX_BYTES = 2 * 1024 * 1024
 
 
 def _get_celebration_sound_store() -> Path:
@@ -241,9 +259,10 @@ def upload_celebration_sound():
     if uploaded_file is None or not uploaded_file.filename:
         return error_response("No file provided")
 
-    data = uploaded_file.read(CELEBRATION_SOUND_MAX_BYTES + 1)
-    if len(data) > CELEBRATION_SOUND_MAX_BYTES:
-        return error_response("The file is larger than 2 MB")
+    max_mb = runtime_settings.load(runtime_settings.UPLOADS).celebration_sound_max_mb
+    data = uploaded_file.read(max_mb * 1024 * 1024 + 1)
+    if len(data) > max_mb * 1024 * 1024:
+        return error_response(f"The file is larger than {max_mb} MB")
     if not _is_mp3(data[:4]):
         return error_response("Only MP3 files are accepted")
 
@@ -274,31 +293,69 @@ def reset_celebration_sound():
     return json_response({"reply": "done"})
 
 
-# ── App-level configuration (org name, website) ────────────────────────────
+# ── Runtime settings (app_config table, see services/runtime_settings.py) ──
+
+
+def _settings_response(group: runtime_settings.SettingsGroup):
+    return json_response(runtime_settings.load(group).model_dump())
+
+
+def _update_settings(
+    group: runtime_settings.SettingsGroup,
+    update_model: type[BaseModel],
+    respond: Callable[[], dict] | None = None,
+    check: Callable[[Any], str | None] | None = None,
+):
+    """
+    PUT handler body: validate, store the sent fields, return the whole group.
+    check(merged settings) may refuse the result with a message (400).
+    """
+    body, err = parse_request(update_model)
+    if err:
+        return err
+    assert body is not None
+    try:
+        merged = runtime_settings.save(group, body)
+    except ValidationError as error:
+        db.session.rollback()
+        return validation_error_response(error)
+    problem = check(merged) if check else None
+    if problem:
+        db.session.rollback()
+        return error_response(problem, 400)
+    db.session.commit()
+    return json_response(respond()) if respond else _settings_response(group)
+
+
+def _app_config_response() -> dict:
+    general = runtime_settings.load(runtime_settings.GENERAL)
+    return AppConfigResponse(
+        **general.model_dump(), public_url=current_app.config["PUBLIC_URL"]
+    ).model_dump()
 
 
 @config_bp.route("/config/app-config", methods=["GET"])
 def get_app_config():
     """
-    Get application-level configuration (organisation name and website).
+    Get the general settings (organisation, optional features) and the public URL.
     ---
     operationId: getAppConfig
     tags:
       - Configuration
     responses:
       200:
-        description: Current application configuration
+        description: Current general settings
         schema:
           $ref: '#/definitions/AppConfigResponse'
     """
-    return json_response(app_config_service.get_app_config().model_dump())
+    return json_response(_app_config_response())
 
 
 @config_bp.route("/config/app-config", methods=["PUT"])
 @admin_required
 def update_app_config():
     """
-    Update application-level configuration (admin only).
+    Update the general settings (admin only); omitted fields stay unchanged.
     ---
     operationId: updateAppConfig
     tags:
@@ -306,42 +363,391 @@ def update_app_config():
     parameters:
       - in: body
         name: body
+        required: true
         schema:
-          type: object
-          properties:
-            org_name:
-              type: string
-            org_website:
-              type: string
-            app_url:
-              type: string
-              description: Application base URL for QR code links on printed labels
-            repair_handover_enabled:
-              type: boolean
-              description: Track completed devices until customer pickup
+          $ref: '#/definitions/AppConfigUpdate'
     responses:
       200:
-        description: Updated configuration
+        description: Updated general settings
         schema:
           $ref: '#/definitions/AppConfigResponse'
       400:
         description: Invalid request body
     """
-    body, err = parse_request(AppConfigUpdate)
+    return _update_settings(runtime_settings.GENERAL, AppConfigUpdate, _app_config_response)
+
+
+@config_bp.route("/config/label-printer", methods=["GET"])
+@admin_required
+def get_label_printer_settings():
+    """
+    Get the label printer settings (admin only).
+    ---
+    operationId: getLabelPrinterSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current label printer settings
+        schema:
+          $ref: '#/definitions/LabelPrinterSettings'
+    """
+    return _settings_response(runtime_settings.LABEL_PRINTER)
+
+
+@config_bp.route("/config/label-printer", methods=["PUT"])
+@admin_required
+def update_label_printer_settings():
+    """
+    Update the label printer settings (admin only); omitted fields stay unchanged.
+    ---
+    operationId: updateLabelPrinterSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/LabelPrinterSettingsUpdate'
+    responses:
+      200:
+        description: Updated label printer settings
+        schema:
+          $ref: '#/definitions/LabelPrinterSettings'
+      400:
+        description: Invalid request body
+    """
+    return _update_settings(runtime_settings.LABEL_PRINTER, LabelPrinterSettingsUpdate)
+
+
+@config_bp.route("/config/security", methods=["GET"])
+@admin_required
+def get_security_settings():
+    """
+    Get the limits for wrong PINs and failed password logins (admin only).
+    ---
+    operationId: getSecuritySettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current security settings
+        schema:
+          $ref: '#/definitions/SecuritySettings'
+    """
+    return _settings_response(runtime_settings.SECURITY)
+
+
+@config_bp.route("/config/security", methods=["PUT"])
+@admin_required
+def update_security_settings():
+    """
+    Update the limits for wrong PINs and failed password logins (admin only).
+    ---
+    operationId: updateSecuritySettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/SecuritySettingsUpdate'
+    responses:
+      200:
+        description: Updated security settings
+        schema:
+          $ref: '#/definitions/SecuritySettings'
+      400:
+        description: Invalid request body or value out of range
+    """
+    return _update_settings(runtime_settings.SECURITY, SecuritySettingsUpdate)
+
+
+def _oidc_response() -> dict:
+    settings = oidc_settings()
+    public_url = current_app.config["PUBLIC_URL"]
+    return OidcSettingsResponse(
+        **settings.model_dump(exclude={"client_secret"}),
+        client_secret_set=bool(settings.client_secret),
+        redirect_uri=f"{public_url}/api/auth/oidc/callback" if public_url else "",
+        active=oidc_enabled(settings),
+    ).model_dump()
+
+
+def _oidc_problem(settings: OidcSettings) -> str | None:
+    """SSO can only be switched on when the login would work."""
+    if not settings.enabled:
+        return None
+    required = (
+        ("Issuer", settings.issuer),
+        ("Client-ID", settings.client_id),
+        ("Client-Secret", settings.client_secret),
+    )
+    missing = [label for label, value in required if not value]
+    if missing:
+        return "Zum Aktivieren fehlt: " + ", ".join(missing)
+    if not current_app.config["PUBLIC_URL"]:
+        return "PUBLIC_URL ist nicht gesetzt; ohne sie ist keine SSO-Anmeldung möglich"
+    return None
+
+
+@config_bp.route("/config/oidc", methods=["GET"])
+@admin_required
+def get_oidc_settings():
+    """
+    Get the SSO (OIDC) settings without the client secret (admin only).
+    ---
+    operationId: getOidcSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current SSO settings
+        schema:
+          $ref: '#/definitions/OidcSettingsResponse'
+    """
+    return json_response(_oidc_response())
+
+
+@config_bp.route("/config/oidc", methods=["PUT"])
+@admin_required
+def update_oidc_settings():
+    """
+    Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.
+    An omitted client_secret keeps the stored one.
+    ---
+    operationId: updateOidcSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/OidcSettingsUpdate'
+    responses:
+      200:
+        description: Updated SSO settings
+        schema:
+          $ref: '#/definitions/OidcSettingsResponse'
+      400:
+        description: Invalid value, or SSO switched on while incomplete
+    """
+    return _update_settings(
+        runtime_settings.OIDC, OidcSettingsUpdate, _oidc_response, _oidc_problem
+    )
+
+
+@config_bp.route("/config/oidc/test", methods=["POST"])
+@admin_required
+def test_oidc_provider():
+    """
+    Fetch the provider's discovery document for an issuer (admin only).
+    ---
+    operationId: testOidcProvider
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/OidcTestRequest'
+    responses:
+      200:
+        description: Check result (ok is false when the provider was not usable)
+        schema:
+          $ref: '#/definitions/OidcTestResponse'
+      400:
+        description: Invalid issuer URL
+    """
+    body, err = parse_request(OidcTestRequest)
     if err:
         return err
     assert body is not None
+    return json_response(check_discovery(body.issuer.strip()).model_dump())
 
-    app_config_service.update_app_config(body)
-    db.session.commit()
 
-    return json_response(app_config_service.get_app_config().model_dump())
+def _uploads_problem(settings: UploadSettings) -> str | None:
+    if settings.request_max_mb < settings.attachment_max_mb:
+        return "Eine Upload-Anfrage muss mindestens so groß sein dürfen wie ein Anhang"
+    return None
+
+
+@config_bp.route("/config/uploads", methods=["GET"])
+@admin_required
+def get_upload_settings():
+    """
+    Get the upload size limits (admin only).
+    ---
+    operationId: getUploadSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current upload limits
+        schema:
+          $ref: '#/definitions/UploadSettings'
+    """
+    return _settings_response(runtime_settings.UPLOADS)
+
+
+@config_bp.route("/config/uploads", methods=["PUT"])
+@admin_required
+def update_upload_settings():
+    """
+    Update the upload size limits (admin only); omitted fields stay unchanged.
+    ---
+    operationId: updateUploadSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UploadSettingsUpdate'
+    responses:
+      200:
+        description: Updated upload limits
+        schema:
+          $ref: '#/definitions/UploadSettings'
+      400:
+        description: Invalid value
+    """
+    return _update_settings(runtime_settings.UPLOADS, UploadSettingsUpdate, check=_uploads_problem)
+
+
+def _workshop_network_response() -> dict:
+    settings = runtime_settings.load(runtime_settings.WORKSHOP_NETWORK)
+    return WorkshopNetworkResponse(
+        **settings.model_dump(),
+        current_ip=client_ip(),
+        current_is_workshop=is_workshop_request(settings),
+    ).model_dump()
+
+
+@config_bp.route("/config/workshop-network", methods=["GET"])
+@admin_required
+def get_workshop_network_settings():
+    """
+    Get how requests from the workshop network are recognized (admin only).
+    ---
+    operationId: getWorkshopNetworkSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current settings and the classification of this request
+        schema:
+          $ref: '#/definitions/WorkshopNetworkResponse'
+    """
+    return json_response(_workshop_network_response())
+
+
+@config_bp.route("/config/workshop-network", methods=["PUT"])
+@admin_required
+def update_workshop_network_settings():
+    """
+    Update how requests from the workshop network are recognized (admin only).
+    ---
+    operationId: updateWorkshopNetworkSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/WorkshopNetworkSettingsUpdate'
+    responses:
+      200:
+        description: Updated settings and the classification of this request
+        schema:
+          $ref: '#/definitions/WorkshopNetworkResponse'
+      400:
+        description: Invalid IP range
+    """
+    return _update_settings(
+        runtime_settings.WORKSHOP_NETWORK,
+        WorkshopNetworkSettingsUpdate,
+        _workshop_network_response,
+    )
+
+
+def _pin_mode_response() -> dict:
+    return PinModeResponse(
+        mode=pin_service.pin_mode(),
+        pin_count=pin_service.count_pins(),
+        oidc_enabled=oidc_enabled(),
+    ).model_dump()
+
+
+@config_bp.route("/config/pin-mode", methods=["GET"])
+@admin_required
+def get_pin_mode():
+    """
+    Get the PIN mode and how many PINs a change would delete (admin only).
+    ---
+    operationId: getPinMode
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current PIN mode
+        schema:
+          $ref: '#/definitions/PinModeResponse'
+    """
+    return json_response(_pin_mode_response())
+
+
+@config_bp.route("/config/pin-mode", methods=["PUT"])
+@admin_required
+def update_pin_mode():
+    """
+    Switch the PIN mode (admin only). Deletes ALL stored PINs.
+    ---
+    operationId: updatePinMode
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/PinModeChange'
+    responses:
+      200:
+        description: New PIN mode
+        schema:
+          $ref: '#/definitions/PinModeResponse'
+      400:
+        description: Invalid request or deletion not confirmed
+      409:
+        description: Mode changed meanwhile, or SSO is not configured for mode oidc
+    """
+    body, err = parse_request(PinModeChange)
+    if err:
+        return err
+    assert body is not None
+    if body.mode == "oidc" and body.current_mode != "oidc" and not oidc_enabled():
+        return error_response(
+            "SSO ist nicht eingerichtet; PINs können nicht vom Anbieter kommen", 409
+        )
+    try:
+        deleted = pin_service.change_pin_mode(body.mode, body.current_mode)
+    except pin_service.PinError as error:
+        return error_response(str(error), error.status)
+    current_app.logger.info("PIN mode set to %s by admin (%d PINs deleted)", body.mode, deleted)
+    return json_response(_pin_mode_response())
 
 
 @config_bp.route("/config/features", methods=["GET"])
 def get_features():
     """
-    Return server-side feature flags derived from environment variables.
+    Return which optional features are switched on and fully configured.
     ---
     operationId: getFeatures
     tags:
@@ -354,7 +760,9 @@ def get_features():
     """
     return json_response(
         FeaturesResponse(
-            label_printer=bool(current_app.config.get("LABEL_PRINTER_ENABLED", False)),
-            repair_handover=app_config_service.is_repair_handover_enabled(),
+            label_printer=label_printer_ready(
+                runtime_settings.load(runtime_settings.LABEL_PRINTER)
+            ),
+            repair_handover=runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled,
         ).model_dump(),
     )
