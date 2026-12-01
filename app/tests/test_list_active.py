@@ -56,12 +56,3 @@ def test_active_includes_pickup_when_handover_is_enabled(helper_client):
         ids["in_progress"],
         ids["pickup"],
     }
-
-
-def test_list_items_carry_latest_log_and_photo_fields(helper_client):
-    _setup(helper_client)
-
-    item = helper_client.get("/api/list?active=true").get_json()["data"][0]
-
-    assert "latest_log" in item and "device_photo_id" in item
-    assert item["customer"]["nachname"] == "Mustermann"

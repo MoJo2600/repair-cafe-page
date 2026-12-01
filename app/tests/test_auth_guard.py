@@ -58,15 +58,28 @@ def test_public_endpoints_need_no_login(client, url):
     assert client.get(url).status_code != 401
 
 
-def test_logged_in_user_can_list_repairs(helper_client):
-    resp = helper_client.get("/api/list")
-    assert resp.status_code == 200
+# Endpoints that only administrators may use (helpers get 403).
+ADMIN_ONLY = [
+    ("GET", "/api/export"),
+    ("POST", "/api/users"),
+    ("DELETE", "/api/users/1/registration"),
+    ("GET", "/api/config/label-printer"),
+    ("PUT", "/api/config/label-printer"),
+    ("GET", "/api/config/security"),
+    ("PUT", "/api/config/security"),
+    ("GET", "/api/config/uploads"),
+    ("GET", "/api/config/workshop-network"),
+    ("GET", "/api/config/oidc"),
+    ("PUT", "/api/config/oidc"),
+    ("POST", "/api/config/oidc/test"),
+    ("GET", "/api/config/pin-mode"),
+    ("PUT", "/api/config/pin-mode"),
+    ("POST", "/api/config/celebration-sound"),
+    ("DELETE", "/api/config/celebration-sound"),
+]
 
 
-@pytest.mark.parametrize(
-    "method,url",
-    [("GET", "/api/export"), ("POST", "/api/users")],
-)
+@pytest.mark.parametrize("method,url", ADMIN_ONLY)
 def test_admin_endpoints_reject_helpers(helper_client, method, url):
     assert helper_client.open(url, method=method, json={}).status_code == 403
 

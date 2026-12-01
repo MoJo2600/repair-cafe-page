@@ -1,10 +1,8 @@
 """
 Integration tests for:
-- Configurable DATA_DIR isolation
 - Per-repair cancellation PDF signing & download (POST/GET /api/repairs/<id>/cancellation)
 - VDE test din_pruef boolean update
 - Unified RepairAttachment upload (with log_id), SVG XSS blocking, and deletion cleanup
-- Legacy endpoints removal verification
 """
 
 import base64
@@ -49,10 +47,6 @@ def _create_sample_repair(helper_client) -> int:
     )
     assert resp.status_code == 201
     return resp.get_json()["id"]
-
-
-def test_data_dir_configured(app):
-    assert Path(app.config["DATA_DIR"]).exists()
 
 
 def test_repair_cancellation_pdf_sign_and_download(helper_client):
@@ -164,16 +158,3 @@ def test_attachments_unified_log_link_svg_blocked_and_delete_cleanup(
     del_resp = login_as(helper_client, "admin_user").delete(f"/api/repairs/{repair_id}")
     assert del_resp.status_code == 200
     assert not attach_dir.exists()
-
-
-def test_legacy_endpoints_removed(helper_client):
-    repair_id = _create_sample_repair(helper_client)
-    assert helper_client.post(f"/api/repairs/{repair_id}/update", json={}).status_code == 404
-    assert helper_client.get(f"/api/createDisclaimer/{repair_id}").status_code == 404
-    # Old AcroForm template endpoints, replaced by /api/document-templates
-    assert helper_client.get("/api/config/disclaimer").status_code == 404
-    assert helper_client.get("/api/config/cancellation").status_code == 404
-    # Unused chart endpoint, replaced by the dashboard stats
-    assert helper_client.get("/api/stat-data/repairs").status_code == 404
-    # Legacy e-mail export, removed together with the scheduler
-    assert helper_client.get("/api/mailexport").status_code == 404

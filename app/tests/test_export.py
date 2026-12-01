@@ -8,10 +8,6 @@ from app.tests.conftest import _make_user, login_as
 from app.tests.test_repairs_and_cancellation import _create_sample_repair
 
 
-def test_xlsx_export_requires_admin(helper_client):
-    assert helper_client.get("/api/export").status_code == 403
-
-
 def test_xlsx_export_download(helper_client):
     repair_id = _create_sample_repair(helper_client)
     _make_user("exportadmin", is_admin=True)

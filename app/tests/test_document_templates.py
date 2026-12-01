@@ -176,7 +176,7 @@ def test_document_types_are_fixed_and_versions_are_sanitized(client, helper_clie
     assert "onclick" not in html
 
     changed = admin.put(
-        f"/api/document-templates/1",
+        "/api/document-templates/1",
         json={"title": "Übergabedokument"},
     )
     assert changed.status_code == 200
@@ -278,7 +278,7 @@ def test_preview_and_pdf_pin_version_and_escape_values(helper_client):
 
 
 def test_system_document_blank_print_returns_pdf_without_attachment(helper_client):
-    admin = _admin(helper_client, "blank_print_admin")
+    _admin(helper_client, "blank_print_admin")  # logs helper_client in as admin
     template = _system_template("disclaimer")
     template_id = template.id
     version_id = template.active_version_id

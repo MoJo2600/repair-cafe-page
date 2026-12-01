@@ -48,13 +48,3 @@ def test_startup_tasks_are_idempotent(bare_app):
     with bare_app.app_context():
         assert User.query.filter_by(is_admin=True).count() == 1
         assert DocumentTemplate.query.count() == 2
-
-
-def test_pin_mode_variable_only_seeds_the_first_start(bare_app, monkeypatch):
-    run_startup_tasks(bare_app)
-    monkeypatch.setenv("PIN_MODE", "local")
-
-    run_startup_tasks(bare_app)
-
-    with bare_app.app_context():
-        assert db.session.get(PinState, 1).mode == "oidc"

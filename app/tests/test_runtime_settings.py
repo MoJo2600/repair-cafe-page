@@ -87,11 +87,6 @@ def test_invalid_stored_value_falls_back_to_default(app):
     assert settings.printer_name == "Q1"
 
 
-def test_label_printer_settings_are_admin_only(helper_client):
-    assert helper_client.get("/api/config/label-printer").status_code == 403
-    assert helper_client.put("/api/config/label-printer", json={}).status_code == 403
-
-
 def test_label_printer_settings_roundtrip(admin_client):
     resp = admin_client.put(
         "/api/config/label-printer", json={"enabled": True, "cups_server": "print.lan:631"}
@@ -183,11 +178,6 @@ def test_print_label_uses_current_settings_and_public_url(admin_client, repair, 
 # ── Security group ─────────────────────────────────────────────────────────
 
 
-def test_security_settings_are_admin_only(helper_client):
-    assert helper_client.get("/api/config/security").status_code == 403
-    assert helper_client.put("/api/config/security", json={}).status_code == 403
-
-
 def test_security_settings_roundtrip(admin_client):
     resp = admin_client.put(
         "/api/config/security",
@@ -272,10 +262,6 @@ def test_upload_settings_roundtrip_and_rules(admin_client):
     too_small = admin_client.put("/api/config/uploads", json={"request_max_mb": 10})
     assert too_small.status_code == 400
     assert runtime_settings.load(runtime_settings.UPLOADS).request_max_mb == 50
-
-
-def test_upload_settings_are_admin_only(helper_client):
-    assert helper_client.get("/api/config/uploads").status_code == 403
 
 
 def test_request_limit_follows_the_setting(helper_client, repair):
@@ -381,7 +367,3 @@ def test_invalid_ip_range_is_rejected(admin_client):
 
     assert resp.status_code == 400
     assert runtime_settings.load(runtime_settings.WORKSHOP_NETWORK).workshop_networks == ""
-
-
-def test_workshop_network_settings_are_admin_only(helper_client):
-    assert helper_client.get("/api/config/workshop-network").status_code == 403

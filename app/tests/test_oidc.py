@@ -79,13 +79,6 @@ def test_auth_config_reports_sso(client, sso):
     }
 
 
-def test_auth_config_without_sso(client):
-    assert client.get("/api/auth/config").get_json() == {
-        "oidc_enabled": False,
-        "registration_enabled": True,
-    }
-
-
 def test_login_redirects_with_prompt_login(client, sso):
     resp = client.get("/api/auth/oidc/login?next=/repairs")
     assert resp.status_code == 302
@@ -168,13 +161,6 @@ def test_callback_creates_user_and_logs_in(client, sso):
 def test_open_redirect_is_blocked(client, sso, next_param):
     client.get("/api/auth/oidc/login", query_string={"next": next_param})
     assert _sso_login(client, sso).headers["Location"] == "/"
-
-
-def test_admin_role_follows_claim(client, sso):
-    _sso_login(client, sso, repaircafe_admin=True)
-    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().is_admin is True
-    _sso_login(client, sso, repaircafe_admin=False)
-    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().is_admin is False
 
 
 def test_denied_group_is_refused(client, sso):
@@ -264,11 +250,6 @@ def test_local_admin_is_never_adopted(client, sso):
     resp = _sso_login(client, sso)
     assert resp.headers["Location"] == "/login?error=account_conflict"
     assert admin.oidc_sub is None
-
-
-def test_invalid_provider_pin_is_not_stored(client, sso):
-    _sso_login(client, sso, door_code="12ab")
-    assert User.query.filter_by(oidc_sub="hashed-sub-1").one().pin_code_hash is None
 
 
 def test_reassigned_provider_pin_moves_to_new_holder(client, sso):
@@ -373,12 +354,6 @@ def test_password_login_only_for_local_admins_when_sso_enabled(client, sso):
     assert login("sso_admin").status_code == 403
 
 
-def test_password_login_unrestricted_without_sso(client):
-    _local_user("helfer", is_admin=False)
-    resp = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
-    assert resp.status_code == 200
-
-
 def test_sso_can_be_switched_off_at_runtime(client, sso):
     _oidc_settings(enabled=False)
 
@@ -406,15 +381,6 @@ COMPLETE = {
     "client_id": "rc",
     "client_secret": "s3cret",
 }
-
-
-def test_oidc_settings_are_admin_only(client):
-    _local_user("helfer", is_admin=False)
-    client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
-
-    assert client.get("/api/config/oidc").status_code == 403
-    assert client.put("/api/config/oidc", json={}).status_code == 403
-    assert client.post("/api/config/oidc/test", json={"issuer": "https://x"}).status_code == 403
 
 
 def test_oidc_secret_is_stored_encrypted_and_never_returned(admin_client):

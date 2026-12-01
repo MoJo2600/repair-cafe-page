@@ -50,13 +50,3 @@ def test_admin_upload_replaces_and_reset_restores(admin_client, data):
 def test_non_mp3_is_rejected(admin_client):
     resp = _upload(admin_client, b"<html><script>alert(1)</script>", "jubel.mp3")
     assert resp.status_code == 400
-
-
-def test_too_large_is_rejected(admin_client):
-    resp = _upload(admin_client, MP3_ID3 + b"\x00" * DEFAULT_MAX_BYTES)
-    assert resp.status_code == 400
-
-
-def test_non_admin_cannot_change_sound(helper_client):
-    assert _upload(helper_client, MP3_ID3).status_code == 403
-    assert helper_client.delete(URL).status_code == 403

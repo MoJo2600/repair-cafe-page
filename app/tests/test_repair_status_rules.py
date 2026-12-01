@@ -185,6 +185,7 @@ def test_reopening_to_in_progress_keeps_repairer(helper_client, helper_user, fro
     repair = db.session.get(Repair, repair_id)
     assert repair.closed_at is None
     assert repair.handed_over_at is None
+    assert repair.handed_over_by_id is None
     assert repair.user_id == helper_user.id
     assert repair.status_detail is None
 

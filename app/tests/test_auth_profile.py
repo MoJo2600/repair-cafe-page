@@ -257,22 +257,6 @@ def test_admin_update_checks_oidc_restrictions_before_mutation(client, monkeypat
     assert response.get_json()["data"]["is_approved"] is True
 
 
-def test_revoking_approval_or_deactivating_ends_existing_sessions(helper_client, helper_user):
-    assert helper_client.get("/api/auth/me").status_code == 200
-
-    helper_user.is_approved = False
-    db.session.commit()
-    _forget_cached_user()
-    assert helper_client.get("/api/auth/me").status_code == 401
-
-
-def test_deactivating_ends_existing_sessions(helper_client, helper_user):
-    helper_user.is_active = False
-    db.session.commit()
-    _forget_cached_user()
-    assert helper_client.get("/api/auth/me").status_code == 401
-
-
 def test_admin_can_reject_pending_registration(admin_client):
     admin_client.post("/api/auth/register", json=_registration())
     pending = User.query.filter_by(username="neuer-user").one()
@@ -292,5 +276,13 @@ def test_only_pending_local_registrations_can_be_rejected(admin_client, helper_u
     assert admin_client.delete("/api/users/999999/registration").status_code == 404
 
 
-def test_helpers_cannot_reject_registrations(helper_client, helper_user):
-    assert helper_client.delete(f"/api/users/{helper_user.id}/registration").status_code == 403
+@pytest.mark.parametrize("flag", ["is_approved", "is_active"])
+def test_revoking_approval_or_deactivating_ends_existing_sessions(helper_client, helper_user, flag):
+    assert helper_client.get("/api/auth/me").status_code == 200
+
+    setattr(helper_user, flag, False)
+    db.session.commit()
+    _forget_cached_user()
+
+    assert helper_client.get("/api/auth/me").status_code == 401
+    assert helper_client.get("/api/auth/me/pin").status_code == 401

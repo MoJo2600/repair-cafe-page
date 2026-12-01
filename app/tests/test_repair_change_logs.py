@@ -174,20 +174,6 @@ def test_open_repair_cannot_be_handed_over(helper_client):
     assert _logs(repair_id) == []
 
 
-def test_reopening_clears_handover(helper_client, helper_user):
-    _enable_handover()
-    repair_id = _create_repair(helper_client)
-    _close_repair(helper_client, repair_id, helper_user.id)
-    helper_client.post(f"/api/repairs/{repair_id}/handover")
-
-    response = helper_client.put(f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"})
-
-    assert response.status_code == 200
-    data = response.get_json()["data"]
-    assert data["handed_over_at"] is None
-    assert data["handed_over_by_id"] is None
-
-
 def test_handover_endpoints_are_blocked_when_feature_is_disabled(helper_client):
     repair_id = _create_repair(helper_client)
 
@@ -213,28 +199,6 @@ def test_handover_feature_flag_is_configurable(helper_client):
     assert response.status_code == 200
     assert response.get_json()["repair_handover_enabled"] is True
     assert helper_client.get("/api/config/features").get_json()["repair_handover"] is True
-
-
-def test_status_change_clears_incompatible_status_detail(helper_client, helper_user):
-    repair_id = _create_repair(helper_client)
-    helper_client.put(
-        f"/api/repairs/{repair_id}",
-        json={"status": "In Bearbeitung", "user_id": helper_user.id},
-    )
-    response = helper_client.put(
-        f"/api/repairs/{repair_id}",
-        json={
-            "status": "Nicht Repariert",
-            "status_detail": "Nicht moeglich",
-            "reparatur_besch": "Ersatzteil nicht erhältlich",
-        },
-    )
-    assert response.status_code == 200
-
-    response = helper_client.put(f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"})
-
-    assert response.status_code == 200
-    assert response.get_json()["data"]["status_detail"] is None
 
 
 def test_list_includes_latest_log(helper_client, helper_user):

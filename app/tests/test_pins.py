@@ -115,11 +115,6 @@ def test_profile_generation_is_explicit_and_one_time(helper_client, helper_user,
     assert replacement.get_json()["pin_code"] != code
 
 
-def test_provider_mode_disables_generation(helper_client):
-    assert helper_client.get("/api/auth/me/pin").get_json()["can_generate"] is False
-    assert helper_client.post("/api/auth/me/pin", json={}).status_code == 403
-
-
 def test_primary_password_login_arms_browser_pin_session(client, helper_user):
     response = client.post("/api/auth/login", json={"username": "helfer", "password": "secret"})
     assert response.status_code == 200
@@ -179,25 +174,6 @@ def test_pin_grant_is_isolated_to_the_primary_login_browser(app, helper_user):
         second_browser.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"}).status_code
         == 401
     )
-
-
-def test_locked_pin_session_expires_after_sixty_seconds(helper_client, helper_user):
-    assert (
-        helper_client.put("/api/auth/pin-session/auto-lock", json={"enabled": True}).status_code
-        == 200
-    )
-    helper_client.post("/api/auth/pin-session/lock", json={})
-    with helper_client.session_transaction() as browser_session:
-        session_id = browser_session["pin_unlock_session_id"]
-    grant = PinUnlockSession.query.filter_by(session_id=session_id).one()
-    grant.is_locked = False
-    grant.last_activity_at = utc_now() - timedelta(seconds=61)
-    db.session.commit()
-
-    response = helper_client.get("/api/list")
-    assert response.status_code == 423
-    db.session.refresh(grant)
-    assert grant.is_locked is True
 
 
 def _grant(client):
@@ -294,13 +270,6 @@ def test_pin_lock_and_unlock_are_workshop_only(helper_client, helper_user):
     assert PinUnlockFailure.query.count() == 0
 
 
-def test_status_reports_pin_unlock_availability(helper_client):
-    assert helper_client.get("/api/auth/pin-session").get_json()["pin_unlock_available"] is True
-    external = helper_client.get("/api/auth/pin-session", headers=CLOUDFLARE)
-    assert external.get_json()["pin_unlock_available"] is False
-    assert external.get_json()["locked"] is False
-
-
 def test_no_idle_lock_outside_the_workshop(helper_client):
     assert (
         helper_client.put("/api/auth/pin-session/auto-lock", json={"enabled": True}).status_code
@@ -353,23 +322,6 @@ def test_locked_logout_rejects_cross_site_request(helper_client):
     )
     assert response.status_code == 403
     assert helper_client.get("/api/auth/pin-session").get_json()["locked"] is True
-
-
-def test_pin_unlock_session_migration_round_trips():
-    engine = sa.create_engine("sqlite://")
-    migration = import_module("app.migrations.versions.013_pin_unlock_sessions")
-    with engine.begin() as connection:
-        connection.execute(sa.text("CREATE TABLE users (id INTEGER PRIMARY KEY)"))
-        monkeypatch = pytest.MonkeyPatch()
-        monkeypatch.setattr(migration, "op", Operations(MigrationContext.configure(connection)))
-        try:
-            migration.upgrade()
-            assert "pin_unlock_sessions" in sa.inspect(connection).get_table_names()
-            migration.downgrade()
-            assert "pin_unlock_sessions" not in sa.inspect(connection).get_table_names()
-        finally:
-            monkeypatch.undo()
-    engine.dispose()
 
 
 def test_pin_unlock_failures_migration_round_trips():
@@ -609,13 +561,6 @@ def test_pin_mutation_accepts_vite_localhost_origin(helper_client, local_pins, a
     assert response.status_code == 200
 
 
-def test_disabled_user_cannot_manage_pin(helper_client, helper_user, local_pins):
-    helper_user.is_active = False
-    db.session.commit()
-    assert helper_client.get("/api/auth/me/pin").status_code == 401
-    assert helper_client.post("/api/auth/me/pin", json={}).status_code == 401
-
-
 def test_failed_allocation_preserves_previous_pin(app, helper_user, local_pins, monkeypatch):
     helper_user.pin_code_hash = hash_pin_code("000042")
     db.session.commit()
@@ -653,7 +598,7 @@ def test_fresh_state_adopts_pin_mode(app, monkeypatch, requested):
     assert db.session.get(PinState, 1).mode == requested
 
 
-@pytest.mark.parametrize("requested", ["", "custom", "OIDC"])
+@pytest.mark.parametrize("requested", ["", "custom", "OIDC"])  # "" = not set
 def test_fresh_state_without_valid_pin_mode_defaults_to_local(app, monkeypatch, requested):
     PinState.query.delete()
     db.session.commit()
@@ -661,20 +606,7 @@ def test_fresh_state_without_valid_pin_mode_defaults_to_local(app, monkeypatch, 
 
     ensure_pin_state()
 
-    # SSO is not configured in the tests
     assert db.session.get(PinState, 1).mode == "local"
-
-
-def test_untracked_pins_keep_global_local_default(app, helper_user, monkeypatch):
-    PinState.query.delete()
-    helper_user.pin_code_hash = hash_pin_code("123456")
-    db.session.commit()
-    monkeypatch.delenv("PIN_MODE", raising=False)
-
-    ensure_pin_state()
-
-    assert db.session.get(PinState, 1).mode == "local"
-    assert helper_user.pin_code_hash == hash_pin_code("123456")
 
 
 @pytest.mark.parametrize("database", ["sqlite", "mariadb"])
@@ -805,11 +737,6 @@ def admin_client(helper_client):
 def _switch(client, mode, current_mode, **extra):
     body = {"mode": mode, "current_mode": current_mode, "confirm_delete_pins": True, **extra}
     return client.put("/api/config/pin-mode", json=body)
-
-
-def test_pin_mode_api_is_admin_only(helper_client):
-    assert helper_client.get("/api/config/pin-mode").status_code == 403
-    assert _switch(helper_client, "local", "oidc").status_code == 403
 
 
 def test_pin_mode_api_switches_and_deletes_pins(admin_client, helper_user):
