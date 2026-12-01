@@ -1,4 +1,4 @@
-"""Disposable SQLite smoke test for the new reversible Alembic revision."""
+"""Disposable SQLite smoke test for Alembic revision 016 (document templates)."""
 
 import importlib.util
 from pathlib import Path

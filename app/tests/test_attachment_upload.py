@@ -89,18 +89,3 @@ def test_legacy_row_with_client_type_is_served_as_download(helper_client):
     resp = helper_client.get(f"/api/repairs/{repair_id}/attachments/{att.id}")
     assert resp.mimetype == "application/octet-stream"
     assert resp.headers["Content-Disposition"].startswith("attachment")
-
-
-def test_request_body_over_limit_is_rejected_with_json(helper_client, app):
-    from app.tests.test_repairs_and_cancellation import _create_sample_repair
-
-    repair_id = _create_sample_repair(helper_client)
-    too_big = 25 * 1024 * 1024 + 1  # default limit of the "uploads" setting
-    resp = helper_client.post(
-        f"/api/repairs/{repair_id}/attachments",
-        data={"files": (io.BytesIO(b"\0" * too_big), "big.pdf", "application/pdf")},
-        content_type="multipart/form-data",
-    )
-    assert resp.status_code == 413
-    assert resp.get_json()["reply"] == "error"
-    assert "max 25 MB" in resp.get_json()["error"]

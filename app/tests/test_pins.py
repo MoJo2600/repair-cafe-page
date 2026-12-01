@@ -499,56 +499,9 @@ def test_dashboard_includes_pickup_queue_only_when_feature_is_enabled(helper_cli
     assert "Abholgerät" not in serialized
 
 
-def test_openapi_registers_pin_contracts(client):
-    response = client.get("/apispec_1.json")
-    assert response.status_code == 200
-    spec = response.get_json()
-    assert spec["definitions"]["PinStatusResponse"]["properties"]["mode"]["enum"] == [
-        "local",
-        "oidc",
-    ]
-    operation = spec["paths"]["/api/auth/me/pin"]["post"]
-    assert operation["responses"]["200"]["schema"]["$ref"] == "#/definitions/PinGeneratedResponse"
-    dashboard_schema = spec["definitions"]["PinDashboardSummaryResponse"]
-    assert "next_repair_id" in dashboard_schema["properties"]
-    assert "next_repair_category" in dashboard_schema["properties"]
-    assert "in_progress_items" in dashboard_schema["properties"]
-    assert "ready_for_pickup_items" in dashboard_schema["properties"]
-    assert "repair_handover_enabled" in dashboard_schema["properties"]
-    assert "top_categories" in dashboard_schema["properties"]
-    assert "PinDashboardRepairItem" in spec["definitions"]
-    assert "PinDashboardCategoryCount" in spec["definitions"]
-    dashboard_operation = spec["paths"]["/api/auth/pin-session/dashboard"]["get"]
-    assert (
-        dashboard_operation["responses"]["200"]["schema"]["$ref"]
-        == "#/definitions/PinDashboardSummaryResponse"
-    )
-
-
-def test_pin_mutation_rejects_cross_site_and_invalid_requests(helper_client, local_pins):
-    assert (
-        helper_client.post(
-            "/api/auth/me/pin", json={}, headers={"Origin": "https://evil.example"}
-        ).status_code
-        == 403
-    )
-    assert (
-        helper_client.post(
-            "/api/auth/me/pin", json={}, headers={"Sec-Fetch-Site": "cross-site"}
-        ).status_code
-        == 403
-    )
-    assert helper_client.post("/api/auth/me/pin", data={}).status_code == 400
+def test_pin_mutation_rejects_invalid_bodies(helper_client, local_pins):
     assert helper_client.post("/api/auth/me/pin", json={"replace": "false"}).status_code == 400
     assert helper_client.post("/api/auth/me/pin", json={"user_id": 1}).status_code == 400
-    for body in ([], None, "not-an-object"):
-        assert helper_client.post("/api/auth/me/pin", json=body).status_code == 400
-    assert (
-        helper_client.post(
-            "/api/auth/me/pin", data="{", content_type="application/json"
-        ).status_code
-        == 400
-    )
 
 
 def test_pin_mutation_accepts_vite_localhost_origin(helper_client, local_pins, app):

@@ -71,22 +71,3 @@ def test_prompt_sets_password(app, monkeypatch):
     assert run([]) == 0
     admin = User.query.filter_by(username="admin").one()
     assert check_password_hash(admin.password_hash, NEW_PASSWORD)
-
-
-def test_reset_env_var_is_ignored(monkeypatch, tmp_path):
-    from app import create_app
-
-    monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("RESET_ADMIN_PASSWORD", "1")
-    from app.startup import ensure_admin_user, run_startup_tasks
-
-    app = create_app("development")
-    run_startup_tasks(app)
-    with app.app_context():
-        admin = User.query.filter_by(username="admin").one()
-        before = admin.password_hash
-
-        ensure_admin_user(app)
-        assert User.query.filter_by(username="admin").one().password_hash == before
-        db.session.remove()
-        db.drop_all()

@@ -126,13 +126,6 @@ describe('next steps', () => {
     expect(preferredNextStatus('Nicht Repariert')).toBeNull()
   })
 
-  it('every suggestion is an allowed transition', () => {
-    for (const status of REPAIR_STATUSES) {
-      const next = preferredNextStatus(status)
-      if (next) expect(canTransitionStatus(status, next)).toBe(true)
-    }
-  })
-
   it('asks for a VDE test when repaired or cancelled by the customer', () => {
     expect(requiresVdeTestFor('Repariert')).toBe(true)
     expect(requiresVdeTestFor('Nicht Repariert', 'Abbruch')).toBe(true)

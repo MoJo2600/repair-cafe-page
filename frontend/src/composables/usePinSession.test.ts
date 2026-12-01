@@ -68,10 +68,10 @@ function activity() {
   document.dispatchEvent(new Event('pointerdown'))
 }
 
-function wentToLockScreen() {
-  return router.replace.mock.calls.some(
+function lockScreenRedirects() {
+  return router.replace.mock.calls.filter(
     ([target]) => (target as { name?: string }).name === 'PinLock'
-  )
+  ).length
 }
 
 beforeEach(() => {
@@ -105,7 +105,8 @@ describe('idle auto-lock', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(api.lockPinSession).toHaveBeenCalledTimes(1)
     expect(auth.isLocked).toBe(true)
-    expect(wentToLockScreen()).toBe(true)
+    expect(lockScreenRedirects()).toBe(1)
+    expect(FakeChannel.instances[0].sent).toContain('session-changed')
   })
 
   it('restarts the timeout on user activity', async () => {
@@ -200,7 +201,7 @@ describe('clearing user data', () => {
 
     expect(repairClear).toHaveBeenCalled()
     expect(userClear).toHaveBeenCalled()
-    expect(wentToLockScreen()).toBe(true)
+    expect(lockScreenRedirects()).toBe(1)
     expect(FakeChannel.instances[0].sent).toContain('session-changed')
   })
 
@@ -247,10 +248,7 @@ describe('lock screen redirect', () => {
     await nextTick()
     await vi.advanceTimersByTimeAsync(0)
 
-    const lockRedirects = router.replace.mock.calls.filter(
-      ([target]) => (target as { name?: string }).name === 'PinLock'
-    )
-    expect(lockRedirects).toHaveLength(1)
+    expect(lockScreenRedirects()).toBe(1)
   })
 
   it('stays on the lock screen when already there', async () => {
@@ -261,19 +259,6 @@ describe('lock screen redirect', () => {
     auth.markLocked()
     await nextTick()
 
-    expect(wentToLockScreen()).toBe(false)
-  })
-
-  it('an idle lock redirects once and notifies other tabs', async () => {
-    loggedIn()
-    start()
-
-    await vi.advanceTimersByTimeAsync(IDLE_SECONDS * 1000)
-
-    const lockRedirects = router.replace.mock.calls.filter(
-      ([target]) => (target as { name?: string }).name === 'PinLock'
-    )
-    expect(lockRedirects).toHaveLength(1)
-    expect(FakeChannel.instances[0].sent).toContain('session-changed')
+    expect(lockScreenRedirects()).toBe(0)
   })
 })

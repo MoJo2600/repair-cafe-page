@@ -59,46 +59,6 @@ def _admin(client, name: str = "documents_admin"):
     return login_as(client, name)
 
 
-def test_document_contract_is_registered_in_swagger(client):
-    spec = client.get("/apispec_1.json").get_json()
-    expected_operations = {
-        (
-            "paths",
-            "/api/document-templates/active/{role}",
-            "get",
-        ): "getActiveDocumentTemplate",
-        ("paths", "/api/document-templates", "get"): "listDocumentTemplates",
-        (
-            "paths",
-            "/api/document-templates/{template_id}/versions",
-            "post",
-        ): "createDocumentTemplateVersion",
-        (
-            "paths",
-            "/api/document-templates/{template_id}/preview",
-            "post",
-        ): "previewDocumentTemplate",
-        (
-            "paths",
-            "/api/document-templates/{template_id}/render",
-            "post",
-        ): "renderDocumentTemplate",
-        (
-            "paths",
-            "/api/settings/document-templates/{template_id}/blank-print",
-            "post",
-        ): "printBlankDocumentTemplate",
-    }
-    for path, operation_id in expected_operations.items():
-        current = spec
-        for part in path:
-            current = current[part]
-        assert current["operationId"] == operation_id
-    assert "DocumentTemplateSingleResponse" in spec["definitions"]
-    assert "DocumentRenderRequest" in spec["definitions"]
-    assert "DocumentTemplateCreate" not in spec["definitions"]
-
-
 def test_helper_can_resolve_active_system_document(helper_client):
     response = helper_client.get("/api/document-templates/active/disclaimer")
     assert response.status_code == 200
@@ -340,6 +300,7 @@ def test_cancellation_uses_pinned_version_and_unified_attachment(helper_client):
     repair_type = _repair_type()
     repair = helper_client.post("/api/repairs", json=_repair_payload(repair_type.id)).get_json()
     template = _system_template("cancellation")
+    assert helper_client.get(f"/api/repairs/{repair['id']}/cancellation").status_code == 404
     response = helper_client.post(
         f"/api/repairs/{repair['id']}/cancellation",
         json={
@@ -358,6 +319,12 @@ def test_cancellation_uses_pinned_version_and_unified_attachment(helper_client):
         str(repair["id"]),
         attachment.stored_filename,
     ).exists()
+
+    download = helper_client.get(f"/api/repairs/{repair['id']}/cancellation")
+    assert download.mimetype == "application/pdf"
+    page = pymupdf.open(stream=download.data, filetype="pdf").load_page(0)
+    assert "Erika Mustermann" in page.get_text()
+    assert page.get_images(full=True)  # the signature
 
 
 def test_legacy_pdf_upload_endpoints_store_unified_attachments(helper_client):

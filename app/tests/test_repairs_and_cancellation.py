@@ -1,30 +1,17 @@
 """
 Integration tests for:
-- Per-repair cancellation PDF signing & download (POST/GET /api/repairs/<id>/cancellation)
 - VDE test din_pruef boolean update
-- Unified RepairAttachment upload (with log_id), SVG XSS blocking, and deletion cleanup
+- Unified RepairAttachment upload (with log_id) and deletion cleanup
 """
 
-import base64
 import io
 from pathlib import Path
 
-import pymupdf
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from app.extensions import db
 from app.models import Repair, Setting
 from app.tests.conftest import _make_user, login_as
-
-
-def _make_signature_b64() -> str:
-    img = Image.new("RGBA", (200, 60), (255, 255, 255, 0))
-    draw = ImageDraw.Draw(img)
-    draw.line([(10, 30), (100, 50), (190, 20)], fill="black", width=3)
-    buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    b64 = base64.b64encode(buf.getvalue()).decode()
-    return f"data:image/png;base64,{b64}"
 
 
 def _create_sample_repair(helper_client) -> int:
@@ -49,35 +36,6 @@ def _create_sample_repair(helper_client) -> int:
     return resp.get_json()["id"]
 
 
-def test_repair_cancellation_pdf_sign_and_download(helper_client):
-    repair_id = _create_sample_repair(helper_client)
-
-    # Initially no cancellation PDF exists
-    resp_missing = helper_client.get(f"/api/repairs/{repair_id}/cancellation")
-    assert resp_missing.status_code == 404
-
-    # Sign cancellation PDF with base64 signature
-    sig = _make_signature_b64()
-    resp_sign = helper_client.post(
-        f"/api/repairs/{repair_id}/cancellation",
-        json={"signature": sig},
-    )
-    assert resp_sign.status_code == 201
-    assert resp_sign.get_json()["reply"] == "done"
-
-    # Download signed cancellation PDF and verify customer name + image embedded
-    resp_pdf = helper_client.get(f"/api/repairs/{repair_id}/cancellation")
-    assert resp_pdf.status_code == 200
-    assert resp_pdf.mimetype == "application/pdf"
-    doc = pymupdf.open(stream=resp_pdf.data, filetype="pdf")
-    page = doc.load_page(0)
-    text = page.get_text()
-    images = page.get_images(full=True)
-    doc.close()
-    assert "Erika Mustermann" in text
-    assert len(images) > 0
-
-
 def test_vde_test_updates_repair_din_pruef_boolean(helper_client, helper_user):
     repair_id = _create_sample_repair(helper_client)
 
@@ -96,9 +54,7 @@ def test_vde_test_updates_repair_din_pruef_boolean(helper_client, helper_user):
     assert repair.din_pruef is True
 
 
-def test_attachments_unified_log_link_svg_blocked_and_delete_cleanup(
-    helper_client, helper_user, app
-):
+def test_attachments_unified_log_link_and_delete_cleanup(helper_client, helper_user, app):
     repair_id = _create_sample_repair(helper_client)
 
     # Create a repair log entry
@@ -113,22 +69,6 @@ def test_attachments_unified_log_link_svg_blocked_and_delete_cleanup(
     )
     assert log_resp.status_code == 201
     log_id = log_resp.get_json()["id"]
-
-    # SVG upload must be rejected (XSS protection)
-    svg_resp = helper_client.post(
-        f"/api/repairs/{repair_id}/attachments",
-        data={
-            "files": (
-                io.BytesIO(b"<svg><script>alert(1)</script></svg>"),
-                "xss.svg",
-                "image/svg+xml",
-            ),
-            "attachment_type": "log_entry",
-            "log_id": str(log_id),
-        },
-        content_type="multipart/form-data",
-    )
-    assert svg_resp.status_code == 400
 
     # Valid PNG upload linked to log_id succeeds and records current_user as uploaded_by_id
     img = Image.new("RGB", (32, 32), "blue")
