@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.9.0](https://github.com/MoJo2600/repair-cafe-page/compare/v1.8.0...v1.9.0) (2026-12-01)
+
+
+### Features
+
+* customer returns can now be tracked ([#44](https://github.com/MoJo2600/repair-cafe-page/issues/44)) ([36a45dd](https://github.com/MoJo2600/repair-cafe-page/commit/36a45dd177c868c17a3ad6454b5cf0906fb80ab0))
+* settings handling ([#49](https://github.com/MoJo2600/repair-cafe-page/issues/49)) ([58fe6fd](https://github.com/MoJo2600/repair-cafe-page/commit/58fe6fdecf59579f3c0952b127b4c8b0337a6ed5))
+* ui fixes and refactoring ([#46](https://github.com/MoJo2600/repair-cafe-page/issues/46)) ([9b965b8](https://github.com/MoJo2600/repair-cafe-page/commit/9b965b86e1c4ac0648e6f553e7b54e35e6da8874))
+
 ## [1.8.0](https://github.com/MoJo2600/repair-cafe-page/compare/v1.7.0...v1.8.0) (2026-11-27)
 
 
