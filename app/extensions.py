@@ -85,7 +85,10 @@ def init_swagger(app):
         PinSessionStatusResponse,
         PinStatusResponse,
         PinUnlockRequest,
+        ProfileUpdate,
         PruefgeraetResponse,
+        RegistrationRequest,
+        RegistrationResponse,
         RepairAttachmentListResponse,
         RepairAttachmentResponse,
         RepairCancellationCreate,
@@ -172,6 +175,9 @@ def init_swagger(app):
                 "PinDashboardSummaryResponse": pydantic_to_swagger(PinDashboardSummaryResponse),
                 "FeaturesResponse": pydantic_to_swagger(FeaturesResponse),
                 "LoginRequest": pydantic_to_swagger(LoginRequest),
+                "RegistrationRequest": pydantic_to_swagger(RegistrationRequest),
+                "RegistrationResponse": pydantic_to_swagger(RegistrationResponse),
+                "ProfileUpdate": pydantic_to_swagger(ProfileUpdate),
                 "CustomerResponse": pydantic_to_swagger(CustomerResponse),
                 "CustomerWithRepairCountResponse": pydantic_to_swagger(
                     CustomerWithRepairCountResponse

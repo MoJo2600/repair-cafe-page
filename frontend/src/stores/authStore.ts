@@ -1,7 +1,7 @@
 import { api } from '@/api/client'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { UserResponse } from '@/api/types'
+import type { ProfileUpdate, UserResponse } from '@/api/types'
 import { errorMessage } from '@/utils/errors'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -71,6 +71,24 @@ export const useAuthStore = defineStore('auth', () => {
     pinSessionEligible.value = false
     isLocked.value = false
     sessionChecked.value = true
+  }
+
+  async function updateProfile(
+    profile: ProfileUpdate
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const response = await api.updateMe(profile)
+      if (!response.data) {
+        return { success: false, error: 'Profil konnte nicht aktualisiert werden' }
+      }
+      currentUser.value = response.data
+      return { success: true }
+    } catch (err: unknown) {
+      return {
+        success: false,
+        error: errorMessage(err, 'Profil konnte nicht aktualisiert werden'),
+      }
+    }
   }
 
   async function lockSession(): Promise<boolean> {
@@ -152,6 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchMe,
     login,
     logout,
+    updateProfile,
     lockSession,
     recordActivity,
     unlock,

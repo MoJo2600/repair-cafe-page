@@ -7,7 +7,7 @@ import json
 import flask_login
 from flask import Blueprint, Response, current_app, request
 from pydantic import ValidationError
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api, public_endpoint
@@ -29,10 +29,13 @@ from app.schemas import (
     PinSessionStatusResponse,
     PinStatusResponse,
     PinUnlockRequest,
+    ProfileUpdate,
+    RegistrationRequest,
+    RegistrationResponse,
 )
 from app.schemas import UserResponse as UserResponseSchema
 from app.services import runtime_settings
-from app.services.login_rate_limit import client_ip, login_limiter
+from app.services.login_rate_limit import client_ip, login_limiter, registration_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
     PinSessionRevoked,
@@ -49,7 +52,7 @@ from app.services.pin_unlock_service import (
     unlock_pin_session,
 )
 from app.services.stats_service import weekly_status_timeline
-from app.validation import parse_request
+from app.validation import parse_request, validate_request
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -58,9 +61,105 @@ auth_bp = Blueprint("auth", __name__)
 def user_loader(user_id: str):
     """Load a user from the DB by the primary key stored in the session cookie."""
     try:
-        return db.session.get(DBUser, int(user_id))
+        user = db.session.get(DBUser, int(user_id))
     except Exception:
         return None
+    # Deactivating an account or revoking its approval ends existing sessions.
+    if user is None or not user.is_active or not user.is_approved:
+        return None
+    return user
+
+
+@auth_bp.route("/auth/register", methods=["POST"])
+@public_endpoint
+@validate_request(RegistrationRequest)
+def api_register(body: RegistrationRequest):
+    """
+    Register a local account that must be approved by an administrator.
+    ---
+    tags:
+      - Auth
+    operationId: register
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/RegistrationRequest'
+    responses:
+      201:
+        description: Registration received and awaiting approval
+        schema:
+          $ref: '#/definitions/RegistrationResponse'
+      400:
+        description: Invalid registration data
+      403:
+        description: Local registration is disabled while OIDC is enabled
+      409:
+        description: Username is already in use (an existing e-mail is not revealed)
+      429:
+        description: Too many registration attempts
+    """
+    if oidc_enabled():
+        return error_response("Registrierung ist bei aktiviertem SSO nicht verfügbar", 403)
+
+    # Every attempt counts, so the endpoint can neither be flooded with pending
+    # accounts nor used to probe many usernames.
+    limiter, ip = registration_limiter(), client_ip()
+    retry_after = limiter.retry_after(ip, body.email)
+    if retry_after:
+        current_app.logger.warning("Registration blocked from %s (too many attempts)", ip)
+        return _too_many_requests(
+            "Zu viele Registrierungsversuche, bitte später erneut", retry_after
+        )
+    limiter.record_failure(ip, body.email)
+
+    # Hash first so the response time does not reveal whether the e-mail exists.
+    password_hash = generate_password_hash(body.password)
+    username_conflict = DBUser.query.filter(
+        db.func.lower(DBUser.username) == body.username.lower()
+    ).first()
+    if username_conflict:
+        return error_response("Benutzername ist bereits vergeben", 409)
+
+    email_conflict = DBUser.query.filter(db.func.lower(DBUser.email) == body.email.lower()).first()
+    if email_conflict:
+        # Same answer as a new registration, so the form does not reveal which
+        # e-mail addresses have an account. Nothing is created.
+        current_app.logger.info(
+            "Registration for an e-mail address that already has an account ignored"
+        )
+    else:
+        user = DBUser(
+            username=body.username,
+            vorname=body.vorname,
+            nachname=body.nachname,
+            email=body.email,
+            password_hash=password_hash,
+            is_admin=False,
+            is_active=True,
+            is_approved=False,
+        )
+        db.session.add(user)
+        db.session.commit()
+        current_app.logger.info("Local account '%s' registered and awaits approval", user.username)
+    return json_response(
+        RegistrationResponse(
+            reply="done",
+            message="Registrierung erfolgreich. Das Konto wartet auf die Freigabe durch einen Administrator.",
+            pending_approval=True,
+        ),
+        201,
+    )
+
+
+def _too_many_requests(message: str, retry_after: int) -> Response:
+    return Response(
+        json.dumps({"reply": "error", "error": message}),
+        status=429,
+        mimetype="application/json",
+        headers={"Retry-After": str(retry_after)},
+    )
 
 
 @auth_bp.route("/auth/login", methods=["POST"])
@@ -102,12 +201,7 @@ def api_login():
         current_app.logger.warning(
             "Password login blocked for '%s' from %s (too many failures)", body.username, ip
         )
-        return Response(
-            json.dumps({"reply": "error", "error": "Too many failed logins, try again later"}),
-            status=429,
-            mimetype="application/json",
-            headers={"Retry-After": str(retry_after)},
-        )
+        return _too_many_requests("Too many failed logins, try again later", retry_after)
 
     user = DBUser.query.filter_by(username=body.username).first()
     if not user or not check_password_hash(user.password_hash, body.password):
@@ -117,6 +211,8 @@ def api_login():
 
     if not user.is_active:
         return error_response("Account is disabled", 403)
+    if not user.is_approved:
+        return error_response("Konto wartet noch auf die Freigabe durch einen Administrator", 403)
 
     # With SSO enabled, password login is only the break-glass path for local admins.
     if oidc_enabled() and (user.oidc_sub or not user.is_admin):
@@ -165,6 +261,82 @@ def api_me():
     )
 
 
+@auth_bp.route("/auth/me", methods=["PUT"])
+@login_required_api
+@validate_request(ProfileUpdate)
+def api_update_me(body: ProfileUpdate):
+    """
+    Update the authenticated user's editable profile fields.
+    ---
+    tags:
+      - Auth
+    operationId: updateMe
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ProfileUpdate'
+    responses:
+      200:
+        description: Updated current user profile
+        schema:
+          $ref: '#/definitions/AuthResponse'
+      400:
+        description: Invalid profile data
+      401:
+        description: Not authenticated
+      403:
+        description: Field is managed by OIDC
+      409:
+        description: Username or email is already in use
+    """
+    user = flask_login.current_user._get_current_object()
+    sso_enabled = oidc_enabled()
+
+    if body.username is not None and body.username != user.username and sso_enabled:
+        return error_response(
+            "Der Benutzername kann bei aktiviertem SSO nicht geändert werden", 403
+        )
+    if user.is_oidc and any(
+        value is not None and value != getattr(user, field)
+        for field, value in (
+            ("username", body.username),
+            ("vorname", body.vorname),
+            ("nachname", body.nachname),
+            ("email", body.email),
+        )
+    ):
+        return error_response("Profildaten werden vom Identitätsanbieter verwaltet", 403)
+
+    if body.username is not None:
+        conflict = DBUser.query.filter(
+            db.func.lower(DBUser.username) == body.username.lower(),
+            DBUser.id != user.id,
+        ).first()
+        if conflict:
+            return error_response("Benutzername ist bereits vergeben", 409)
+    if body.email is not None:
+        conflict = DBUser.query.filter(
+            db.func.lower(DBUser.email) == body.email.lower(),
+            DBUser.id != user.id,
+        ).first()
+        if conflict:
+            return error_response("E-Mail-Adresse ist bereits vergeben", 409)
+
+    for field in ("username", "vorname", "nachname", "email"):
+        value = getattr(body, field)
+        if value is not None:
+            setattr(user, field, value)
+    db.session.commit()
+    return json_response(
+        AuthResponse(
+            reply="done",
+            data=UserResponseSchema.model_validate(user),
+        )
+    )
+
+
 @auth_bp.route("/auth/logout", methods=["POST"])
 @login_required_api
 def api_logout():
@@ -193,24 +365,34 @@ def api_logout():
 
 
 @auth_bp.route("/auth/pin-session", methods=["GET"])
+@public_endpoint
 def api_pin_session_status():
     """
-    Return whether the current authenticated browser session is unlocked.
+    Return whether the current browser session is logged in and unlocked.
+
+    Public, so the SPA can check its session without a 401: without a primary
+    login the answer is simply ``eligible: false``.
     ---
     tags:
       - Auth
     operationId: pinSessionStatus
     responses:
       200:
-        description: PIN session state
+        description: PIN session state (eligible=false without a primary login)
         schema:
           $ref: '#/definitions/PinSessionStatusResponse'
-      401:
-        description: Primary login required
     """
     grant = _get_pin_session()
     if isinstance(grant, Response):
-        return grant
+        return _pin_response(
+            PinSessionStatusResponse(
+                eligible=False,
+                locked=False,
+                pin_unlock_available=pin_unlock_available(),
+                auto_lock_enabled=False,
+                idle_timeout_seconds=int(idle_timeout().total_seconds()),
+            )
+        )
     available = pin_unlock_available()
     locked = available and expire_pin_session_if_idle(grant)
     result = PinSessionStatusResponse(

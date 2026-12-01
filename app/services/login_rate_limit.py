@@ -1,5 +1,6 @@
 """
-In-memory limit for failed password logins (break-glass /api/auth/login).
+In-memory limits for failed password logins (break-glass /api/auth/login) and
+for public self-registrations (/api/auth/register).
 """
 
 import threading
@@ -59,6 +60,11 @@ class LoginRateLimiter:
 
 def login_limiter() -> LoginRateLimiter:
     return current_app.extensions["login_rate_limiter"]
+
+
+def registration_limiter() -> LoginRateLimiter:
+    """Separate counter: every registration attempt counts, successful or not."""
+    return current_app.extensions["registration_rate_limiter"]
 
 
 def client_ip() -> str:

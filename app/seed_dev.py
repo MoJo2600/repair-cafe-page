@@ -53,6 +53,7 @@ def seed(reset=False):
     from app.extensions import db
     from app.models import (
         Customer,
+        PinState,
         Repair,
         RepairAttachment,
         RepairLog,
@@ -120,6 +121,11 @@ def seed(reset=False):
             created_at=_dt(20),
         )
         db.session.add_all([admin, hans, erika])
+        pin_state = db.session.get(PinState, 1)
+        if pin_state is None:
+            db.session.add(PinState(id=1, mode="local"))
+        else:
+            pin_state.mode = "local"
         db.session.flush()  # get IDs
         print(f"  Users: {admin.username}, {hans.username}, {erika.username}")
 

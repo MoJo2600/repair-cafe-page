@@ -50,7 +50,8 @@ Every `/api` request passes two `before_request` hooks:
 2. **Auth guard** — every endpoint requires a logged-in session unless the view is
    marked `@public_endpoint` (login, OIDC, auth config, health, logo, celebration sound).
    Then:
-   - no session → **401** `Authentication required`
+   - no session → **401** `Authentication required` (the public session-status probe
+     returns `200` with `eligible=false`)
    - the session's PIN grant does not belong to the current user → **401**
      `Primary login required`
    - session idle longer than the auto-lock time (default 60 s) inside the workshop network → **423**
@@ -106,7 +107,7 @@ pin_state (one row: active PIN mode)   pin_unlock_failures   app_config (key/val
 
 | Table | Holds |
 |---|---|
-| `users` | local and SSO accounts: username, name, e-mail, password hash, `is_admin`, `is_active`, `oidc_sub`, `pin_code_hash` |
+| `users` | local and SSO accounts: username, name, e-mail, password hash, `is_admin`, `is_active`, `is_approved`, `oidc_sub`, `pin_code_hash` |
 | `customers` | first and last name, phone, e-mail; reused across repairs |
 | `repairs` | intake date, device (`geraet_art`), category (`repair_type_id` → settings), defect, disclaimer-signed flag (the raw signature is transient), VDE flag (`din_pruef`), `status` / `status_detail`, assignee, repair description, `closed_at`, handover timestamp/user, `qr_token` |
 | `repair_logs` | timeline of a repair: `log_type` `work` (description, duration), `status_change` (`status_from` → `status_to`), `assignee_change` or `handover_change` |
@@ -191,6 +192,7 @@ Vue 3 + TypeScript + Vuetify 4, built by Vite and served by nginx. Code layout:
 | Route | Page | Access |
 |---|---|---|
 | `/login` | login (password and/or SSO) | public |
+| `/register` | local self-registration (pending admin approval) | public; hidden when OIDC is enabled |
 | `/lock` | PIN lock screen with dashboard and keypad | locked session |
 | `/` | overview: next repair, open / in progress / done | login |
 | `/dashboard` | statistics (also shown on the lock screen) | login |
@@ -198,7 +200,7 @@ Vue 3 + TypeScript + Vuetify 4, built by Vite and served by nginx. Code layout:
 | `/create-repair` | intake: customer, device, photo, signature | login |
 | `/edit/:qrToken` | repair page: status, assignee, log, VDE, attachments, label | login |
 | `/customers` | customers | login |
-| `/profile` | own profile and PIN | login |
+| `/profile` | own editable local profile (provider-managed for OIDC) and PIN | login |
 | `/users`, `/settings`, `/styleguide` | user management, settings, living style guide | admin |
 
 The router guard sends unauthenticated users to `/login` and locked sessions to

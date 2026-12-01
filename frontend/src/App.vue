@@ -51,7 +51,7 @@
         <router-view v-slot="{ Component }">
           <component
             :is="Component"
-            v-if="canUseApp || route.name === 'Login' || route.name === 'PinLock'"
+            v-if="canUseApp || route.meta.public || route.name === 'PinLock'"
           />
         </router-view>
       </v-container>

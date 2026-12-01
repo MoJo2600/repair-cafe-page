@@ -133,7 +133,8 @@ def auth_config():
     responses:
             200: {description: Login methods, schema: {$ref: '#/definitions/AuthConfigResponse'}}
     """
-    return json_response(AuthConfigResponse(oidc_enabled=oidc_enabled()))
+    enabled = oidc_enabled()
+    return json_response(AuthConfigResponse(oidc_enabled=enabled, registration_enabled=not enabled))
 
 
 @oidc_bp.route("/auth/oidc/login", methods=["GET"])
@@ -256,10 +257,13 @@ def _upsert_user(claims: dict, settings: OidcSettings) -> Optional[User]:
         )
         db.session.add(user)
 
+    if not user.is_approved:
+        # Self-registered accounts never had a verified e-mail: whoever registered
+        # it must not keep a working password once the real owner signs in via SSO.
+        user.password_hash = _UNUSABLE_PASSWORD
     user.oidc_sub = sub
-    vorname, _, nachname = (claims.get("name") or "").strip().partition(" ")
-    if vorname:
-        user.vorname, user.nachname = vorname, nachname or None
+    user.is_approved = True
+    _sync_names(user, claims)
     if email and email != (user.email or "").lower():
         if not User.query.filter(db.func.lower(User.email) == email, User.id != user.id).first():
             user.email = email
@@ -285,6 +289,24 @@ def _upsert_user(claims: dict, settings: OidcSettings) -> Optional[User]:
 
     db.session.commit()
     return user
+
+
+def _sync_names(user: User, claims: dict) -> None:
+    """Sync provider-managed names without splitting multi-word surnames."""
+    given_name = str(claims.get("given_name") or "").strip()
+    family_name = str(claims.get("family_name") or "").strip()
+    full_name = str(claims.get("name") or "").strip()
+    parsed_names = re.split(r"\s+", full_name, maxsplit=1) if full_name else []
+
+    if given_name:
+        user.vorname = given_name
+    elif parsed_names:
+        user.vorname = parsed_names[0]
+
+    if family_name:
+        user.nachname = family_name
+    elif parsed_names:
+        user.nachname = parsed_names[1] if len(parsed_names) == 2 else None
 
 
 def _unique_username(base: str) -> str:

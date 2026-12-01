@@ -11,6 +11,8 @@ import pytest
 PUBLIC = {
     ("health.healthcheck", "GET"),
     ("auth.api_login", "POST"),
+    ("auth.api_register", "POST"),
+    ("auth.api_pin_session_status", "GET"),
     ("config.get_logo", "GET"),
     ("config.get_celebration_sound", "GET"),
     ("oidc.auth_config", "GET"),

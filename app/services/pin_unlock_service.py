@@ -210,6 +210,7 @@ def unlock_pin_session(code: str) -> User:
             select(User).where(
                 User.pin_code_hash == hash_pin_code(normalized),
                 User.is_active.is_(True),
+                User.is_approved.is_(True),
             )
         ).scalar_one_or_none()
 

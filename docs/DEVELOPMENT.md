@@ -68,7 +68,8 @@ Log in with the seed users:
 | `erika.schmidt` | `test123` | helper |
 
 The seed also creates six customers, six repairs in all statuses, log entries and a
-VDE test.
+VDE test. Seeded development databases explicitly use local PIN mode so the example
+PINs are managed in the application.
 
 ### Script details
 

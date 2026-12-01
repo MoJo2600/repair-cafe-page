@@ -172,7 +172,9 @@ def test_pin_grant_is_isolated_to_the_primary_login_browser(app, helper_user):
     )
     assert response.status_code == 200
     assert first_browser.get("/api/auth/pin-session").status_code == 200
-    assert second_browser.get("/api/auth/pin-session").status_code == 401
+    response = second_browser.get("/api/auth/pin-session")
+    assert response.status_code == 200
+    assert response.get_json()["eligible"] is False
     assert (
         second_browser.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"}).status_code
         == 401
@@ -233,7 +235,9 @@ def test_fifth_wrong_pin_logs_the_browser_out(helper_client, helper_user):
     statuses = [_wrong_pin(helper_client).status_code for _ in range(5)]
     assert statuses == [401] * 5
     assert _grant(helper_client) is None
-    assert helper_client.get("/api/auth/pin-session").status_code == 401
+    response = helper_client.get("/api/auth/pin-session")
+    assert response.status_code == 200
+    assert response.get_json()["eligible"] is False
     assert helper_client.get("/api/auth/me").status_code == 401
     assert PinUnlockFailure.query.count() == 5
 
@@ -336,7 +340,9 @@ def test_full_logout_revokes_pin_session(helper_client):
     response = helper_client.post("/api/auth/logout")
     assert response.status_code == 200
     assert PinUnlockSession.query.filter_by(session_id=session_id).first() is None
-    assert helper_client.get("/api/auth/pin-session").status_code == 401
+    response = helper_client.get("/api/auth/pin-session")
+    assert response.status_code == 200
+    assert response.get_json()["eligible"] is False
 
 
 def test_locked_logout_rejects_cross_site_request(helper_client):
@@ -648,7 +654,7 @@ def test_fresh_state_adopts_pin_mode(app, monkeypatch, requested):
 
 
 @pytest.mark.parametrize("requested", ["", "custom", "OIDC"])
-def test_fresh_state_without_valid_pin_mode_follows_sso(app, monkeypatch, requested):
+def test_fresh_state_without_valid_pin_mode_defaults_to_local(app, monkeypatch, requested):
     PinState.query.delete()
     db.session.commit()
     monkeypatch.setenv("PIN_MODE", requested)
@@ -659,15 +665,15 @@ def test_fresh_state_without_valid_pin_mode_follows_sso(app, monkeypatch, reques
     assert db.session.get(PinState, 1).mode == "local"
 
 
-def test_untracked_legacy_pins_start_in_provider_mode(app, helper_user, monkeypatch):
+def test_untracked_pins_keep_global_local_default(app, helper_user, monkeypatch):
     PinState.query.delete()
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.commit()
-    monkeypatch.setenv("PIN_MODE", "local")
+    monkeypatch.delenv("PIN_MODE", raising=False)
 
     ensure_pin_state()
 
-    assert db.session.get(PinState, 1).mode == "oidc"
+    assert db.session.get(PinState, 1).mode == "local"
     assert helper_user.pin_code_hash == hash_pin_code("123456")
 
 

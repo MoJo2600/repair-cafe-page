@@ -10,6 +10,12 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/register',
+    name: 'Register',
+    component: () => import('../views/RegistrationPage.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/lock',
     name: 'PinLock',
     component: () => import('../views/LockPage.vue'),
@@ -88,12 +94,14 @@ router.beforeEach(async (to) => {
     if (authStore.isLocked) {
       return to.name === 'PinLock' ? true : { name: 'PinLock', query: redirectQuery(to) }
     }
-    if (to.name === 'PinLock' || to.name === 'Login') return redirectTarget(to.query)
+    if (to.name === 'PinLock' || to.name === 'Login' || to.name === 'Register') {
+      return redirectTarget(to.query)
+    }
     if (to.meta.adminOnly && !authStore.isAdmin) return { name: 'Home' }
     return true
   }
 
-  if (to.meta.public && to.name === 'Login') return true
+  if (to.meta.public) return true
   return { name: 'Login', query: redirectQuery(to) }
 })
 

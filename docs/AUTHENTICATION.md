@@ -14,6 +14,12 @@ Variable reference: [CONFIGURATION.md](CONFIGURATION.md#login-oidc--sso).
 Accounts are either **local** (username + password, managed under **Benutzer**) or
 **SSO** (created on first SSO login, linked by the OIDC subject).
 
+Local accounts also have separate `is_approved` and `is_active` states. Approval is
+an administrator decision; active/disabled remains the independent account switch.
+Existing accounts and accounts created or adopted during an SSO login are approved.
+Deactivating an account or revoking its approval ends its existing sessions on the
+next request.
+
 On the first start an admin `admin` with a random password is created (printed to the
 backend log). Reset: [DEPLOYMENT.md](DEPLOYMENT.md#admin-password-reset).
 
@@ -24,6 +30,31 @@ other origins are rejected.
 
 Without OIDC settings everyone logs in with username and password. Failed attempts
 are limited per IP and per username (Einstellungen → Anmeldung).
+
+When OIDC is disabled, `POST /api/auth/register` accepts a unique username, first and
+last name, valid e-mail and a password of at least eight characters. Registration
+creates an **active but unapproved** account, returns `201`, and does not log the
+browser in. Pending users cannot use password login until an administrator sets
+`is_approved` to `true` under user management. There is no e-mail verification step.
+Registration is unavailable while OIDC is enabled.
+
+- A taken username returns `409`. A taken e-mail address returns the same `201` as a
+  new registration but creates nothing, so the form does not reveal which addresses
+  have an account.
+- Every attempt counts against the per-IP / per-e-mail limits of Einstellungen →
+  Anmeldung (separate counter from the login); beyond that the endpoint answers `429`.
+- Administrators can reject a pending registration
+  (`DELETE /api/users/<id>/registration`), which deletes the account. Approved or
+  SSO-linked accounts and accounts that are already referenced can only be deactivated.
+
+`GET /api/auth/config` exposes `oidc_enabled` and
+`registration_enabled = !oidc_enabled` to the login UI.
+
+Authenticated local users can update their username, first name, last name and e-mail
+through `PUT /api/auth/me`; this endpoint cannot change role, approval, active state
+or password. Usernames are immutable while OIDC is enabled. Name and e-mail of
+OIDC-linked users are provider-managed and can be changed neither by the users
+themselves nor by administrators.
 
 ## SSO (OIDC)
 
@@ -45,6 +76,14 @@ While SSO is active, password login is only available to **local admins** as a
 break-glass option, so a broken SSO configuration can always be fixed. SSO can only
 be switched on when issuer, client ID, secret and `PUBLIC_URL` are set. Accounts
 created by SSO have no password: if SSO is switched off, they cannot log in.
+All SSO-created or adopted accounts are approved. When SSO adopts a still unapproved
+self-registration, its password is removed, since whoever registered it never proved
+to own the e-mail address. On every SSO login the provider's
+standard `given_name` and `family_name` claims take precedence. If they are not
+present, `name` is split at its first whitespace; the entire remainder is retained
+as the surname. If all name claims are absent, stored names are preserved.
+`preferred_username` is used only when a new account is created and is not
+synchronized later.
 
 On the first start the settings are taken once from `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
 `OIDC_CLIENT_SECRET` (SSO is switched on when all three are set), `OIDC_SCOPES` and
@@ -70,6 +109,9 @@ on the settings page. Set an optional mapping to empty to disable it.
 If the admin or PIN claim is **missing** from the token (usually because its scope is
 not in the scopes), the stored admin flag and PIN are kept and a warning is logged.
 A PIN claim that is present but empty or invalid removes the stored PIN.
+
+User list responses for non-admins contain only active, approved accounts, so pending
+registrations are visible only to administrators until approval.
 
 Switching to a different issuer for an existing database needs a deliberate account
 migration: subjects are not re-linked across issuers.
@@ -117,10 +159,11 @@ generate new PINs; provider PINs return at the next SSO login. Switching to the
 provider requires SSO to be configured.
 
 On the very first start the mode is taken from `PIN_MODE` (`local` or `oidc`) if set.
-Without it, a database that already holds PINs starts in `oidc` (they came from the
-provider before modes existed); otherwise the mode is `oidc` when SSO is configured,
-else `local`. After that `PIN_MODE` is ignored (with a warning in the log if it
-differs), and `PIN_MODE_RESET_ACK` is no longer used.
+Without it, every fresh installation defaults to `local`, including when SSO is
+configured or existing PIN hashes are present. Choose `oidc` explicitly in the
+environment for the first start or switch modes in the settings page. After that
+`PIN_MODE` is ignored (with a warning in the log if it differs), and
+`PIN_MODE_RESET_ACK` is no longer used.
 
 ## PIN lock and unlock
 

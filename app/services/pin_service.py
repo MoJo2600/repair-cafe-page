@@ -82,16 +82,7 @@ def ensure_pin_state() -> None:
         db.session.rollback()
         return
 
-    # PINs from before the mode existed came from the identity provider
-    legacy = User.query.filter(User.pin_code_hash.is_not(None)).first() is not None
-    if legacy:
-        mode = "oidc"
-    elif requested:
-        mode = requested
-    else:
-        from app.auth.oidc import oidc_enabled
-
-        mode = "oidc" if oidc_enabled() else "local"
+    mode = requested or "local"
     try:
         with db.session.begin_nested():
             db.session.add(PinState(id=1, mode=mode))

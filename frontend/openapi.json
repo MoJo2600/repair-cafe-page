@@ -84,10 +84,14 @@
       "properties": {
         "oidc_enabled": {
           "type": "boolean"
+        },
+        "registration_enabled": {
+          "type": "boolean"
         }
       },
       "required": [
-        "oidc_enabled"
+        "oidc_enabled",
+        "registration_enabled"
       ],
       "type": "object"
     },
@@ -1145,6 +1149,39 @@
       ],
       "type": "object"
     },
+    "ProfileUpdate": {
+      "properties": {
+        "email": {
+          "default": null,
+          "format": "email",
+          "maxLength": 100,
+          "type": "string",
+          "x-nullable": true
+        },
+        "nachname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "username": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "vorname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "PruefgeraetResponse": {
       "properties": {
         "id": {
@@ -1165,6 +1202,62 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "RegistrationRequest": {
+      "properties": {
+        "email": {
+          "format": "email",
+          "maxLength": 100,
+          "type": "string"
+        },
+        "nachname": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "password": {
+          "minLength": 8,
+          "type": "string"
+        },
+        "username": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "vorname": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "username",
+        "vorname",
+        "nachname",
+        "email",
+        "password"
+      ],
+      "type": "object"
+    },
+    "RegistrationResponse": {
+      "properties": {
+        "message": {
+          "type": "string"
+        },
+        "pending_approval": {
+          "default": true,
+          "type": "boolean"
+        },
+        "reply": {
+          "description": "Response status (done, error)",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reply",
+        "message"
       ],
       "type": "object"
     },
@@ -2512,6 +2605,10 @@
           "default": false,
           "type": "boolean"
         },
+        "is_approved": {
+          "default": true,
+          "type": "boolean"
+        },
         "nachname": {
           "maxLength": 100,
           "minLength": 1,
@@ -2582,6 +2679,12 @@
         "is_admin": {
           "type": "boolean"
         },
+        "is_approved": {
+          "type": "boolean"
+        },
+        "is_oidc": {
+          "type": "boolean"
+        },
         "nachname": {
           "default": null,
           "type": "string",
@@ -2602,6 +2705,8 @@
         "email",
         "is_admin",
         "is_active",
+        "is_approved",
+        "is_oidc",
         "created_at"
       ],
       "type": "object"
@@ -2649,6 +2754,11 @@
           "x-nullable": true
         },
         "is_admin": {
+          "default": null,
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "is_approved": {
           "default": null,
           "type": "boolean",
           "x-nullable": true
@@ -3156,6 +3266,43 @@
         "tags": [
           "Auth"
         ]
+      },
+      "put": {
+        "operationId": "updateMe",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProfileUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated current user profile",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid profile data"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Field is managed by OIDC"
+          },
+          "409": {
+            "description": "Username or email is already in use"
+          }
+        },
+        "summary": "Update the authenticated user's editable profile fields.",
+        "tags": [
+          "Auth"
+        ]
       }
     },
     "/api/auth/me/pin": {
@@ -3266,19 +3413,17 @@
     },
     "/api/auth/pin-session": {
       "get": {
+        "description": "<br/>Public, so the SPA can check its session without a 401: without a primary<br/>login the answer is simply ``eligible: false``.<br/>",
         "operationId": "pinSessionStatus",
         "responses": {
           "200": {
-            "description": "PIN session state",
+            "description": "PIN session state (eligible=false without a primary login)",
             "schema": {
               "$ref": "#/definitions/PinSessionStatusResponse"
             }
-          },
-          "401": {
-            "description": "Primary login required"
           }
         },
-        "summary": "Return whether the current authenticated browser session is unlocked.",
+        "summary": "Return whether the current browser session is logged in and unlocked.",
         "tags": [
           "Auth"
         ]
@@ -3420,6 +3565,45 @@
           }
         },
         "summary": "Switch to the active helper who owns the submitted PIN.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "operationId": "register",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/RegistrationRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Registration received and awaiting approval",
+            "schema": {
+              "$ref": "#/definitions/RegistrationResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid registration data"
+          },
+          "403": {
+            "description": "Local registration is disabled while OIDC is enabled"
+          },
+          "409": {
+            "description": "Username is already in use (an existing e-mail is not revealed)"
+          },
+          "429": {
+            "description": "Too many registration attempts"
+          }
+        },
+        "summary": "Register a local account that must be approved by an administrator.",
         "tags": [
           "Auth"
         ]
@@ -5714,6 +5898,41 @@
           }
         },
         "summary": "Update an existing user.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/registration": {
+      "delete": {
+        "operationId": "rejectRegistration",
+        "parameters": [
+          {
+            "description": "User ID",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Registration rejected, account deleted",
+            "schema": {
+              "$ref": "#/definitions/APIResponse"
+            }
+          },
+          "403": {
+            "description": "Admin only"
+          },
+          "404": {
+            "description": "User not found"
+          },
+          "409": {
+            "description": "Account is approved, linked to SSO or already referenced"
+          }
+        },
+        "summary": "Reject a pending self-registration and delete the account permanently.",
         "tags": [
           "Users"
         ]

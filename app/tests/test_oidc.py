@@ -73,11 +73,17 @@ def _sso_login(client, sso, **overrides):
 
 
 def test_auth_config_reports_sso(client, sso):
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": True}
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": True,
+        "registration_enabled": False,
+    }
 
 
 def test_auth_config_without_sso(client):
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": False}
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": False,
+        "registration_enabled": True,
+    }
 
 
 def test_login_redirects_with_prompt_login(client, sso):
@@ -116,6 +122,8 @@ def test_empty_claim_names_disable_admin_and_pin_mapping(app, client, sso):
     _sso_login(client, sso, repaircafe_admin=True)
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.is_admin is False
+    assert user.is_approved is True
+    assert user.is_oidc is True
     assert user.pin_code_hash is None
 
 
@@ -182,11 +190,69 @@ def test_failed_token_exchange(client, sso):
 
 
 def test_existing_local_repairer_is_adopted_by_email(client, sso):
-    db.session.add(User(username="anna_alt", email="anna@example.org", password_hash="x"))
+    db.session.add(
+        User(
+            username="anna_alt",
+            email="anna@example.org",
+            password_hash="x",
+            is_approved=False,
+        )
+    )
     db.session.commit()
     _sso_login(client, sso)
     anna = User.query.filter_by(email="anna@example.org").all()
     assert [(u.username, u.oidc_sub) for u in anna] == [("anna_alt", "hashed-sub-1")]
+    assert anna[0].is_approved is True
+    # Nobody verified the e-mail of the self-registration: its password must die.
+    assert anna[0].password_hash == "!"
+
+
+def test_adopting_an_approved_local_account_keeps_its_password(client, sso):
+    db.session.add(User(username="anna_alt", email="anna@example.org", password_hash="x"))
+    db.session.commit()
+    _sso_login(client, sso)
+    assert User.query.filter_by(username="anna_alt").one().password_hash == "x"
+
+
+def test_callback_prefers_standard_name_claims_and_keeps_surname(client, sso):
+    _sso_login(
+        client,
+        sso,
+        given_name="Anna Maria",
+        family_name="von Musterhausen",
+        name="Falscher Name",
+    )
+    user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
+    assert (user.vorname, user.nachname) == ("Anna Maria", "von Musterhausen")
+
+
+def test_callback_parses_name_at_first_space(client, sso):
+    _sso_login(client, sso, name="Anna Maria von Musterhausen")
+    user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
+    assert (user.vorname, user.nachname) == ("Anna", "Maria von Musterhausen")
+
+
+def test_callback_preserves_names_when_name_claims_are_absent(client, sso):
+    sso.claims = _claims()
+    del sso.claims["name"]
+    client.get("/api/auth/oidc/callback")
+    user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
+    user.vorname, user.nachname = "Gespeichert", "Nachname"
+    db.session.commit()
+    client.post("/api/auth/logout")
+
+    sso.claims = _claims()
+    del sso.claims["name"]
+    client.get("/api/auth/oidc/callback")
+    assert (user.vorname, user.nachname) == ("Gespeichert", "Nachname")
+
+
+def test_callback_does_not_resync_username(client, sso):
+    _sso_login(client, sso, preferred_username="anna")
+    user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
+    client.post("/api/auth/logout")
+    _sso_login(client, sso, preferred_username="anna_neu")
+    assert user.username == "anna"
 
 
 def test_local_admin_is_never_adopted(client, sso):
@@ -316,7 +382,10 @@ def test_password_login_unrestricted_without_sso(client):
 def test_sso_can_be_switched_off_at_runtime(client, sso):
     _oidc_settings(enabled=False)
 
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": False}
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": False,
+        "registration_enabled": True,
+    }
     assert client.get("/api/auth/oidc/login").status_code == 404
 
 

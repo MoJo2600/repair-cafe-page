@@ -77,9 +77,13 @@ import {
   PrintBlankDocumentTemplateParams,
   PrintRepairLabelParams,
   PrintRepairLabelPayload,
+  ProfileUpdate,
   PruefgeraetResponse,
   PublishDocumentTemplateVersionParams,
   RecordRepairHandoverParams,
+  RegistrationRequest,
+  RegistrationResponse,
+  RejectRegistrationParams,
   RenderDocumentTemplateParams,
   RepairAttachmentListResponse,
   RepairCancellationCreate,
@@ -200,6 +204,23 @@ export class Api<
    * No description
    *
    * @tags Auth
+   * @name UpdateMe
+   * @summary Update the authenticated user's editable profile fields.
+   * @request PUT:/api/auth/me
+   */
+  updateMe = (body: ProfileUpdate, params: RequestParams = {}) =>
+    this.request<AuthResponse, void>({
+      path: `/api/auth/me`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
    * @name PinStatus
    * @summary Return the current user's PIN status, never the PIN itself.
    * @request GET:/api/auth/me/pin
@@ -258,15 +279,15 @@ export class Api<
       ...params,
     });
   /**
-   * No description
+   * @description <br/>Public, so the SPA can check its session without a 401: without a primary<br/>login the answer is simply ``eligible: false``.<br/>
    *
    * @tags Auth
    * @name PinSessionStatus
-   * @summary Return whether the current authenticated browser session is unlocked.
+   * @summary Return whether the current browser session is logged in and unlocked.
    * @request GET:/api/auth/pin-session
    */
   pinSessionStatus = (params: RequestParams = {}) =>
-    this.request<PinSessionStatusResponse, void>({
+    this.request<PinSessionStatusResponse, any>({
       path: `/api/auth/pin-session`,
       method: "GET",
       format: "json",
@@ -345,6 +366,23 @@ export class Api<
   unlockPinSession = (body: PinUnlockRequest, params: RequestParams = {}) =>
     this.request<AuthResponse, void>({
       path: `/api/auth/pin-session/unlock`,
+      method: "POST",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name Register
+   * @summary Register a local account that must be approved by an administrator.
+   * @request POST:/api/auth/register
+   */
+  register = (body: RegistrationRequest, params: RequestParams = {}) =>
+    this.request<RegistrationResponse, void>({
+      path: `/api/auth/register`,
       method: "POST",
       body: body,
       type: ContentType.Json,
@@ -1691,6 +1729,24 @@ export class Api<
       method: "PUT",
       body: body,
       type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Users
+   * @name RejectRegistration
+   * @summary Reject a pending self-registration and delete the account permanently.
+   * @request DELETE:/api/users/{user_id}/registration
+   */
+  rejectRegistration = (
+    { userId }: RejectRegistrationParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<APIResponse, void>({
+      path: `/api/users/${userId}/registration`,
+      method: "DELETE",
       format: "json",
       ...params,
     });

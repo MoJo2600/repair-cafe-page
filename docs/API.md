@@ -37,13 +37,15 @@ message meant for the UI.
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/auth/config` | public | login options (password, SSO) |
+| POST | `/api/auth/register` | public | local account registration (when SSO is disabled) |
 | POST | `/api/auth/login` | public | password login |
 | GET | `/api/auth/oidc/login` | public | start SSO (redirect) |
 | GET | `/api/auth/oidc/callback` | public | SSO callback |
 | GET | `/api/auth/me` | login | current user |
+| PUT | `/api/auth/me` | login | update the current user's editable profile fields |
 | POST | `/api/auth/logout` | login | log out |
 | GET / POST | `/api/auth/me/pin` | login | PIN status / generate or replace PIN (local mode) |
-| GET | `/api/auth/pin-session` | session | lock state of this browser session |
+| GET | `/api/auth/pin-session` | public | browser session status; `eligible=false` when logged out |
 | POST | `/api/auth/pin-session/lock` | session | lock |
 | POST | `/api/auth/pin-session/unlock` | session | switch to the helper with this PIN |
 | POST | `/api/auth/pin-session/activity` | session | activity heartbeat (idle lock) |
@@ -51,6 +53,18 @@ message meant for the UI.
 | GET | `/api/auth/pin-session/dashboard` | session | dashboard figures for the lock screen |
 
 *session* = needs a primary login, also works while locked.
+
+`GET /api/auth/config` returns both `oidc_enabled` and `registration_enabled`; the
+registration flag is exactly the inverse of the OIDC-enabled flag. Successful local
+registration returns `201` and creates an active account with `pending_approval=true`
+that is not logged in. Administrators approve it through
+`PUT /api/users/<id>` with `is_approved: true` or reject it through
+`DELETE /api/users/<id>/registration`. A taken e-mail address also gets `201` (nothing
+is created); too many attempts get `429`.
+
+`PUT /api/auth/me` accepts only `username`, `vorname`, `nachname` and `email`.
+OIDC-linked profiles are provider-managed. While OIDC is enabled, usernames are
+immutable for every account.
 
 ### Repairs
 
@@ -105,8 +119,9 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET | `/api/customers/search?q=` | login | search by name, phone, e-mail |
 | GET / PUT | `/api/customers/<id>` | login | read / update |
 | DELETE | `/api/customers/<id>` | admin | delete (repairs keep, unlinked) |
-| GET | `/api/users`, `/api/users/<id>` | login | list / read |
+| GET | `/api/users`, `/api/users/<id>` | login | list / read; non-admins only see active, approved accounts |
 | POST, PUT, DELETE | `/api/users`, `/api/users/<id>` | admin | create / update / deactivate |
+| DELETE | `/api/users/<id>/registration` | admin | reject a pending self-registration (deletes it) |
 
 ### Settings and configuration
 

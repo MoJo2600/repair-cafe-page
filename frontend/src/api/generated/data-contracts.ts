@@ -72,6 +72,7 @@ export interface AppConfigUpdate {
 
 export interface AuthConfigResponse {
   oidc_enabled: boolean;
+  registration_enabled: boolean;
 }
 
 export interface AuthResponse {
@@ -634,6 +635,33 @@ export interface PinUnlockRequest {
   pin_code: string;
 }
 
+export interface ProfileUpdate {
+  /**
+   * @format email
+   * @maxLength 100
+   * @default null
+   */
+  email?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  nachname?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  username?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  vorname?: string | null;
+}
+
 export interface PruefgeraetResponse {
   /** Setting ID */
   id: number;
@@ -644,6 +672,39 @@ export interface PruefgeraetResponse {
    * @default null
    */
   serial_number?: string | null;
+}
+
+export interface RegistrationRequest {
+  /**
+   * @format email
+   * @maxLength 100
+   */
+  email: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  nachname: string;
+  /** @minLength 8 */
+  password: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  username: string;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  vorname: string;
+}
+
+export interface RegistrationResponse {
+  message: string;
+  /** @default true */
+  pending_approval?: boolean;
+  /** Response status (done, error) */
+  reply: string;
 }
 
 export interface RepairAttachmentListResponse {
@@ -1503,6 +1564,8 @@ export interface UserCreate {
   is_active?: boolean;
   /** @default false */
   is_admin?: boolean;
+  /** @default true */
+  is_approved?: boolean;
   /**
    * @minLength 1
    * @maxLength 100
@@ -1536,6 +1599,8 @@ export interface UserResponse {
   id: number;
   is_active: boolean;
   is_admin: boolean;
+  is_approved: boolean;
+  is_oidc: boolean;
   /** @default null */
   nachname?: string | null;
   username: string;
@@ -1570,6 +1635,8 @@ export interface UserUpdate {
   is_active?: boolean | null;
   /** @default null */
   is_admin?: boolean | null;
+  /** @default null */
+  is_approved?: boolean | null;
   /**
    * @minLength 1
    * @maxLength 100
@@ -2099,6 +2166,11 @@ export interface GetUserParams {
 }
 
 export interface UpdateUserParams {
+  /** User ID */
+  userId: number;
+}
+
+export interface RejectRegistrationParams {
   /** User ID */
   userId: number;
 }

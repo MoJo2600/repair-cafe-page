@@ -126,6 +126,7 @@ def create_app(config_name=None):
     register_blueprints(app)
     register_auth_guard(app)
     app.extensions["login_rate_limiter"] = LoginRateLimiter()
+    app.extensions["registration_rate_limiter"] = LoginRateLimiter()
 
     # Register error handlers
     register_error_handlers(app)

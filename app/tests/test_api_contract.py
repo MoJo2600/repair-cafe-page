@@ -22,6 +22,7 @@ from app.schemas import (
     PinSessionStatusResponse,
     PinStatusResponse,
     PruefgeraetResponse,
+    RegistrationResponse,
     RepairAttachmentListResponse,
     RepairListResponse,
     RepairLogCreateResponse,
@@ -227,8 +228,9 @@ def test_settings_and_config_endpoints_match_spec(client, app):
 
 def test_auth_endpoints_match_spec(client, helper_user):
     _validate(AuthConfigResponse, client.get("/api/auth/config"))
-    # Before login /api/auth/pin-session answers 401 (the app treats that as "logged out")
-    assert client.get("/api/auth/pin-session").status_code == 401
+    # Anonymous session checks are status responses rather than expected HTTP errors.
+    anonymous = _validate(PinSessionStatusResponse, client.get("/api/auth/pin-session"))
+    assert anonymous.eligible is False
 
     _validate(
         AuthResponse,
@@ -240,3 +242,35 @@ def test_auth_endpoints_match_spec(client, helper_user):
     _validate(PinSessionActionResponse, client.post("/api/auth/pin-session/activity"))
     _validate(PinDashboardSummaryResponse, client.get("/api/auth/pin-session/dashboard"))
     _validate(APIResponse, client.post("/api/auth/logout"))
+
+
+def test_registration_and_profile_match_spec(client, helper_user):
+    registered = _validate(
+        RegistrationResponse,
+        client.post(
+            "/api/auth/register",
+            json={
+                "username": " neu ",
+                "vorname": " Neue ",
+                "nachname": " Helferin ",
+                "email": " NEU@EXAMPLE.ORG ",
+                "password": "geheim123",
+            },
+        ),
+        status=201,
+    )
+    assert registered.pending_approval is True
+
+    login_as(client, "helfer")
+    _validate(
+        AuthResponse,
+        client.put(
+            "/api/auth/me",
+            json={
+                "username": "helfer-neu",
+                "vorname": "Helfer",
+                "nachname": "Neu",
+                "email": "helfer-neu@example.org",
+            },
+        ),
+    )

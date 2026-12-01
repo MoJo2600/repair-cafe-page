@@ -92,6 +92,7 @@ class UserCreate(BaseModel):
     password: str = Field(..., min_length=8)
     is_admin: bool = False
     is_active: bool = True
+    is_approved: bool = True
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -106,6 +107,7 @@ class UserUpdate(BaseModel):
     password: Optional[str] = Field(None, min_length=8)
     is_admin: Optional[bool] = None
     is_active: Optional[bool] = None
+    is_approved: Optional[bool] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -120,6 +122,8 @@ class UserResponse(BaseModel):
     email: str
     is_admin: bool
     is_active: bool
+    is_approved: bool
+    is_oidc: bool
     created_at: UtcDatetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -134,8 +138,60 @@ class LoginRequest(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class RegistrationRequest(BaseModel):
+    """Public local-account registration request."""
+
+    username: str = Field(..., min_length=1, max_length=100)
+    vorname: str = Field(..., min_length=1, max_length=100)
+    nachname: str = Field(..., min_length=1, max_length=100)
+    email: EmailStr = Field(..., max_length=100)
+    password: str = Field(..., min_length=8)
+
+    @field_validator("username", "vorname", "nachname", mode="before")
+    @classmethod
+    def strip_name_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class RegistrationResponse(BaseModel):
+    """Response after registering an account awaiting approval."""
+
+    reply: str = Field(..., description="Response status (done, error)")
+    message: str
+    pending_approval: bool = True
+
+
+class ProfileUpdate(BaseModel):
+    """Authenticated self-service profile changes."""
+
+    username: Optional[str] = Field(None, min_length=1, max_length=100)
+    vorname: Optional[str] = Field(None, min_length=1, max_length=100)
+    nachname: Optional[str] = Field(None, min_length=1, max_length=100)
+    email: Optional[EmailStr] = Field(None, max_length=100)
+
+    @field_validator("username", "vorname", "nachname", mode="before")
+    @classmethod
+    def strip_name_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value):
+        return value.strip().lower() if isinstance(value, str) else value
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class AuthConfigResponse(BaseModel):
     oidc_enabled: bool
+    registration_enabled: bool
 
 
 class PinStatusResponse(BaseModel):

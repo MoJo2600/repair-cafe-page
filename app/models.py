@@ -26,6 +26,9 @@ class User(flask_login.UserMixin, db.Model):
     password_hash: Mapped[str] = mapped_column(db.String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=True)
+    is_approved: Mapped[bool] = mapped_column(
+        db.Boolean, nullable=False, default=True, server_default=db.true()
+    )
     # OIDC subject; set for SSO accounts, NULL for local accounts
     oidc_sub: Mapped[Optional[str]] = mapped_column(db.String(255), unique=True)
     pin_code_hash: Mapped[Optional[str]] = mapped_column(db.String(64), unique=True)
@@ -35,6 +38,11 @@ class User(flask_login.UserMixin, db.Model):
 
     def __repr__(self):
         return f"<User {self.id}: {self.vorname} {self.nachname}>"
+
+    @property
+    def is_oidc(self) -> bool:
+        """Whether this account is linked to an OpenID Connect identity."""
+        return self.oidc_sub is not None
 
 
 class PinState(db.Model):
