@@ -491,3 +491,18 @@ def test_provider_check_reports_unreachable_provider(admin_client, monkeypatch):
         "ok": False,
         "message": "Anbieter nicht erreichbar: https://x.example/.well-known/openid-configuration",
     }
+
+
+def test_login_outside_the_workshop_ranges_skips_prompt(client, sso):
+    from app.schemas import WorkshopNetworkSettingsUpdate
+
+    runtime_settings.save(
+        runtime_settings.WORKSHOP_NETWORK,
+        WorkshopNetworkSettingsUpdate(workshop_networks="192.168.178.0/24"),
+    )
+    db.session.commit()
+
+    client.get("/api/auth/oidc/login", environ_base={"REMOTE_ADDR": "203.0.113.5"})
+    assert "prompt" not in sso.last_authorize_kwargs
+    client.get("/api/auth/oidc/login", environ_base={"REMOTE_ADDR": "192.168.178.20"})
+    assert sso.last_authorize_kwargs["prompt"] == "login"

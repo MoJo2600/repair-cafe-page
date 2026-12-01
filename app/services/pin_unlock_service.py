@@ -4,7 +4,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import flask_login
-from flask import current_app, request, session
+from flask import current_app, session
 from sqlalchemy import func, select
 
 from app.extensions import db
@@ -16,6 +16,7 @@ from app.services.pin_service import (
     normalize_pin,
     require_pin_mode,
 )
+from app.services.workshop_network import is_workshop_request
 
 SESSION_KEY = "pin_unlock_session_id"
 # Short pause after every few wrong PINs; the hard limit is the setting
@@ -23,10 +24,6 @@ SESSION_KEY = "pin_unlock_session_id"
 COOLDOWN_EVERY = 3
 COOLDOWN = timedelta(seconds=60)
 FAILURE_RETENTION = timedelta(hours=24)
-
-# Headers the Cloudflare edge sets on every request through the tunnel. A client
-# cannot remove them; adding them on the LAN only disables PIN unlock for itself.
-_CLOUDFLARE_HEADERS = ("Cf-Ray", "Cf-Connecting-Ip", "Cf-Access-Jwt-Assertion")
 
 
 class PinSessionRevoked(PinError):
@@ -40,13 +37,9 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def request_via_cloudflare() -> bool:
-    return any(request.headers.get(name) for name in _CLOUDFLARE_HEADERS)
-
-
 def pin_unlock_available() -> bool:
     """PIN locking/switching is only offered inside the workshop network."""
-    return not request_via_cloudflare()
+    return is_workshop_request()
 
 
 def arm_pin_unlock_session(user_id: int) -> None:

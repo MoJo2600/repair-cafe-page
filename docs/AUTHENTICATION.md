@@ -50,10 +50,10 @@ On the first start the settings are taken once from `OIDC_ISSUER`, `OIDC_CLIENT_
 `OIDC_CLIENT_SECRET` (SSO is switched on when all three are set), `OIDC_SCOPES` and
 the claim variables below; afterwards these variables are ignored.
 
-Login requests fresh authentication (`prompt=login`), so on a shared PC the next person
-cannot reuse the previous person's provider session. Requests that already passed
-Cloudflare Access (header `Cf-Access-Jwt-Assertion`) skip this and reuse the provider
-session, so there is only one login from outside.
+Inside the [workshop network](#workshop-network) login requests fresh authentication
+(`prompt=login`), so on a shared PC the next person cannot reuse the previous person's
+provider session. From outside (personal devices, Cloudflare Access that just logged in
+at the provider) the provider session is reused, so there is only one login.
 
 ### Claims
 
@@ -131,10 +131,27 @@ any active helper's PIN switches the session to that helper; the primary login s
 Auto-lock can be switched off per browser session, e.g. on a personal device.
 
 Because the PIN may also be a member's door code, lock and unlock are only offered
-**inside the workshop network**. Requests that come through Cloudflare (headers
-`Cf-Ray`, `Cf-Connecting-Ip` or `Cf-Access-Jwt-Assertion`) get no lock button, no idle
-lock and no PIN unlock. A session that was locked in the workshop and is then opened
-from outside must log in again.
+**inside the [workshop network](#workshop-network)**. Requests from outside get no lock
+button, no idle lock and no PIN unlock. A session that was locked in the workshop and
+is then opened from outside must log in again.
+
+### Workshop network
+
+Set under **Einstellungen → Anmeldung → Werkstattnetz**; the card shows your own IP
+and whether it counts as workshop. A request is outside the workshop when
+
+- **Zugriffe über Cloudflare gelten als extern** is on (default) and it carries a
+  header the Cloudflare edge sets (`Cf-Ray`, `Cf-Connecting-Ip`,
+  `Cf-Access-Jwt-Assertion`). A client cannot remove these; adding them on the LAN only
+  disables PIN unlock for itself. Without Cloudflare the switch has no effect.
+- **IP-Bereiche** are set (CIDR, e.g. `192.168.178.0/24`) and its client IP is in none
+  of them. Empty means every address counts as workshop.
+
+The client IP is the address the frontend nginx reports: the `X-Real-IP` set by a
+reverse proxy in a private network in front of it (Nginx Proxy Manager sets the real
+visitor, also `CF-Connecting-IP` behind a Cloudflare tunnel), otherwise the direct
+peer. If a proxy in front does not forward the real IP, every request seems to come
+from the proxy; check the shown IP before relying on the ranges.
 
 Wrong PINs are limited (defaults; adjustable under Einstellungen → Anmeldung):
 

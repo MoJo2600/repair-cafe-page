@@ -2442,6 +2442,61 @@
       },
       "type": "object"
     },
+    "UploadSettings": {
+      "properties": {
+        "attachment_max_mb": {
+          "default": 20,
+          "description": "Largest single repair attachment (photo, video, PDF)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "celebration_sound_max_mb": {
+          "default": 2,
+          "description": "Largest celebration sound (MP3)",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "request_max_mb": {
+          "default": 25,
+          "description": "Largest upload request (all files of one upload)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "UploadSettingsUpdate": {
+      "properties": {
+        "attachment_max_mb": {
+          "default": null,
+          "description": "Largest single repair attachment (photo, video, PDF)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "celebration_sound_max_mb": {
+          "default": null,
+          "description": "Largest celebration sound (MP3)",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        },
+        "request_max_mb": {
+          "default": null,
+          "description": "Largest upload request (all files of one upload)",
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "UserCreate": {
       "properties": {
         "email": {
@@ -2956,6 +3011,52 @@
         "reply",
         "data"
       ],
+      "type": "object"
+    },
+    "WorkshopNetworkResponse": {
+      "properties": {
+        "cloudflare_is_external": {
+          "default": true,
+          "description": "Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+          "type": "boolean"
+        },
+        "current_ip": {
+          "description": "Client IP of this request as the backend sees it",
+          "type": "string"
+        },
+        "current_is_workshop": {
+          "description": "Whether this request counts as coming from the workshop",
+          "type": "boolean"
+        },
+        "workshop_networks": {
+          "default": "",
+          "description": "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop",
+          "maxLength": 2000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "current_ip",
+        "current_is_workshop"
+      ],
+      "type": "object"
+    },
+    "WorkshopNetworkSettingsUpdate": {
+      "properties": {
+        "cloudflare_is_external": {
+          "default": null,
+          "description": "Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "workshop_networks": {
+          "default": null,
+          "description": "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop",
+          "maxLength": 2000,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
       "type": "object"
     }
   },
@@ -3749,6 +3850,96 @@
           }
         },
         "summary": "Update the limits for wrong PINs and failed password logins (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/uploads": {
+      "get": {
+        "operationId": "getUploadSettings",
+        "responses": {
+          "200": {
+            "description": "Current upload limits",
+            "schema": {
+              "$ref": "#/definitions/UploadSettings"
+            }
+          }
+        },
+        "summary": "Get the upload size limits (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateUploadSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UploadSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated upload limits",
+            "schema": {
+              "$ref": "#/definitions/UploadSettings"
+            }
+          },
+          "400": {
+            "description": "Invalid value"
+          }
+        },
+        "summary": "Update the upload size limits (admin only); omitted fields stay unchanged.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/workshop-network": {
+      "get": {
+        "operationId": "getWorkshopNetworkSettings",
+        "responses": {
+          "200": {
+            "description": "Current settings and the classification of this request",
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkResponse"
+            }
+          }
+        },
+        "summary": "Get how requests from the workshop network are recognized (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updateWorkshopNetworkSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated settings and the classification of this request",
+            "schema": {
+              "$ref": "#/definitions/WorkshopNetworkResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid IP range"
+          }
+        },
+        "summary": "Update how requests from the workshop network are recognized (admin only).",
         "tags": [
           "Configuration"
         ]

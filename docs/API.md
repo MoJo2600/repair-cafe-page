@@ -118,7 +118,12 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET | `/api/config/dropdowns`, `/api/config/pruefgeraete` | login | dropdown data, test devices |
 | GET / PUT | `/api/config/app-config` | login / admin | organisation name, website, handover switch; `public_url` (read-only, from `PUBLIC_URL`) |
 | GET / PUT | `/api/config/label-printer` | admin | label printer: enabled, CUPS queue, print server |
+| GET / PUT | `/api/config/uploads` | admin | upload size limits |
+| GET / PUT | `/api/config/workshop-network` | admin | workshop network rules, plus how the caller's IP is classified |
 | GET / PUT | `/api/config/security` | admin | limits for wrong PINs / failed password logins, PIN auto-lock time |
+| GET / PUT | `/api/config/oidc` | admin | SSO settings (client secret write-only) |
+| POST | `/api/config/oidc/test` | admin | fetch an issuer's discovery document |
+| GET / PUT | `/api/config/pin-mode` | admin | PIN mode; a switch deletes all PINs and must be confirmed |
 | GET | `/api/config/features` | login | feature flags (e.g. label printer enabled) |
 | GET / POST | `/api/config/logo` | public / admin | logo |
 | GET / POST / DELETE | `/api/config/celebration-sound` | public / admin | success sound (MP3) |

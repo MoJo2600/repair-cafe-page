@@ -116,6 +116,8 @@ import {
   UploadRepairAttachmentsPayload,
   UploadRepairDisclaimerParams,
   UploadRepairDisclaimerPayload,
+  UploadSettings,
+  UploadSettingsUpdate,
   UserCreate,
   UserListResponse,
   UserSingleResponse,
@@ -124,6 +126,8 @@ import {
   VdeTestCreateResponse,
   VdeTestListResponse,
   VdeTestSingleResponse,
+  WorkshopNetworkResponse,
+  WorkshopNetworkSettingsUpdate,
 } from "./data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
 
@@ -649,6 +653,76 @@ export class Api<
   ) =>
     this.request<SecuritySettings, void>({
       path: `/api/config/security`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetUploadSettings
+   * @summary Get the upload size limits (admin only).
+   * @request GET:/api/config/uploads
+   */
+  getUploadSettings = (params: RequestParams = {}) =>
+    this.request<UploadSettings, any>({
+      path: `/api/config/uploads`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateUploadSettings
+   * @summary Update the upload size limits (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/uploads
+   */
+  updateUploadSettings = (
+    body: UploadSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<UploadSettings, void>({
+      path: `/api/config/uploads`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetWorkshopNetworkSettings
+   * @summary Get how requests from the workshop network are recognized (admin only).
+   * @request GET:/api/config/workshop-network
+   */
+  getWorkshopNetworkSettings = (params: RequestParams = {}) =>
+    this.request<WorkshopNetworkResponse, any>({
+      path: `/api/config/workshop-network`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdateWorkshopNetworkSettings
+   * @summary Update how requests from the workshop network are recognized (admin only).
+   * @request PUT:/api/config/workshop-network
+   */
+  updateWorkshopNetworkSettings = (
+    body: WorkshopNetworkSettingsUpdate,
+    params: RequestParams = {},
+  ) =>
+    this.request<WorkshopNetworkResponse, void>({
+      path: `/api/config/workshop-network`,
       method: "PUT",
       body: body,
       type: ContentType.Json,

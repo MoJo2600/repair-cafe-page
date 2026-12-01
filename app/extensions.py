@@ -111,6 +111,8 @@ def init_swagger(app):
         SettingResponse,
         SettingSingleResponse,
         SettingUpdate,
+        UploadSettings,
+        UploadSettingsUpdate,
         UserCreate,
         UserListResponse,
         UserResponse,
@@ -121,6 +123,8 @@ def init_swagger(app):
         VdeTestListResponse,
         VdeTestResponse,
         VdeTestSingleResponse,
+        WorkshopNetworkResponse,
+        WorkshopNetworkSettingsUpdate,
     )
     from app.utils import pydantic_to_swagger
 
@@ -147,6 +151,10 @@ def init_swagger(app):
                 "AuthResponse": pydantic_to_swagger(AuthResponse),
                 "AuthConfigResponse": pydantic_to_swagger(AuthConfigResponse),
                 "OidcSettingsResponse": pydantic_to_swagger(OidcSettingsResponse),
+                "UploadSettings": pydantic_to_swagger(UploadSettings),
+                "UploadSettingsUpdate": pydantic_to_swagger(UploadSettingsUpdate),
+                "WorkshopNetworkResponse": pydantic_to_swagger(WorkshopNetworkResponse),
+                "WorkshopNetworkSettingsUpdate": pydantic_to_swagger(WorkshopNetworkSettingsUpdate),
                 "OidcSettingsUpdate": pydantic_to_swagger(OidcSettingsUpdate),
                 "OidcTestRequest": pydantic_to_swagger(OidcTestRequest),
                 "OidcTestResponse": pydantic_to_swagger(OidcTestResponse),

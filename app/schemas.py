@@ -2,6 +2,7 @@
 Pydantic schemas for request validation and response serialization
 """
 
+import ipaddress
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional
 
@@ -730,6 +731,79 @@ class SecuritySettings(BaseModel):
 
 
 SecuritySettingsUpdate = settings_update_model(SecuritySettings, "SecuritySettingsUpdate")
+
+
+class UploadSettings(BaseModel):
+    """Settings group "uploads": size limits in MB.
+
+    nginx.frontend.conf caps request bodies at 100 MB (also Cloudflare's limit on
+    the free plan), hence the upper bounds."""
+
+    request_max_mb: int = Field(
+        25, ge=1, le=100, description="Largest upload request (all files of one upload)"
+    )
+    attachment_max_mb: int = Field(
+        20, ge=1, le=100, description="Largest single repair attachment (photo, video, PDF)"
+    )
+    celebration_sound_max_mb: int = Field(
+        2, ge=1, le=20, description="Largest celebration sound (MP3)"
+    )
+
+
+UploadSettingsUpdate = settings_update_model(UploadSettings, "UploadSettingsUpdate")
+
+
+class WorkshopNetworkSettings(BaseModel):
+    """Settings group "workshop_network": which requests come from the workshop.
+
+    Only there PIN lock/unlock and the idle lock are offered (the PIN may also be
+    a door code) and SSO asks for a fresh login (shared PCs)."""
+
+    cloudflare_is_external: bool = Field(
+        True,
+        description="Requests through Cloudflare (tunnel / Access) count as outside the workshop",
+    )
+    workshop_networks: str = Field(
+        "",
+        max_length=2000,
+        description=(
+            "Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); "
+            "empty: every address counts as workshop"
+        ),
+    )
+
+    @field_validator("workshop_networks")
+    @classmethod
+    def _normalize_networks(cls, value: str) -> str:
+        networks = []
+        for part in value.replace(";", ",").replace("\n", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                network = str(ipaddress.ip_network(part, strict=False))
+            except ValueError:
+                raise ValueError(f"invalid IP range: {part}") from None
+            if network not in networks:
+                networks.append(network)
+        return ", ".join(networks)
+
+    def networks(self) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+        return [ipaddress.ip_network(n) for n in self.workshop_networks.split(", ") if n]
+
+
+WorkshopNetworkSettingsUpdate = settings_update_model(
+    WorkshopNetworkSettings, "WorkshopNetworkSettingsUpdate"
+)
+
+
+class WorkshopNetworkResponse(WorkshopNetworkSettings):
+    """Workshop network settings plus how the admin's own request is classified."""
+
+    current_ip: str = Field(..., description="Client IP of this request as the backend sees it")
+    current_is_workshop: bool = Field(
+        ..., description="Whether this request counts as coming from the workshop"
+    )
 
 
 # Claim names are top-level keys of the ID token / userinfo; empty disables a mapping.

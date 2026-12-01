@@ -100,6 +100,18 @@ the bounds is replaced by the default:
 | `LOGIN_MAX_FAILED_PER_USER` | failed password logins per username within the window | `5` | 3–50 |
 | `LOGIN_RATE_WINDOW_MINUTES` | window for the password login limits | `15` | 1–1440 |
 
+## Upload limits and workshop network
+
+Only on the settings page, no environment variables:
+
+- **Einstellungen → Allgemein → Upload-Limits**: largest attachment per file (default
+  20 MB), largest upload request (25 MB) and celebration sound (2 MB). At most 100 MB:
+  `client_max_body_size` in `nginx.frontend.conf` is the hard cap (Cloudflare's free
+  plan allows 100 MB per request as well).
+- **Einstellungen → Anmeldung → Werkstattnetz**: whether requests through Cloudflare
+  count as outside, and optional IP ranges of the workshop. See
+  [AUTHENTICATION.md](AUTHENTICATION.md#workshop-network).
+
 ## Label printer
 
 Configured under **Einstellungen → Werkstatt → Etikettendrucker** (switch, CUPS queue,

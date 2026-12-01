@@ -81,12 +81,13 @@ browser, whether it is locked, its last activity and failed PIN attempts. Detail
 | Module | Does |
 |---|---|
 | `services/repair_service.py` | creating repairs (with a new customer), status and field updates with their rules and side effects, handover, change log entries |
-| `services/runtime_settings.py` | admin-editable settings groups (general, label printer, security, oidc; secrets encrypted) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
+| `services/runtime_settings.py` | admin-editable settings groups (general, label printer, security, oidc, uploads, workshop network; secrets encrypted) in `app_config` as `<group>.<field>`; seeded once from the environment at startup |
 | `services/stats_service.py` | weekly status timeline for the dashboard and `/api/repairs/stats/timeline` |
 | `services/document_service.py` | sanitizes versioned HTML, renders escaped placeholders, and produces WeasyPrint PDFs |
 | `services/vde_pdf_service.py` | renders the VDE Prüfprotokoll PDF |
 | `services/label_service.py` | renders the label PNG and prints it with `lp` |
 | `services/export_service.py`, `web/routes.py` | XLSX export (`GET /api/export`) |
+| `services/workshop_network.py` | whether a request comes from the workshop (Cloudflare headers, IP ranges) |
 | `services/pin_service.py`, `pin_unlock_service.py` | PIN hashing, PIN mode, lock / unlock, limits |
 | `services/login_rate_limit.py` | password login limits |
 

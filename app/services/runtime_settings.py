@@ -29,7 +29,14 @@ from pydantic import BaseModel, ValidationError
 
 from app.extensions import db
 from app.models import AppConfig
-from app.schemas import GeneralSettings, LabelPrinterSettings, OidcSettings, SecuritySettings
+from app.schemas import (
+    GeneralSettings,
+    LabelPrinterSettings,
+    OidcSettings,
+    SecuritySettings,
+    UploadSettings,
+    WorkshopNetworkSettings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +124,16 @@ OIDC = SettingsGroup(
     },
     secret_fields=frozenset({"client_secret"}),
 )
-GROUPS: tuple[SettingsGroup, ...] = (GENERAL, LABEL_PRINTER, SECURITY, OIDC)
+UPLOADS = SettingsGroup("uploads", UploadSettings)
+WORKSHOP_NETWORK = SettingsGroup("workshop_network", WorkshopNetworkSettings)
+GROUPS: tuple[SettingsGroup, ...] = (
+    GENERAL,
+    LABEL_PRINTER,
+    SECURITY,
+    OIDC,
+    UPLOADS,
+    WORKSHOP_NETWORK,
+)
 
 
 def load(group: SettingsGroup[M]) -> M:

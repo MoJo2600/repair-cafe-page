@@ -29,9 +29,15 @@ from app.schemas import (
     PinModeResponse,
     PruefgeraetResponse,
     SecuritySettingsUpdate,
+    UploadSettings,
+    UploadSettingsUpdate,
+    WorkshopNetworkResponse,
+    WorkshopNetworkSettingsUpdate,
 )
 from app.services import pin_service, runtime_settings
 from app.services.label_service import label_printer_ready
+from app.services.login_rate_limit import client_ip
+from app.services.workshop_network import is_workshop_request
 from app.validation import parse_request, validation_error_response
 
 config_bp = Blueprint("config", __name__)
@@ -44,7 +50,6 @@ def _get_logo_store() -> Path:
 
 
 _CELEBRATION_SOUND_DEFAULT = Path(__file__).parent.parent / "static" / "fanfare.mp3"
-CELEBRATION_SOUND_MAX_BYTES = 2 * 1024 * 1024
 
 
 def _get_celebration_sound_store() -> Path:
@@ -254,9 +259,10 @@ def upload_celebration_sound():
     if uploaded_file is None or not uploaded_file.filename:
         return error_response("No file provided")
 
-    data = uploaded_file.read(CELEBRATION_SOUND_MAX_BYTES + 1)
-    if len(data) > CELEBRATION_SOUND_MAX_BYTES:
-        return error_response("The file is larger than 2 MB")
+    max_mb = runtime_settings.load(runtime_settings.UPLOADS).celebration_sound_max_mb
+    data = uploaded_file.read(max_mb * 1024 * 1024 + 1)
+    if len(data) > max_mb * 1024 * 1024:
+        return error_response(f"The file is larger than {max_mb} MB")
     if not _is_mp3(data[:4]):
         return error_response("Only MP3 files are accepted")
 
@@ -562,6 +568,113 @@ def test_oidc_provider():
         return err
     assert body is not None
     return json_response(check_discovery(body.issuer.strip()).model_dump())
+
+
+def _uploads_problem(settings: UploadSettings) -> str | None:
+    if settings.request_max_mb < settings.attachment_max_mb:
+        return "Eine Upload-Anfrage muss mindestens so groß sein dürfen wie ein Anhang"
+    return None
+
+
+@config_bp.route("/config/uploads", methods=["GET"])
+@admin_required
+def get_upload_settings():
+    """
+    Get the upload size limits (admin only).
+    ---
+    operationId: getUploadSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current upload limits
+        schema:
+          $ref: '#/definitions/UploadSettings'
+    """
+    return _settings_response(runtime_settings.UPLOADS)
+
+
+@config_bp.route("/config/uploads", methods=["PUT"])
+@admin_required
+def update_upload_settings():
+    """
+    Update the upload size limits (admin only); omitted fields stay unchanged.
+    ---
+    operationId: updateUploadSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/UploadSettingsUpdate'
+    responses:
+      200:
+        description: Updated upload limits
+        schema:
+          $ref: '#/definitions/UploadSettings'
+      400:
+        description: Invalid value
+    """
+    return _update_settings(runtime_settings.UPLOADS, UploadSettingsUpdate, check=_uploads_problem)
+
+
+def _workshop_network_response() -> dict:
+    settings = runtime_settings.load(runtime_settings.WORKSHOP_NETWORK)
+    return WorkshopNetworkResponse(
+        **settings.model_dump(),
+        current_ip=client_ip(),
+        current_is_workshop=is_workshop_request(settings),
+    ).model_dump()
+
+
+@config_bp.route("/config/workshop-network", methods=["GET"])
+@admin_required
+def get_workshop_network_settings():
+    """
+    Get how requests from the workshop network are recognized (admin only).
+    ---
+    operationId: getWorkshopNetworkSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current settings and the classification of this request
+        schema:
+          $ref: '#/definitions/WorkshopNetworkResponse'
+    """
+    return json_response(_workshop_network_response())
+
+
+@config_bp.route("/config/workshop-network", methods=["PUT"])
+@admin_required
+def update_workshop_network_settings():
+    """
+    Update how requests from the workshop network are recognized (admin only).
+    ---
+    operationId: updateWorkshopNetworkSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/WorkshopNetworkSettingsUpdate'
+    responses:
+      200:
+        description: Updated settings and the classification of this request
+        schema:
+          $ref: '#/definitions/WorkshopNetworkResponse'
+      400:
+        description: Invalid IP range
+    """
+    return _update_settings(
+        runtime_settings.WORKSHOP_NETWORK,
+        WorkshopNetworkSettingsUpdate,
+        _workshop_network_response,
+    )
 
 
 def _pin_mode_response() -> dict:

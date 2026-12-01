@@ -76,8 +76,9 @@ The backend trusts one proxy hop for `X-Forwarded-For/-Proto/-Host`.
 Camera features (QR scanner, device photos) need a secure context, i.e. HTTPS or
 `localhost`.
 
-Requests that arrive through Cloudflare are treated as "outside the workshop": no PIN
-lock and no PIN unlock. See [AUTHENTICATION.md](AUTHENTICATION.md#pin-lock-and-unlock).
+PIN lock and unlock are only offered inside the workshop network: by default every
+request except those through Cloudflare. Cloudflare is optional; IP ranges of the
+workshop can be set too. See [AUTHENTICATION.md](AUTHENTICATION.md#workshop-network).
 
 ### Label printer
 
@@ -171,4 +172,4 @@ Nothing is written to the logs. The old `RESET_ADMIN_PASSWORD` variable is ignor
 | SSO redirect fails | `PUBLIC_URL` must match the browser URL; redirect URI `<PUBLIC_URL>/api/auth/oidc/callback` |
 | Label QR codes point to `localhost` | set `PUBLIC_URL` to the address users open |
 | `Permission denied` under `/data` | files owned by root, see [Persistent data](#persistent-data) |
-| Uploads fail with 413 | nginx accepts at most 25 MB per request |
+| Uploads fail with 413 | raise the limits under Einstellungen → Allgemein → Upload-Limits (at most 100 MB, the nginx cap; a proxy in front may have its own limit) |

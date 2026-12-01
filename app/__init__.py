@@ -94,9 +94,10 @@ def create_app(config_name=None):
     login_manager.session_protection = "strong"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-    # Largest accepted request body; matches client_max_body_size in
-    # nginx.frontend.conf so uploads fail the same way with or without nginx.
-    app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
+    # Hard cap for request bodies, matching client_max_body_size in
+    # nginx.frontend.conf. The effective limit is the "uploads" setting, applied
+    # per request in reject_oversized_body.
+    app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
     # Allow the operator to override via env var so plain-HTTP deployments
     # (e.g. Raspberry Pi on a local network behind nginx without TLS) still work.
     _secure_env = os.environ.get("SESSION_COOKIE_SECURE", "").lower()
@@ -248,10 +249,20 @@ def register_error_handlers(app):
 
     @app.before_request
     def reject_oversized_body():
-        """Reject an oversized body before the view starts reading it."""
+        """Apply the upload limit from the settings; reject an oversized body
+        before the view starts reading it (Werkzeug enforces it for chunked
+        bodies while reading)."""
         from flask import abort, request
 
-        if (request.content_length or 0) > app.config["MAX_CONTENT_LENGTH"]:
+        from app.services import runtime_settings
+
+        if request.method not in ("POST", "PUT", "PATCH"):
+            return
+        if not request.content_length and not request.headers.get("Transfer-Encoding"):
+            return
+        limit_mb = runtime_settings.load(runtime_settings.UPLOADS).request_max_mb
+        request.max_content_length = limit_mb * 1024 * 1024
+        if (request.content_length or 0) > request.max_content_length:
             abort(413)
 
     from flask import request
@@ -262,7 +273,7 @@ def register_error_handlers(app):
     @app.errorhandler(RequestEntityTooLarge)
     def request_too_large(_error):
         """JSON instead of Werkzeug's HTML page when a body exceeds MAX_CONTENT_LENGTH."""
-        limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+        limit_mb = (request.max_content_length or 0) // (1024 * 1024)
         return error_response(f"Upload too large (max {limit_mb} MB)", 413)
 
     @app.errorhandler(HTTPException)

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-/** Settings tab "Allgemein": organisation, logo, optional features, celebration sound. */
+/** Settings tab "Allgemein": organisation, logo, optional features, celebration sound, upload limits. */
 import { onMounted, onUnmounted, ref } from 'vue'
 import { api } from '@/api/client'
 import { CELEBRATION_SOUND_URL } from '@/composables/useCelebration'
+import UploadSettingsCard from '@/components/settings/UploadSettingsCard.vue'
 import { useToast } from '@/composables/useToast'
 import { useConfigStore } from '@/stores/configStore'
 import { errorMessage } from '@/utils/errors'
@@ -111,6 +112,8 @@ async function uploadLogo() {
 
 // ── Celebration sound ────────────────────────────────────────────────────────
 
+/** Shown in the hint; updated when the upload limits are saved below. */
+const soundMaxMb = ref(2)
 const soundFile = ref<File | null>(null)
 const soundUploading = ref(false)
 const soundResetting = ref(false)
@@ -153,7 +156,18 @@ async function resetSound() {
 
 onUnmounted(() => soundPreview?.pause())
 
-onMounted(loadOrgConfig)
+async function loadSoundLimit() {
+  try {
+    soundMaxMb.value = (await api.getUploadSettings()).celebration_sound_max_mb ?? 2
+  } catch {
+    // keep the default in the hint; the upload card reports load errors
+  }
+}
+
+onMounted(() => {
+  void loadOrgConfig()
+  void loadSoundLimit()
+})
 </script>
 
 <template>
@@ -256,8 +270,8 @@ onMounted(loadOrgConfig)
         <div class="text-title-small mb-1">Jubelton</div>
         <p class="mb-4">
           Wird auf dem Dashboard abgespielt, wenn ein Gerät repariert wurde. Laden Sie eine
-          MP3-Datei hoch (max. 2 MB). Geöffnete Dashboards übernehmen den neuen Ton nach dem
-          Neuladen.
+          MP3-Datei hoch (max. {{ soundMaxMb }} MB). Geöffnete Dashboards übernehmen den neuen Ton
+          nach dem Neuladen.
         </p>
         <v-row class="ga-4 align-center">
           <v-col cols="12" sm>
@@ -291,6 +305,8 @@ onMounted(loadOrgConfig)
         </v-btn>
       </v-card-actions>
     </v-card>
+
+    <UploadSettingsCard @saved="(s) => (soundMaxMb = s.celebration_sound_max_mb ?? soundMaxMb)" />
 
     <v-card>
       <v-card-title>Sonstiges</v-card-title>

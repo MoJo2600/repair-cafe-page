@@ -16,7 +16,8 @@ from app.models import User
 from app.schemas import AuthConfigResponse, OidcSettings, OidcTestResponse
 from app.services import runtime_settings
 from app.services.pin_service import PinError, pin_transaction, require_pin_mode, sync_provider_pin
-from app.services.pin_unlock_service import arm_pin_unlock_session, request_via_cloudflare
+from app.services.pin_unlock_service import arm_pin_unlock_session
+from app.services.workshop_network import is_workshop_request
 
 oidc_bp = Blueprint("oidc", __name__)
 
@@ -160,11 +161,11 @@ def oidc_login():
     if not oidc_enabled(settings):
         return error_response("SSO is not configured", 404)
     session["oidc_next"] = _safe_next(request.args.get("next"))
-    # Shared workshop PCs must re-authenticate (prompt=login). Requests that
-    # came through Cloudflare (Access) already logged in at the provider moments
-    # ago, so reuse that session instead of asking for the password twice. A
-    # forged header only skips the prompt in the forger's own browser.
-    kwargs = {} if request_via_cloudflare() else {"prompt": "login"}
+    # Shared workshop PCs must re-authenticate (prompt=login). Outside the
+    # workshop (personal devices, Cloudflare Access that just logged in at the
+    # provider) reuse the provider session instead of asking twice. Faking an
+    # outside request only skips the prompt in the faker's own browser.
+    kwargs = {"prompt": "login"} if is_workshop_request() else {}
     return oidc_client(settings).authorize_redirect(_redirect_uri(), **kwargs)
 
 

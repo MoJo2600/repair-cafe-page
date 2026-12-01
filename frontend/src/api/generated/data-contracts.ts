@@ -1445,6 +1445,54 @@ export interface SettingUpdate {
 
 export type SettingsGroupedResponse = Record<string, SettingOption[]>;
 
+export interface UploadSettings {
+  /**
+   * Largest single repair attachment (photo, video, PDF)
+   * @min 1
+   * @max 100
+   * @default 20
+   */
+  attachment_max_mb?: number;
+  /**
+   * Largest celebration sound (MP3)
+   * @min 1
+   * @max 20
+   * @default 2
+   */
+  celebration_sound_max_mb?: number;
+  /**
+   * Largest upload request (all files of one upload)
+   * @min 1
+   * @max 100
+   * @default 25
+   */
+  request_max_mb?: number;
+}
+
+export interface UploadSettingsUpdate {
+  /**
+   * Largest single repair attachment (photo, video, PDF)
+   * @min 1
+   * @max 100
+   * @default null
+   */
+  attachment_max_mb?: number | null;
+  /**
+   * Largest celebration sound (MP3)
+   * @min 1
+   * @max 20
+   * @default null
+   */
+  celebration_sound_max_mb?: number | null;
+  /**
+   * Largest upload request (all files of one upload)
+   * @min 1
+   * @max 100
+   * @default null
+   */
+  request_max_mb?: number | null;
+}
+
 export interface UserCreate {
   /**
    * @format email
@@ -1775,6 +1823,38 @@ export interface VdeTestSingleResponse {
   message?: string | null;
   /** Response status (done, error) */
   reply: string;
+}
+
+export interface WorkshopNetworkResponse {
+  /**
+   * Requests through Cloudflare (tunnel / Access) count as outside the workshop
+   * @default true
+   */
+  cloudflare_is_external?: boolean;
+  /** Client IP of this request as the backend sees it */
+  current_ip: string;
+  /** Whether this request counts as coming from the workshop */
+  current_is_workshop: boolean;
+  /**
+   * Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop
+   * @maxLength 2000
+   * @default ""
+   */
+  workshop_networks?: string;
+}
+
+export interface WorkshopNetworkSettingsUpdate {
+  /**
+   * Requests through Cloudflare (tunnel / Access) count as outside the workshop
+   * @default null
+   */
+  cloudflare_is_external?: boolean | null;
+  /**
+   * Comma-separated IP ranges of the workshop (CIDR, e.g. 192.168.178.0/24); empty: every address counts as workshop
+   * @maxLength 2000
+   * @default null
+   */
+  workshop_networks?: string | null;
 }
 
 export interface OidcLoginParams {

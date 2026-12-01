@@ -1,5 +1,6 @@
 """Runtime settings (app_config "<group>.<field>" rows) and the label printer settings."""
 
+import io
 from datetime import date, timedelta
 
 import pytest
@@ -7,6 +8,7 @@ from PIL import Image
 
 from app.extensions import db
 from app.models import AppConfig, Customer, PinUnlockSession, Repair, Setting
+from app.schemas import UploadSettingsUpdate, WorkshopNetworkSettingsUpdate
 from app.services import label_service, runtime_settings
 from app.services.pin_unlock_service import utc_now
 from app.services.runtime_settings import LABEL_PRINTER, load, seed_from_environment
@@ -244,3 +246,142 @@ def test_idle_timeout_follows_the_setting(admin_client):
     grant.last_activity_at = utc_now() - timedelta(seconds=121)
     db.session.commit()
     assert admin_client.get("/api/list").status_code == 423
+
+
+# ── Uploads group ───────────────────────────────────────────────────────────
+
+
+def _upload_limits(**changes):
+    runtime_settings.save(runtime_settings.UPLOADS, UploadSettingsUpdate(**changes))
+    db.session.commit()
+
+
+def test_upload_settings_roundtrip_and_rules(admin_client):
+    assert admin_client.get("/api/config/uploads").get_json() == {
+        "request_max_mb": 25,
+        "attachment_max_mb": 20,
+        "celebration_sound_max_mb": 2,
+    }
+    resp = admin_client.put(
+        "/api/config/uploads", json={"request_max_mb": 50, "attachment_max_mb": 40}
+    )
+    assert resp.status_code == 200
+    assert resp.get_json()["attachment_max_mb"] == 40
+
+    assert admin_client.put("/api/config/uploads", json={"request_max_mb": 101}).status_code == 400
+    too_small = admin_client.put("/api/config/uploads", json={"request_max_mb": 10})
+    assert too_small.status_code == 400
+    assert runtime_settings.load(runtime_settings.UPLOADS).request_max_mb == 50
+
+
+def test_upload_settings_are_admin_only(helper_client):
+    assert helper_client.get("/api/config/uploads").status_code == 403
+
+
+def test_request_limit_follows_the_setting(helper_client, repair):
+    _upload_limits(request_max_mb=1, attachment_max_mb=1)
+
+    resp = helper_client.post(
+        f"/api/repairs/{repair.id}/attachments",
+        data={"files": (io.BytesIO(b"\0" * (1024 * 1024 + 1)), "big.pdf", "application/pdf")},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 413
+    assert "max 1 MB" in resp.get_json()["error"]
+
+
+def test_attachment_limit_follows_the_setting(helper_client, repair):
+    _upload_limits(attachment_max_mb=1)
+    pdf = b"%PDF-1.4\n" + b"\0" * (1024 * 1024)
+
+    resp = helper_client.post(
+        f"/api/repairs/{repair.id}/attachments",
+        data={"files": (io.BytesIO(pdf), "big.pdf", "application/pdf")},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 400
+    assert "max 1 MB" in resp.get_json()["error"]
+
+
+def test_celebration_sound_limit_follows_the_setting(admin_client):
+    _upload_limits(celebration_sound_max_mb=1)
+    mp3 = b"ID3" + b"\0" * (1024 * 1024)
+
+    resp = admin_client.post(
+        "/api/config/celebration-sound",
+        data={"file": (io.BytesIO(mp3), "big.mp3", "audio/mpeg")},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 400
+    assert "1 MB" in resp.get_json()["error"]
+
+
+# ── Workshop network group ─────────────────────────────────────────────────
+
+
+def _network(**changes):
+    runtime_settings.save(
+        runtime_settings.WORKSHOP_NETWORK, WorkshopNetworkSettingsUpdate(**changes)
+    )
+    db.session.commit()
+
+
+def _pin_available(client, ip="192.168.178.20", headers=None):
+    return client.get(
+        "/api/auth/pin-session", environ_base={"REMOTE_ADDR": ip}, headers=headers or {}
+    ).get_json()["pin_unlock_available"]
+
+
+CF = {"Cf-Ray": "8c1a2b3c4d5e6f70-FRA"}
+
+
+def test_without_rules_every_request_is_workshop_except_cloudflare(helper_client):
+    assert _pin_available(helper_client) is True
+    assert _pin_available(helper_client, ip="203.0.113.5") is True
+    assert _pin_available(helper_client, headers=CF) is False
+
+
+def test_cloudflare_detection_can_be_switched_off(helper_client):
+    _network(cloudflare_is_external=False)
+
+    assert _pin_available(helper_client, headers=CF) is True
+
+
+def test_ip_ranges_define_the_workshop(helper_client):
+    _network(workshop_networks="192.168.178.0/24, fd00::/8")
+
+    assert _pin_available(helper_client, ip="192.168.178.20") is True
+    assert _pin_available(helper_client, ip="::ffff:192.168.178.20") is True
+    assert _pin_available(helper_client, ip="fd00::12") is True
+    assert _pin_available(helper_client, ip="203.0.113.5") is False
+    assert _pin_available(helper_client, ip="192.168.178.20", headers=CF) is False
+
+
+def test_workshop_network_settings_show_the_current_request(admin_client):
+    resp = admin_client.put(
+        "/api/config/workshop-network",
+        json={"workshop_networks": "10.0.0.1/8; 192.168.178.0/24\n10.0.0.0/8"},
+        environ_base={"REMOTE_ADDR": "192.168.178.20"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.get_json() == {
+        "cloudflare_is_external": True,
+        "workshop_networks": "10.0.0.0/8, 192.168.178.0/24",
+        "current_ip": "192.168.178.20",
+        "current_is_workshop": True,
+    }
+
+
+def test_invalid_ip_range_is_rejected(admin_client):
+    resp = admin_client.put("/api/config/workshop-network", json={"workshop_networks": "10.0.0/33"})
+
+    assert resp.status_code == 400
+    assert runtime_settings.load(runtime_settings.WORKSHOP_NETWORK).workshop_networks == ""
+
+
+def test_workshop_network_settings_are_admin_only(helper_client):
+    assert helper_client.get("/api/config/workshop-network").status_code == 403
