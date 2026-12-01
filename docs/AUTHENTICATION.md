@@ -52,7 +52,7 @@ Claim names refer to top-level claims. Set an optional mapping to empty to disab
 |---|---|
 | `OIDC_ADMIN_CLAIM` | admin if boolean `true` or the string `"true"`; any other value means non-admin. Synchronized on every login |
 | `OIDC_GROUPS_CLAIM` + `OIDC_DENIED_GROUPS` | login refused if the user is in a denied group (deny-list; empty = no restriction) |
-| `OIDC_PIN_CLAIM` | the user's PIN, only with `PIN_MODE=oidc` |
+| `OIDC_PIN_CLAIM` | the user's PIN, only when the PINs come from the provider |
 
 If the admin or PIN claim is **missing** from the token (usually because its scope is
 not in `OIDC_SCOPES`), the stored admin flag and PIN are kept and a warning is logged.
@@ -64,7 +64,6 @@ migration: subjects are not re-linked across issuers.
 ### Example: easyVerein via Authentik
 
 ```dotenv
-PIN_MODE=oidc
 OIDC_SCOPES=openid email profile repaircafe
 OIDC_PIN_CLAIM=door_code
 OIDC_ADMIN_CLAIM=repaircafe_admin
@@ -72,8 +71,8 @@ OIDC_GROUPS_CLAIM=groups
 OIDC_DENIED_GROUPS=Kind
 ```
 
-For a standard provider without a PIN claim use `PIN_MODE=local` with the default
-scopes.
+Then set **PIN-Verwaltung** to "Beim Identitätsanbieter" (see [PINs](#pins)). For a
+standard provider without a PIN claim keep "In dieser Anwendung" and the default scopes.
 
 ## PINs
 
@@ -82,34 +81,33 @@ stored only as hashes keyed with `FLASK_SECRET_KEY` — never in plain text, nev
 user lists or profile data. Keep the secret key stable: changing it invalidates all
 PINs.
 
-There are two deployment-wide modes; exactly one is active.
+There are two deployment-wide modes; exactly one is active. It is chosen under
+**Einstellungen → Anmeldung → PIN-Verwaltung**.
 
-**`PIN_MODE=local`** — users open their profile (their name in the sidebar) and
+**In dieser Anwendung (`local`)** — users open their profile (their name in the sidebar) and
 generate a PIN. It is shown once and cannot be retrieved later; a forgotten PIN is
 replaced, with confirmation. Nothing is generated automatically. Provider PIN claims
 are ignored.
 
-**`PIN_MODE=oidc`** — the PIN comes from `OIDC_PIN_CLAIM` and is refreshed on every
+**Beim Identitätsanbieter (`oidc`)** — the PIN comes from `OIDC_PIN_CLAIM` and is refreshed on every
 SSO login. Generating PINs in the profile (and through the API) is disabled; users look
 up their PIN at the provider (e.g. their easyVerein profile). If a provider reassigns a
 PIN, it is removed from its previous holder. There is no local fallback.
 
 ### Switching PIN mode
 
-**Switching deletes all stored PINs.** Back up the database and stop all backend
-instances first. The backend refuses to start until the exact transition is
-acknowledged:
+**Switching deletes all stored PINs.** On the settings page choose the other mode,
+click **Umstellen** and confirm; the dialog shows how many PINs will be deleted.
+Back up the database first if you might want them back. The switch is atomic and
+takes effect immediately for all users; accounts and sessions are kept. Local users
+generate new PINs; provider PINs return at the next SSO login. Switching to the
+provider requires SSO to be configured.
 
-```dotenv
-PIN_MODE=local
-PIN_MODE_RESET_ACK=oidc-to-local      # or local-to-oidc
-```
-
-Start the backend, then remove `PIN_MODE_RESET_ACK`. The reset happens once and
-atomically; later restarts do not delete new PINs. Accounts and sessions are kept.
-Local users generate new PINs; provider PINs return at the next SSO login. Don't run
-old-mode and new-mode backends at the same time — PIN operations fail while the
-stored mode differs from the configuration.
+On the very first start the mode is taken from `PIN_MODE` (`local` or `oidc`) if set.
+Without it, a database that already holds PINs starts in `oidc` (they came from the
+provider before modes existed); otherwise the mode is `oidc` when SSO is configured,
+else `local`. After that `PIN_MODE` is ignored (with a warning in the log if it
+differs), and `PIN_MODE_RESET_ACK` is no longer used.
 
 ## PIN lock and unlock
 

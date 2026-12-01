@@ -832,6 +832,62 @@
       ],
       "type": "object"
     },
+    "PinModeChange": {
+      "properties": {
+        "confirm_delete_pins": {
+          "description": "Must be true: all stored PINs are deleted",
+          "type": "boolean"
+        },
+        "current_mode": {
+          "description": "Mode the admin saw; the change is refused if it differs",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        },
+        "mode": {
+          "description": "New PIN mode",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "current_mode",
+        "confirm_delete_pins"
+      ],
+      "type": "object"
+    },
+    "PinModeResponse": {
+      "properties": {
+        "mode": {
+          "description": "Current PIN mode",
+          "enum": [
+            "local",
+            "oidc"
+          ],
+          "type": "string"
+        },
+        "oidc_enabled": {
+          "description": "Whether SSO is configured (required for oidc)",
+          "type": "boolean"
+        },
+        "pin_count": {
+          "description": "Users with a stored PIN (deleted on a mode change)",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "pin_count",
+        "oidc_enabled"
+      ],
+      "type": "object"
+    },
     "PinSessionActionResponse": {
       "properties": {
         "locked": {
@@ -2844,7 +2900,7 @@
             "description": "Account disabled"
           },
           "503": {
-            "description": "Deployment PIN mode mismatch"
+            "description": "PIN storage busy"
           }
         },
         "summary": "Return the current user's PIN status, never the PIN itself.",
@@ -3330,6 +3386,54 @@
           }
         },
         "summary": "Upload and activate a new logo image (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/pin-mode": {
+      "get": {
+        "operationId": "getPinMode",
+        "responses": {
+          "200": {
+            "description": "Current PIN mode",
+            "schema": {
+              "$ref": "#/definitions/PinModeResponse"
+            }
+          }
+        },
+        "summary": "Get the PIN mode and how many PINs a change would delete (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "operationId": "updatePinMode",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PinModeChange"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "New PIN mode",
+            "schema": {
+              "$ref": "#/definitions/PinModeResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request or deletion not confirmed"
+          },
+          "409": {
+            "description": "Mode changed meanwhile, or SSO is not configured for mode oidc"
+          }
+        },
+        "summary": "Switch the PIN mode (admin only). Deletes ALL stored PINs.",
         "tags": [
           "Configuration"
         ]

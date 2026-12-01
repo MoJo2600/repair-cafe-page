@@ -732,6 +732,29 @@ class SecuritySettings(BaseModel):
 SecuritySettingsUpdate = settings_update_model(SecuritySettings, "SecuritySettingsUpdate")
 
 
+PinMode = Literal["local", "oidc"]
+
+
+class PinModeResponse(BaseModel):
+    """Who owns the PINs: this app (local) or the identity provider (oidc)."""
+
+    mode: PinMode = Field(..., description="Current PIN mode")
+    pin_count: int = Field(..., description="Users with a stored PIN (deleted on a mode change)")
+    oidc_enabled: bool = Field(..., description="Whether SSO is configured (required for oidc)")
+
+
+class PinModeChange(BaseModel):
+    """Switch the PIN mode. Deletes ALL stored PINs, so it must be confirmed."""
+
+    mode: PinMode = Field(..., description="New PIN mode")
+    current_mode: PinMode = Field(
+        ..., description="Mode the admin saw; the change is refused if it differs"
+    )
+    confirm_delete_pins: Literal[True] = Field(
+        ..., description="Must be true: all stored PINs are deleted"
+    )
+
+
 class FeaturesResponse(BaseModel):
     """Effective state of the optional features (switched on and fully configured)."""
 

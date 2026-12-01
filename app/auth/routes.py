@@ -520,7 +520,7 @@ def api_pin_status():
       403:
         description: Account disabled
       503:
-        description: Deployment PIN mode mismatch
+        description: PIN storage busy
     """
     if not flask_login.current_user.is_active:
         return _pin_error("Account is disabled", 403)

@@ -448,6 +448,24 @@ export interface PinGeneratedResponse {
   pin_code: string;
 }
 
+export interface PinModeChange {
+  /** Must be true: all stored PINs are deleted */
+  confirm_delete_pins: boolean;
+  /** Mode the admin saw; the change is refused if it differs */
+  current_mode: "local" | "oidc";
+  /** New PIN mode */
+  mode: "local" | "oidc";
+}
+
+export interface PinModeResponse {
+  /** Current PIN mode */
+  mode: "local" | "oidc";
+  /** Whether SSO is configured (required for oidc) */
+  oidc_enabled: boolean;
+  /** Users with a stored PIN (deleted on a mode change) */
+  pin_count: number;
+}
+
 export interface PinSessionActionResponse {
   locked: boolean;
 }

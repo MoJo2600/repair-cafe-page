@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import DocumentTemplatesSettings from '@/components/DocumentTemplatesSettings.vue'
 import GeneralSettings from '@/components/settings/GeneralSettings.vue'
-import SecuritySettingsCard from '@/components/settings/SecuritySettingsCard.vue'
+import LoginSettings from '@/components/settings/LoginSettings.vue'
 import WorkshopSettings from '@/components/settings/WorkshopSettings.vue'
 
 const activeSection = ref<'general' | 'documents' | 'workshop' | 'login'>('general')
@@ -26,6 +26,6 @@ const activeSection = ref<'general' | 'documents' | 'workshop' | 'login'>('gener
     <GeneralSettings v-if="activeSection === 'general'" />
     <DocumentTemplatesSettings v-else-if="activeSection === 'documents'" />
     <WorkshopSettings v-else-if="activeSection === 'workshop'" />
-    <SecuritySettingsCard v-else />
+    <LoginSettings v-else />
   </v-container>
 </template>

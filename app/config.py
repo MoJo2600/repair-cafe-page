@@ -51,8 +51,6 @@ class BaseConfig:
     OIDC_PIN_CLAIM = os.environ.get("OIDC_PIN_CLAIM", "pin_code")
     OIDC_ADMIN_CLAIM = os.environ.get("OIDC_ADMIN_CLAIM", "repaircafe_admin")
     OIDC_GROUPS_CLAIM = os.environ.get("OIDC_GROUPS_CLAIM", "groups")
-    PIN_MODE = os.environ.get("PIN_MODE", "oidc")
-    PIN_MODE_RESET_ACK = os.environ.get("PIN_MODE_RESET_ACK", "")
     OIDC_DENIED_GROUPS = [
         g.strip() for g in os.environ.get("OIDC_DENIED_GROUPS", "").split(",") if g.strip()
     ]

@@ -25,9 +25,10 @@ from app.models import (
 )
 from app.services.pin_service import (
     PinError,
+    change_pin_mode,
+    ensure_pin_state,
     generate_pin,
     hash_pin_code,
-    reconcile_pin_mode,
 )
 from app.services.pin_unlock_service import utc_now
 from app.services.runtime_settings import SECURITY, load
@@ -50,8 +51,7 @@ def test_database_rejects_duplicate_pins(app, helper_user):
 
 
 def test_local_generation_retries_collision(app, helper_user, monkeypatch):
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="oidc-to-local")
-    reconcile_pin_mode()
+    change_pin_mode("local", "oidc")
     admin = User.query.filter_by(username="admin").one()
     admin.pin_code_hash = hash_pin_code("123456")
     db.session.commit()
@@ -61,28 +61,35 @@ def test_local_generation_retries_collision(app, helper_user, monkeypatch):
     assert helper_user.pin_code_hash == hash_pin_code("000042")
 
 
-def test_mode_change_requires_ack_and_only_resets_once(app, helper_user):
+def test_mode_change_deletes_all_pins_once(app, helper_user):
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.commit()
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="")
-    with pytest.raises(RuntimeError, match="deletes ALL"):
-        reconcile_pin_mode()
-    assert helper_user.pin_code_hash == hash_pin_code("123456")
-    assert db.session.get(PinState, 1).mode == "oidc"
-    app.config["PIN_MODE_RESET_ACK"] = "oidc-to-local"
-    reconcile_pin_mode()
+
+    assert change_pin_mode("local", "oidc") == 1
+
     db.session.refresh(helper_user)
     assert helper_user.pin_code_hash is None
+    assert db.session.get(PinState, 1).mode == "local"
     generate_pin(helper_user.id)
     digest = helper_user.pin_code_hash
-    reconcile_pin_mode()
+    assert change_pin_mode("local", "local") == 0
     assert helper_user.pin_code_hash == digest
+
+
+def test_stale_mode_change_is_refused(app, helper_user):
+    helper_user.pin_code_hash = hash_pin_code("123456")
+    db.session.commit()
+
+    with pytest.raises(PinError, match="meanwhile") as error:
+        change_pin_mode("oidc", "local")
+
+    assert error.value.status == 409
+    assert helper_user.pin_code_hash == hash_pin_code("123456")
 
 
 @pytest.fixture
 def local_pins(app):
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="oidc-to-local")
-    reconcile_pin_mode()
+    change_pin_mode("local", "oidc")
 
 
 def test_profile_generation_is_explicit_and_one_time(helper_client, helper_user, local_pins):
@@ -313,14 +320,14 @@ def test_locked_session_opened_from_outside_must_log_in_again(helper_client):
     assert helper_client.get("/api/auth/me").status_code == 401
 
 
-def test_pin_unlock_fails_closed_on_runtime_mode_mismatch(
+def test_mode_switch_invalidates_pins_of_locked_sessions(
     app, helper_client, helper_user, local_pins
 ):
-    generate_pin(helper_user.id)
+    code = generate_pin(helper_user.id)
     helper_client.post("/api/auth/pin-session/lock", json={})
-    app.config["PIN_MODE"] = "oidc"
-    response = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": "123456"})
-    assert response.status_code == 503
+    change_pin_mode("oidc", "local")
+    response = helper_client.post("/api/auth/pin-session/unlock", json={"pin_code": code})
+    assert response.status_code == 401
 
 
 def test_full_logout_revokes_pin_session(helper_client):
@@ -613,47 +620,54 @@ def test_failed_allocation_preserves_previous_pin(app, helper_user, local_pins, 
     assert helper_user.pin_code_hash == hash_pin_code("000042")
 
 
-def test_runtime_mode_mismatch_blocks_pin_operations(app, helper_client):
-    app.config["PIN_MODE"] = "local"
-    assert helper_client.get("/api/auth/me/pin").status_code == 503
-    assert helper_client.post("/api/auth/me/pin", json={}).status_code == 503
+def test_oidc_mode_blocks_local_pin_generation(helper_client):
+    assert helper_client.get("/api/auth/me/pin").get_json()["can_generate"] is False
+    assert helper_client.post("/api/auth/me/pin", json={}).status_code == 403
 
 
-def test_reverse_mode_transition_requires_its_own_ack(app, helper_user, local_pins):
-    generate_pin(helper_user.id)
-    digest = helper_user.pin_code_hash
-    app.config["PIN_MODE"] = "oidc"
-    with pytest.raises(RuntimeError, match="local-to-oidc"):
-        reconcile_pin_mode()
-    assert helper_user.pin_code_hash == digest
-    app.config["PIN_MODE_RESET_ACK"] = "local-to-oidc"
-    reconcile_pin_mode()
-    db.session.refresh(helper_user)
-    assert helper_user.pin_code_hash is None
+def test_startup_keeps_the_stored_mode_despite_pin_mode(app, monkeypatch, caplog):
+    monkeypatch.setenv("PIN_MODE", "local")
+    monkeypatch.setenv("PIN_MODE_RESET_ACK", "oidc-to-local")
+
+    ensure_pin_state()
+
+    assert db.session.get(PinState, 1).mode == "oidc"
+    assert "PIN_MODE=local is ignored" in caplog.text
+    assert "PIN_MODE_RESET_ACK is no longer used" in caplog.text
 
 
-@pytest.mark.parametrize("mode", ["", "custom", "OIDC"])
-def test_invalid_mode_fails_startup_check(app, mode):
-    app.config["PIN_MODE"] = mode
-    with pytest.raises(RuntimeError, match="PIN_MODE must"):
-        reconcile_pin_mode()
-
-
-def test_fresh_state_adopts_requested_mode(app):
+@pytest.mark.parametrize("requested", ["local", "oidc"])
+def test_fresh_state_adopts_pin_mode(app, monkeypatch, requested):
     PinState.query.delete()
     db.session.commit()
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="")
-    reconcile_pin_mode()
+    monkeypatch.setenv("PIN_MODE", requested)
+
+    ensure_pin_state()
+
+    assert db.session.get(PinState, 1).mode == requested
+
+
+@pytest.mark.parametrize("requested", ["", "custom", "OIDC"])
+def test_fresh_state_without_valid_pin_mode_follows_sso(app, monkeypatch, requested):
+    PinState.query.delete()
+    db.session.commit()
+    monkeypatch.setenv("PIN_MODE", requested)
+
+    ensure_pin_state()
+
+    # SSO is not configured in the tests
     assert db.session.get(PinState, 1).mode == "local"
 
 
-def test_untracked_legacy_pins_require_reset(app, helper_user):
+def test_untracked_legacy_pins_start_in_provider_mode(app, helper_user, monkeypatch):
     PinState.query.delete()
     helper_user.pin_code_hash = hash_pin_code("123456")
     db.session.commit()
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="")
-    with pytest.raises(RuntimeError, match="deletes ALL"):
-        reconcile_pin_mode()
+    monkeypatch.setenv("PIN_MODE", "local")
+
+    ensure_pin_state()
+
+    assert db.session.get(PinState, 1).mode == "oidc"
     assert helper_user.pin_code_hash == hash_pin_code("123456")
 
 
@@ -702,15 +716,14 @@ def production_pin_app():
     integration.config.update(
         SQLALCHEMY_DATABASE_URI=_integration_url(),
         SECRET_KEY="pin-integration-only",
-        PIN_MODE="local",
-        PIN_MODE_RESET_ACK="",
         OIDC_SCOPES="openid email profile",
     )
     db.init_app(integration)
     with integration.app_context():
         tables = [User.__table__, PinState.__table__]
         db.metadata.create_all(db.engine, tables=tables)
-        reconcile_pin_mode()
+        db.session.merge(PinState(id=1, mode="local"))
+        db.session.commit()
         db.session.add(
             User(username="concurrent", email="concurrent@example.org", password_hash="!")
         )
@@ -748,26 +761,85 @@ def test_concurrent_generation_does_not_replace_pin(production_pin_app):
         )
 
 
-def test_concurrent_mode_reconciliation_is_atomic(production_pin_app):
+def test_concurrent_mode_changes_are_atomic(production_pin_app):
     with production_pin_app.app_context():
         user = User.query.filter_by(username="concurrent").one()
         user.pin_code_hash = hash_pin_code("123456")
         db.session.commit()
-    production_pin_app.config.update(PIN_MODE="oidc", PIN_MODE_RESET_ACK="local-to-oidc")
     barrier = Barrier(2)
 
-    def reconcile():
+    def switch():
         with production_pin_app.app_context():
             barrier.wait(timeout=10)
-            reconcile_pin_mode()
+            try:
+                return change_pin_mode("oidc", "local")
+            except PinError as error:
+                db.session.rollback()
+                return error.status
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        list(executor.map(lambda _: reconcile(), range(2)))
+        results = list(executor.map(lambda _: switch(), range(2)))
+    assert sorted(results) == [1, 409]
     with production_pin_app.app_context():
         assert db.session.get(PinState, 1).mode == "oidc"
-        user = User.query.filter_by(username="concurrent").one()
-        assert user.pin_code_hash is None
-        user.pin_code_hash = hash_pin_code("654321")
-        db.session.commit()
-        reconcile_pin_mode()
-        assert user.pin_code_hash == hash_pin_code("654321")
+        assert User.query.filter_by(username="concurrent").one().pin_code_hash is None
+
+
+# ── PIN mode on the settings page (/api/config/pin-mode) ──────────────────────
+
+
+@pytest.fixture
+def admin_client(helper_client):
+    from app.tests.conftest import _make_user, login_as
+
+    _make_user("pinadmin", is_admin=True)
+    login_as(helper_client, "pinadmin")
+    return helper_client
+
+
+def _switch(client, mode, current_mode, **extra):
+    body = {"mode": mode, "current_mode": current_mode, "confirm_delete_pins": True, **extra}
+    return client.put("/api/config/pin-mode", json=body)
+
+
+def test_pin_mode_api_is_admin_only(helper_client):
+    assert helper_client.get("/api/config/pin-mode").status_code == 403
+    assert _switch(helper_client, "local", "oidc").status_code == 403
+
+
+def test_pin_mode_api_switches_and_deletes_pins(admin_client, helper_user):
+    helper_user.pin_code_hash = hash_pin_code("123456")
+    db.session.commit()
+    assert admin_client.get("/api/config/pin-mode").get_json() == {
+        "mode": "oidc",
+        "pin_count": 1,
+        "oidc_enabled": False,
+    }
+
+    response = _switch(admin_client, "local", "oidc")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"mode": "local", "pin_count": 0, "oidc_enabled": False}
+    db.session.refresh(helper_user)
+    assert helper_user.pin_code_hash is None
+
+
+@pytest.mark.parametrize("confirm", [False, None, "yes"])
+def test_pin_mode_change_must_be_confirmed(admin_client, confirm):
+    body = {"mode": "local", "current_mode": "oidc", "confirm_delete_pins": confirm}
+
+    assert admin_client.put("/api/config/pin-mode", json=body).status_code == 400
+    assert db.session.get(PinState, 1).mode == "oidc"
+
+
+def test_pin_mode_change_from_a_stale_page_is_refused(admin_client):
+    assert _switch(admin_client, "oidc", "local").status_code == 409
+
+
+def test_provider_pins_require_sso(admin_client):
+    change_pin_mode("local", "oidc")
+
+    response = _switch(admin_client, "oidc", "local")
+
+    assert response.status_code == 409
+    assert db.session.get(PinState, 1).mode == "local"

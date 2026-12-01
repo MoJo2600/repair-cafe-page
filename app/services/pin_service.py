@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import os
 import re
 import secrets
 from functools import wraps
@@ -13,6 +14,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app.extensions import db
 from app.models import PinState, User
 
+PIN_MODES = ("local", "oidc")
 _PIN_RE = re.compile(r"[0-9]{6}")
 _MAX_ATTEMPTS = 20
 
@@ -55,45 +57,92 @@ def normalize_pin(raw) -> str | None:
 
 
 @pin_transaction
-def reconcile_pin_mode() -> None:
-    mode = current_app.config["PIN_MODE"]
-    if mode not in ("local", "oidc"):
-        raise RuntimeError("PIN_MODE must be local or oidc")
-    if not current_app.config["OIDC_SCOPES"].strip():
-        raise RuntimeError("OIDC_SCOPES must not be empty")
-    if db.session.get(PinState, 1) is None:
-        try:
-            with db.session.begin_nested():
-                legacy = User.query.filter(User.pin_code_hash.is_not(None)).first()
-                db.session.add(PinState(id=1, mode="oidc" if legacy else mode))
-                db.session.flush()
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-
-    state = _lock_state()
-    if state.mode != mode:
-        transition = f"{state.mode}-to-{mode}"
-        if current_app.config["PIN_MODE_RESET_ACK"] != transition:
-            db.session.rollback()
-            raise RuntimeError(
-                f"PIN mode change {transition} deletes ALL existing PINs. "
-                f"Back up the database, stop old workers and set "
-                f"PIN_MODE_RESET_ACK={transition} to acknowledge."
-            )
-        count = User.query.filter(User.pin_code_hash.is_not(None)).update(
-            {"pin_code_hash": None}, synchronize_session=False
+def ensure_pin_state() -> None:
+    """
+    Create the PIN mode row on the first start (startup task). The mode is then
+    changed only on the settings page (change_pin_mode); PIN_MODE seeds it once.
+    """
+    requested = os.environ.get("PIN_MODE", "").strip()
+    if requested and requested not in PIN_MODES:
+        current_app.logger.warning("Invalid PIN_MODE=%r ignored", requested)
+        requested = ""
+    if os.environ.get("PIN_MODE_RESET_ACK", "").strip():
+        current_app.logger.warning(
+            "PIN_MODE_RESET_ACK is no longer used: switch the PIN mode on the settings page"
         )
-        current_app.logger.warning("PIN MODE CHANGE %s: invalidating %d PINs", transition, count)
-        state.mode = mode
+
+    state = db.session.get(PinState, 1)
+    if state is not None:
+        if requested and requested != state.mode:
+            current_app.logger.warning(
+                "PIN_MODE=%s is ignored: the PIN mode is %s; switch it on the settings page",
+                requested,
+                state.mode,
+            )
+        db.session.rollback()
+        return
+
+    # PINs from before the mode existed came from the identity provider
+    legacy = User.query.filter(User.pin_code_hash.is_not(None)).first() is not None
+    if legacy:
+        mode = "oidc"
+    elif requested:
+        mode = requested
+    else:
+        from app.auth.oidc import oidc_enabled
+
+        mode = "oidc" if oidc_enabled() else "local"
+    try:
+        with db.session.begin_nested():
+            db.session.add(PinState(id=1, mode=mode))
+            db.session.flush()
+        db.session.commit()
+        current_app.logger.info("PIN mode set to %s", mode)
+    except IntegrityError:
+        # Another process created the row first
+        db.session.rollback()
+
+
+def pin_mode() -> str:
+    """Current PIN mode without locking (for display)."""
+    return db.session.get(PinState, 1).mode
+
+
+def count_pins() -> int:
+    return User.query.filter(User.pin_code_hash.is_not(None)).count()
+
+
+@pin_transaction
+def change_pin_mode(new_mode: str, current_mode: str) -> int:
+    """
+    Switch the PIN mode and delete ALL stored PINs; returns how many were deleted.
+    current_mode is the mode the admin saw: a concurrent change is refused (409)
+    instead of being switched back.
+    """
+    if new_mode not in PIN_MODES:
+        raise PinError("Unknown PIN mode", 400)
+    state = _lock_state()
+    if state.mode != current_mode:
+        db.session.rollback()
+        raise PinError("The PIN mode was changed meanwhile; please reload", 409)
+    if new_mode == state.mode:
+        db.session.rollback()
+        return 0
+    count = User.query.filter(User.pin_code_hash.is_not(None)).update(
+        {"pin_code_hash": None}, synchronize_session=False
+    )
+    state.mode = new_mode
     db.session.commit()
+    current_app.logger.warning(
+        "PIN MODE CHANGE %s-to-%s: invalidated %d PINs", current_mode, new_mode, count
+    )
+    return count
 
 
 def require_pin_mode(expected: str | None = None) -> str:
-    state = _lock_state()
-    mode = current_app.config["PIN_MODE"]
-    if state.mode != mode:
-        raise PinError("PIN deployment mode changed; restart this service", 503)
+    """Current mode, locked until the transaction ends so a mode change cannot
+    interleave with PIN operations."""
+    mode = _lock_state().mode
     if expected is not None and mode != expected:
         raise PinError("PINs are managed by your identity provider", 403)
     return mode

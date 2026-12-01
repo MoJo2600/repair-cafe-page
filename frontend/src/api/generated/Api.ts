@@ -63,6 +63,8 @@ import {
   PinDashboardSummaryResponse,
   PinGenerateRequest,
   PinGeneratedResponse,
+  PinModeChange,
+  PinModeResponse,
   PinSessionActionResponse,
   PinSessionStatusResponse,
   PinStatusResponse,
@@ -515,6 +517,38 @@ export class Api<
       method: "POST",
       body: data,
       type: ContentType.FormData,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetPinMode
+   * @summary Get the PIN mode and how many PINs a change would delete (admin only).
+   * @request GET:/api/config/pin-mode
+   */
+  getPinMode = (params: RequestParams = {}) =>
+    this.request<PinModeResponse, any>({
+      path: `/api/config/pin-mode`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name UpdatePinMode
+   * @summary Switch the PIN mode (admin only). Deletes ALL stored PINs.
+   * @request PUT:/api/config/pin-mode
+   */
+  updatePinMode = (body: PinModeChange, params: RequestParams = {}) =>
+    this.request<PinModeResponse, void>({
+      path: `/api/config/pin-mode`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

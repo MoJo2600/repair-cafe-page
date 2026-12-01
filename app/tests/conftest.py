@@ -14,8 +14,9 @@ os.environ.setdefault("FLASK_SECRET_KEY", "test-secret")
 os.environ["CREATE_TABLES_ON_STARTUP"] = "1"
 for key in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL"):
     os.environ[key] = ""
+# Seeds the PIN mode of each fresh test database (as before: provider PINs)
 os.environ["PIN_MODE"] = "oidc"
-os.environ["PIN_MODE_RESET_ACK"] = ""
+os.environ.pop("PIN_MODE_RESET_ACK", None)
 os.environ["OIDC_SCOPES"] = "openid email profile"
 os.environ["OIDC_PIN_CLAIM"] = "pin_code"
 os.environ["OIDC_ADMIN_CLAIM"] = "repaircafe_admin"

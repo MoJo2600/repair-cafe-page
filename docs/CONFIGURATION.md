@@ -61,14 +61,17 @@ SSO is enabled when `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
 | `OIDC_ADMIN_CLAIM` | `repaircafe_admin` | boolean admin claim; empty disables the mapping |
 | `OIDC_GROUPS_CLAIM` | `groups` | group-list claim; empty disables it |
 | `OIDC_DENIED_GROUPS` | empty | comma-separated groups whose login is refused |
-| `OIDC_PIN_CLAIM` | `pin_code` | six-digit PIN claim (only with `PIN_MODE=oidc`) |
+| `OIDC_PIN_CLAIM` | `pin_code` | six-digit PIN claim (only when the PINs come from the provider) |
 
 ## PINs
 
+Who owns the PINs is chosen under **Einstellungen → Anmeldung → PIN-Verwaltung**;
+switching deletes all stored PINs ([AUTHENTICATION.md](AUTHENTICATION.md#switching-pin-mode)).
+
 | Variable | Default | Purpose |
 |---|---|---|
-| `PIN_MODE` | `oidc` (`.env.example`: `local`) | `local`: users generate their PIN in the profile. `oidc`: PIN comes from the identity provider |
-| `PIN_MODE_RESET_ACK` | empty | `oidc-to-local` or `local-to-oidc` to confirm a mode switch, which deletes all PINs |
+| `PIN_MODE` | unset | seeds the mode on the very first start only: `local` (users generate their PIN in the profile) or `oidc` (PIN comes from the identity provider). Unset: `oidc` if SSO is configured or PINs already exist, else `local` |
+| `PIN_MODE_RESET_ACK` | — | no longer used; ignored with a warning |
 
 ## Login limits
 

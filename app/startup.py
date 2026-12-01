@@ -14,17 +14,19 @@ from werkzeug.security import generate_password_hash
 from app.extensions import db
 from app.models import User
 from app.services.document_service import ensure_system_document_templates
-from app.services.pin_service import reconcile_pin_mode
+from app.services.pin_service import ensure_pin_state
 from app.services.runtime_settings import seed_from_environment
 
 
 def run_startup_tasks(app: Flask) -> None:
     """
     Make the database ready for the app: an admin exists, the built-in document
-    templates exist, every runtime setting has a row (seeded once from the
-    environment) and the stored PIN mode matches PIN_MODE. A PIN mode change
-    without PIN_MODE_RESET_ACK raises RuntimeError and must stop the start.
+    templates exist, every runtime setting has a row and the PIN mode is set
+    (both seeded once from the environment). An invalid configuration raises
+    RuntimeError and must stop the start.
     """
+    if not app.config["OIDC_SCOPES"].strip():
+        raise RuntimeError("OIDC_SCOPES must not be empty")
     with app.app_context():
         # Only for tests and throwaway setups; migrations create the real schema
         if os.environ.get("CREATE_TABLES_ON_STARTUP") == "1":
@@ -32,7 +34,7 @@ def run_startup_tasks(app: Flask) -> None:
         ensure_admin_user(app)
         ensure_system_document_templates()
         seed_from_environment()
-        reconcile_pin_mode()
+        ensure_pin_state()
 
 
 def ensure_admin_user(app: Flask) -> None:

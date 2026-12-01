@@ -36,10 +36,10 @@ services:
       OIDC_ADMIN_CLAIM: ${OIDC_ADMIN_CLAIM-repaircafe_admin}
       OIDC_GROUPS_CLAIM: ${OIDC_GROUPS_CLAIM-groups}
       OIDC_DENIED_GROUPS: ${OIDC_DENIED_GROUPS:-}
-      PIN_MODE: ${PIN_MODE-oidc}
-      PIN_MODE_RESET_ACK: ${PIN_MODE_RESET_ACK:-}
       # Former settings: they only seed the settings page once on first start,
       # afterwards they are ignored (see docs/CONFIGURATION.md).
+      # PIN mode -> Einstellungen -> Anmeldung
+      PIN_MODE: ${PIN_MODE:-}
       # Login limits -> Einstellungen -> Anmeldung
       PIN_MAX_FAILED_PER_SESSION: ${PIN_MAX_FAILED_PER_SESSION:-}
       PIN_MAX_FAILED_PER_ACCOUNT: ${PIN_MAX_FAILED_PER_ACCOUNT:-}

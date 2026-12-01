@@ -241,10 +241,9 @@ def test_invalid_or_removed_provider_pin_clears_old_value(client, sso, value):
 
 
 def test_local_mode_does_not_sync_provider_pin(client, sso, app):
-    from app.services.pin_service import generate_pin, reconcile_pin_mode
+    from app.services.pin_service import change_pin_mode, generate_pin
 
-    app.config.update(PIN_MODE="local", PIN_MODE_RESET_ACK="oidc-to-local")
-    reconcile_pin_mode()
+    change_pin_mode("local", "oidc")
     _sso_login(client, sso)
     user = User.query.filter_by(oidc_sub="hashed-sub-1").one()
     assert user.pin_code_hash is None

@@ -34,9 +34,9 @@ On every container start, `entrypoint.backend.sh` runs, before Gunicorn:
 
 1. `run_migrations.py` — Alembic upgrade to head.
 2. `run_startup_tasks.py` (`app/startup.py`) — creates an admin with a generated
-   password if none exists, creates the built-in document templates, and checks that the
-   PIN mode in the database matches `PIN_MODE`. An unacknowledged PIN mode change stops
-   the start.
+   password if none exists, creates the built-in document templates, writes missing
+   runtime settings and, on the very first start, the PIN mode (both seeded once from
+   the environment).
 
 Production runs `wsgi.py` in Gunicorn with **one worker and four threads**. The login
 rate limiter keeps its counters in that worker's memory.

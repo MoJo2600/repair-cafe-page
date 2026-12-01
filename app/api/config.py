@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
+from app.auth.oidc import oidc_enabled
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
@@ -19,10 +20,12 @@ from app.schemas import (
     AppConfigUpdate,
     FeaturesResponse,
     LabelPrinterSettingsUpdate,
+    PinModeChange,
+    PinModeResponse,
     PruefgeraetResponse,
     SecuritySettingsUpdate,
 )
-from app.services import runtime_settings
+from app.services import pin_service, runtime_settings
 from app.services.label_service import label_printer_ready
 from app.validation import parse_request
 
@@ -441,6 +444,73 @@ def update_security_settings():
         description: Invalid request body or value out of range
     """
     return _update_settings(runtime_settings.SECURITY, SecuritySettingsUpdate)
+
+
+def _pin_mode_response() -> dict:
+    return PinModeResponse(
+        mode=pin_service.pin_mode(),
+        pin_count=pin_service.count_pins(),
+        oidc_enabled=oidc_enabled(),
+    ).model_dump()
+
+
+@config_bp.route("/config/pin-mode", methods=["GET"])
+@admin_required
+def get_pin_mode():
+    """
+    Get the PIN mode and how many PINs a change would delete (admin only).
+    ---
+    operationId: getPinMode
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current PIN mode
+        schema:
+          $ref: '#/definitions/PinModeResponse'
+    """
+    return json_response(_pin_mode_response())
+
+
+@config_bp.route("/config/pin-mode", methods=["PUT"])
+@admin_required
+def update_pin_mode():
+    """
+    Switch the PIN mode (admin only). Deletes ALL stored PINs.
+    ---
+    operationId: updatePinMode
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/PinModeChange'
+    responses:
+      200:
+        description: New PIN mode
+        schema:
+          $ref: '#/definitions/PinModeResponse'
+      400:
+        description: Invalid request or deletion not confirmed
+      409:
+        description: Mode changed meanwhile, or SSO is not configured for mode oidc
+    """
+    body, err = parse_request(PinModeChange)
+    if err:
+        return err
+    assert body is not None
+    if body.mode == "oidc" and body.current_mode != "oidc" and not oidc_enabled():
+        return error_response(
+            "SSO ist nicht eingerichtet; PINs können nicht vom Anbieter kommen", 409
+        )
+    try:
+        deleted = pin_service.change_pin_mode(body.mode, body.current_mode)
+    except pin_service.PinError as error:
+        return error_response(str(error), error.status)
+    current_app.logger.info("PIN mode set to %s by admin (%d PINs deleted)", body.mode, deleted)
+    return json_response(_pin_mode_response())
 
 
 @config_bp.route("/config/features", methods=["GET"])
