@@ -59,6 +59,10 @@ import {
   ListVdeTestsParams,
   LoginRequest,
   OidcLoginParams,
+  OidcSettingsResponse,
+  OidcSettingsUpdate,
+  OidcTestRequest,
+  OidcTestResponse,
   PinAutoLockRequest,
   PinDashboardSummaryResponse,
   PinGenerateRequest,
@@ -517,6 +521,55 @@ export class Api<
       method: "POST",
       body: data,
       type: ContentType.FormData,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name GetOidcSettings
+   * @summary Get the SSO (OIDC) settings without the client secret (admin only).
+   * @request GET:/api/config/oidc
+   */
+  getOidcSettings = (params: RequestParams = {}) =>
+    this.request<OidcSettingsResponse, any>({
+      path: `/api/config/oidc`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * @description An omitted client_secret keeps the stored one.<br/>
+   *
+   * @tags Configuration
+   * @name UpdateOidcSettings
+   * @summary Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.
+   * @request PUT:/api/config/oidc
+   */
+  updateOidcSettings = (body: OidcSettingsUpdate, params: RequestParams = {}) =>
+    this.request<OidcSettingsResponse, void>({
+      path: `/api/config/oidc`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Configuration
+   * @name TestOidcProvider
+   * @summary Fetch the provider's discovery document for an issuer (admin only).
+   * @request POST:/api/config/oidc/test
+   */
+  testOidcProvider = (body: OidcTestRequest, params: RequestParams = {}) =>
+    this.request<OidcTestResponse, void>({
+      path: `/api/config/oidc/test`,
+      method: "POST",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

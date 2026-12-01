@@ -691,6 +691,180 @@
       ],
       "type": "object"
     },
+    "OidcSettingsResponse": {
+      "properties": {
+        "active": {
+          "description": "Whether SSO login is offered right now",
+          "type": "boolean"
+        },
+        "admin_claim": {
+          "default": "repaircafe_admin",
+          "description": "Boolean claim granting admin rights; empty disables the mapping",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "client_id": {
+          "default": "",
+          "description": "Client ID of the registered app",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "client_secret_set": {
+          "description": "Whether a client secret is stored",
+          "type": "boolean"
+        },
+        "denied_groups": {
+          "default": "",
+          "description": "Comma-separated, case-sensitive groups whose SSO login is refused",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "description": "Offer SSO login (requires issuer, client and secret)",
+          "type": "boolean"
+        },
+        "groups_claim": {
+          "default": "groups",
+          "description": "Claim with the user's groups; empty disables group checks",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "issuer": {
+          "default": "",
+          "description": "Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+          "maxLength": 500,
+          "pattern": "^(https?://\\S+)?$",
+          "type": "string"
+        },
+        "pin_claim": {
+          "default": "pin_code",
+          "description": "Claim with the six-digit PIN (when PINs come from the provider)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string"
+        },
+        "redirect_uri": {
+          "description": "Redirect URI to register at the provider; empty without PUBLIC_URL",
+          "type": "string"
+        },
+        "scopes": {
+          "default": "openid email profile",
+          "description": "Space-separated scopes; must include openid",
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "client_secret_set",
+        "redirect_uri",
+        "active"
+      ],
+      "type": "object"
+    },
+    "OidcSettingsUpdate": {
+      "properties": {
+        "admin_claim": {
+          "default": null,
+          "description": "Boolean claim granting admin rights; empty disables the mapping",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "client_id": {
+          "default": null,
+          "description": "Client ID of the registered app",
+          "maxLength": 255,
+          "type": "string",
+          "x-nullable": true
+        },
+        "client_secret": {
+          "default": null,
+          "description": "Client secret (write-only, stored encrypted)",
+          "maxLength": 500,
+          "type": "string",
+          "x-nullable": true
+        },
+        "denied_groups": {
+          "default": null,
+          "description": "Comma-separated, case-sensitive groups whose SSO login is refused",
+          "maxLength": 1000,
+          "type": "string",
+          "x-nullable": true
+        },
+        "enabled": {
+          "default": null,
+          "description": "Offer SSO login (requires issuer, client and secret)",
+          "type": "boolean",
+          "x-nullable": true
+        },
+        "groups_claim": {
+          "default": null,
+          "description": "Claim with the user's groups; empty disables group checks",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "issuer": {
+          "default": null,
+          "description": "Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+          "maxLength": 500,
+          "pattern": "^(https?://\\S+)?$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "pin_claim": {
+          "default": null,
+          "description": "Claim with the six-digit PIN (when PINs come from the provider)",
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]*$",
+          "type": "string",
+          "x-nullable": true
+        },
+        "scopes": {
+          "default": null,
+          "description": "Space-separated scopes; must include openid",
+          "maxLength": 500,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
+    "OidcTestRequest": {
+      "properties": {
+        "issuer": {
+          "maxLength": 500,
+          "minLength": 1,
+          "pattern": "^https?://\\S+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issuer"
+      ],
+      "type": "object"
+    },
+    "OidcTestResponse": {
+      "properties": {
+        "message": {
+          "description": "What was found or what went wrong",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "message"
+      ],
+      "type": "object"
+    },
     "PinAutoLockRequest": {
       "properties": {
         "enabled": {
@@ -3386,6 +3560,82 @@
           }
         },
         "summary": "Upload and activate a new logo image (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/oidc": {
+      "get": {
+        "operationId": "getOidcSettings",
+        "responses": {
+          "200": {
+            "description": "Current SSO settings",
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsResponse"
+            }
+          }
+        },
+        "summary": "Get the SSO (OIDC) settings without the client secret (admin only).",
+        "tags": [
+          "Configuration"
+        ]
+      },
+      "put": {
+        "description": "An omitted client_secret keeps the stored one.<br/>",
+        "operationId": "updateOidcSettings",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated SSO settings",
+            "schema": {
+              "$ref": "#/definitions/OidcSettingsResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid value, or SSO switched on while incomplete"
+          }
+        },
+        "summary": "Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.",
+        "tags": [
+          "Configuration"
+        ]
+      }
+    },
+    "/api/config/oidc/test": {
+      "post": {
+        "operationId": "testOidcProvider",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/OidcTestRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check result (ok is false when the provider was not usable)",
+            "schema": {
+              "$ref": "#/definitions/OidcTestResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid issuer URL"
+          }
+        },
+        "summary": "Fetch the provider's discovery document for an issuer (admin only).",
         "tags": [
           "Configuration"
         ]

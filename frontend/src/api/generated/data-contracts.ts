@@ -395,6 +395,141 @@ export interface LoginRequest {
   username: string;
 }
 
+export interface OidcSettingsResponse {
+  /** Whether SSO login is offered right now */
+  active: boolean;
+  /**
+   * Boolean claim granting admin rights; empty disables the mapping
+   * @maxLength 100
+   * @default "repaircafe_admin"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  admin_claim?: string;
+  /**
+   * Client ID of the registered app
+   * @maxLength 255
+   * @default ""
+   */
+  client_id?: string;
+  /** Whether a client secret is stored */
+  client_secret_set: boolean;
+  /**
+   * Comma-separated, case-sensitive groups whose SSO login is refused
+   * @maxLength 1000
+   * @default ""
+   */
+  denied_groups?: string;
+  /**
+   * Offer SSO login (requires issuer, client and secret)
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * Claim with the user's groups; empty disables group checks
+   * @maxLength 100
+   * @default "groups"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  groups_claim?: string;
+  /**
+   * Issuer URL; discovery at <issuer>/.well-known/openid-configuration
+   * @maxLength 500
+   * @default ""
+   * @pattern ^(https?://\S+)?$
+   */
+  issuer?: string;
+  /**
+   * Claim with the six-digit PIN (when PINs come from the provider)
+   * @maxLength 100
+   * @default "pin_code"
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  pin_claim?: string;
+  /** Redirect URI to register at the provider; empty without PUBLIC_URL */
+  redirect_uri: string;
+  /**
+   * Space-separated scopes; must include openid
+   * @maxLength 500
+   * @default "openid email profile"
+   */
+  scopes?: string;
+}
+
+export interface OidcSettingsUpdate {
+  /**
+   * Boolean claim granting admin rights; empty disables the mapping
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  admin_claim?: string | null;
+  /**
+   * Client ID of the registered app
+   * @maxLength 255
+   * @default null
+   */
+  client_id?: string | null;
+  /**
+   * Client secret (write-only, stored encrypted)
+   * @maxLength 500
+   * @default null
+   */
+  client_secret?: string | null;
+  /**
+   * Comma-separated, case-sensitive groups whose SSO login is refused
+   * @maxLength 1000
+   * @default null
+   */
+  denied_groups?: string | null;
+  /**
+   * Offer SSO login (requires issuer, client and secret)
+   * @default null
+   */
+  enabled?: boolean | null;
+  /**
+   * Claim with the user's groups; empty disables group checks
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  groups_claim?: string | null;
+  /**
+   * Issuer URL; discovery at <issuer>/.well-known/openid-configuration
+   * @maxLength 500
+   * @default null
+   * @pattern ^(https?://\S+)?$
+   */
+  issuer?: string | null;
+  /**
+   * Claim with the six-digit PIN (when PINs come from the provider)
+   * @maxLength 100
+   * @default null
+   * @pattern ^[A-Za-z0-9_.:-]*$
+   */
+  pin_claim?: string | null;
+  /**
+   * Space-separated scopes; must include openid
+   * @maxLength 500
+   * @default null
+   */
+  scopes?: string | null;
+}
+
+export interface OidcTestRequest {
+  /**
+   * @minLength 1
+   * @maxLength 500
+   * @pattern ^https?://\S+$
+   */
+  issuer: string;
+}
+
+export interface OidcTestResponse {
+  /** What was found or what went wrong */
+  message: string;
+  ok: boolean;
+}
+
 export interface PinAutoLockRequest {
   enabled: boolean;
 }

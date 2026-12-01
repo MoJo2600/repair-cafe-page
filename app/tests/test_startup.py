@@ -58,10 +58,3 @@ def test_pin_mode_variable_only_seeds_the_first_start(bare_app, monkeypatch):
 
     with bare_app.app_context():
         assert db.session.get(PinState, 1).mode == "oidc"
-
-
-def test_empty_oidc_scopes_stop_the_start(bare_app):
-    bare_app.config["OIDC_SCOPES"] = " "
-
-    with pytest.raises(RuntimeError, match="OIDC_SCOPES"):
-        run_startup_tasks(bare_app)

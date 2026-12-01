@@ -28,6 +28,8 @@ services:
       # Over plain HTTP (local network / Pi) keep this "false".
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # SSO -> Einstellungen -> Anmeldung; seeds once like the variables below.
+      # Scopes/claims keep their defaults here: an empty claim disables a mapping.
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}

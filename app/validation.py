@@ -16,7 +16,7 @@ from app.api.responses import error_response
 logger = logging.getLogger(__name__)
 
 
-def _validation_error_response(error: ValidationError) -> Response:
+def validation_error_response(error: ValidationError) -> Response:
     details = [f"{' -> '.join(str(x) for x in err['loc'])}: {err['msg']}" for err in error.errors()]
     return error_response("Validation failed", 400, details=details)
 
@@ -40,7 +40,7 @@ def parse_request(schema_class):
         return schema_class.model_validate(data), None
     except ValidationError as e:
         logger.warning("Validation error for %s: %s", schema_class.__name__, e)
-        return None, _validation_error_response(e)
+        return None, validation_error_response(e)
 
 
 def validate_request(schema_class):

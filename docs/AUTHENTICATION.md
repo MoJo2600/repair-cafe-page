@@ -30,13 +30,25 @@ are limited per IP and per username (Einstellungen → Anmeldung).
 Any provider with discovery and the authorization code flow works (tested with
 Authentik).
 
-1. Register an OIDC application at the provider with the redirect URI
-   `<PUBLIC_URL>/api/auth/oidc/callback`.
-2. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `PUBLIC_URL`.
-3. Use HTTPS and `SESSION_COOKIE_SECURE=true`.
+1. Set `PUBLIC_URL` in `.env`, use HTTPS and `SESSION_COOKIE_SECURE=true`.
+2. Register an OIDC application at the provider with the redirect URI
+   `<PUBLIC_URL>/api/auth/oidc/callback` (shown on the settings page).
+3. Log in as a local admin and open **Einstellungen → Anmeldung → Single Sign-on**:
+   enter the issuer URL, check it with **Verbindung testen**, enter client ID and
+   secret, switch SSO on and save. It applies to the next login, without a restart.
 
-While SSO is enabled, password login is only available to **local admins** as a
-break-glass option.
+The client secret is stored encrypted (key derived from `FLASK_SECRET_KEY`) and never
+shown again; leave the field empty to keep it. If `FLASK_SECRET_KEY` changes, the
+secret cannot be decrypted any more and has to be entered again.
+
+While SSO is active, password login is only available to **local admins** as a
+break-glass option, so a broken SSO configuration can always be fixed. SSO can only
+be switched on when issuer, client ID, secret and `PUBLIC_URL` are set. Accounts
+created by SSO have no password: if SSO is switched off, they cannot log in.
+
+On the first start the settings are taken once from `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET` (SSO is switched on when all three are set), `OIDC_SCOPES` and
+the claim variables below; afterwards these variables are ignored.
 
 Login requests fresh authentication (`prompt=login`), so on a shared PC the next person
 cannot reuse the previous person's provider session. Requests that already passed
@@ -45,17 +57,18 @@ session, so there is only one login from outside.
 
 ### Claims
 
-Claim names refer to top-level claims. Set an optional mapping to empty to disable it.
+Claim names refer to top-level claims and are set under **Scopes, Claims und Gruppen**
+on the settings page. Set an optional mapping to empty to disable it.
 `sub`, `email`, `name` and `preferred_username` have their usual meaning.
 
 | Claim | Effect |
 |---|---|
-| `OIDC_ADMIN_CLAIM` | admin if boolean `true` or the string `"true"`; any other value means non-admin. Synchronized on every login |
-| `OIDC_GROUPS_CLAIM` + `OIDC_DENIED_GROUPS` | login refused if the user is in a denied group (deny-list; empty = no restriction) |
-| `OIDC_PIN_CLAIM` | the user's PIN, only when the PINs come from the provider |
+| Admin-Claim (`repaircafe_admin`) | admin if boolean `true` or the string `"true"`; any other value means non-admin. Synchronized on every login |
+| Gruppen-Claim (`groups`) + Gesperrte Gruppen | login refused if the user is in a denied group (deny-list; empty = no restriction) |
+| PIN-Claim (`pin_code`) | the user's PIN, only when the PINs come from the provider |
 
 If the admin or PIN claim is **missing** from the token (usually because its scope is
-not in `OIDC_SCOPES`), the stored admin flag and PIN are kept and a warning is logged.
+not in the scopes), the stored admin flag and PIN are kept and a warning is logged.
 A PIN claim that is present but empty or invalid removes the stored PIN.
 
 Switching to a different issuer for an existing database needs a deliberate account
@@ -63,13 +76,13 @@ migration: subjects are not re-linked across issuers.
 
 ### Example: easyVerein via Authentik
 
-```dotenv
-OIDC_SCOPES=openid email profile repaircafe
-OIDC_PIN_CLAIM=door_code
-OIDC_ADMIN_CLAIM=repaircafe_admin
-OIDC_GROUPS_CLAIM=groups
-OIDC_DENIED_GROUPS=Kind
-```
+| Field | Value |
+|---|---|
+| Scopes | `openid email profile repaircafe` |
+| PIN-Claim | `door_code` |
+| Admin-Claim | `repaircafe_admin` |
+| Gruppen-Claim | `groups` |
+| Gesperrte Gruppen | `Kind` |
 
 Then set **PIN-Verwaltung** to "Beim Identitätsanbieter" (see [PINs](#pins)). For a
 standard provider without a PIN claim keep "In dieser Anwendung" and the default scopes.
@@ -89,7 +102,7 @@ generate a PIN. It is shown once and cannot be retrieved later; a forgotten PIN 
 replaced, with confirmation. Nothing is generated automatically. Provider PIN claims
 are ignored.
 
-**Beim Identitätsanbieter (`oidc`)** — the PIN comes from `OIDC_PIN_CLAIM` and is refreshed on every
+**Beim Identitätsanbieter (`oidc`)** — the PIN comes from the PIN claim and is refreshed on every
 SSO login. Generating PINs in the profile (and through the API) is disabled; users look
 up their PIN at the provider (e.g. their easyVerein profile). If a provider reassigns a
 PIN, it is removed from its previous holder. There is no local fallback.

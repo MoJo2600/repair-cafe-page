@@ -732,6 +732,112 @@ class SecuritySettings(BaseModel):
 SecuritySettingsUpdate = settings_update_model(SecuritySettings, "SecuritySettingsUpdate")
 
 
+# Claim names are top-level keys of the ID token / userinfo; empty disables a mapping.
+_CLAIM_PATTERN = r"^[A-Za-z0-9_.:-]*$"
+
+
+class OidcSettings(BaseModel):
+    """Settings group "oidc": SSO login via an OpenID Connect provider.
+
+    client_secret is stored encrypted and never returned by the API."""
+
+    enabled: bool = Field(False, description="Offer SSO login (requires issuer, client and secret)")
+    issuer: str = Field(
+        "",
+        max_length=500,
+        pattern=r"^(https?://\S+)?$",
+        description="Issuer URL; discovery at <issuer>/.well-known/openid-configuration",
+    )
+    client_id: str = Field("", max_length=255, description="Client ID of the registered app")
+    client_secret: str = Field(
+        "", max_length=500, description="Client secret (write-only, stored encrypted)"
+    )
+    scopes: str = Field(
+        "openid email profile",
+        max_length=500,
+        description="Space-separated scopes; must include openid",
+    )
+    pin_claim: str = Field(
+        "pin_code",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Claim with the six-digit PIN (when PINs come from the provider)",
+    )
+    admin_claim: str = Field(
+        "repaircafe_admin",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Boolean claim granting admin rights; empty disables the mapping",
+    )
+    groups_claim: str = Field(
+        "groups",
+        max_length=100,
+        pattern=_CLAIM_PATTERN,
+        description="Claim with the user's groups; empty disables group checks",
+    )
+    denied_groups: str = Field(
+        "",
+        max_length=1000,
+        description="Comma-separated, case-sensitive groups whose SSO login is refused",
+    )
+
+    @field_validator("issuer", "client_id", "client_secret")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("scopes")
+    @classmethod
+    def _require_openid(cls, value: str) -> str:
+        scopes = value.split()
+        if "openid" not in scopes:
+            raise ValueError("scopes must include openid")
+        return " ".join(scopes)
+
+    @field_validator("denied_groups")
+    @classmethod
+    def _normalize_groups(cls, value: str) -> str:
+        groups = dict.fromkeys(g.strip() for g in value.split(",") if g.strip())
+        return ", ".join(groups)
+
+    def denied_group_names(self) -> set[str]:
+        return {g.strip() for g in self.denied_groups.split(",") if g.strip()}
+
+
+OidcSettingsUpdate = settings_update_model(OidcSettings, "OidcSettingsUpdate")
+
+OidcSettingsResponse = create_model(
+    "OidcSettingsResponse",
+    __doc__="OIDC settings without the secret, plus derived values.",
+    **{
+        name: (info.annotation, info)
+        for name, info in OidcSettings.model_fields.items()
+        if name != "client_secret"
+    },
+    client_secret_set=(bool, Field(..., description="Whether a client secret is stored")),
+    redirect_uri=(
+        str,
+        Field(
+            ..., description="Redirect URI to register at the provider; empty without PUBLIC_URL"
+        ),
+    ),
+    active=(bool, Field(..., description="Whether SSO login is offered right now")),
+)
+
+
+class OidcTestRequest(BaseModel):
+    """Issuer whose discovery document should be checked."""
+
+    issuer: str = Field(..., min_length=1, max_length=500, pattern=r"^https?://\S+$")
+
+
+class OidcTestResponse(BaseModel):
+    """Result of fetching the provider's discovery document."""
+
+    ok: bool
+    message: str = Field(..., description="What was found or what went wrong")
+
+
 PinMode = Literal["local", "oidc"]
 
 

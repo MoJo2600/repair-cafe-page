@@ -25,8 +25,6 @@ def run_startup_tasks(app: Flask) -> None:
     (both seeded once from the environment). An invalid configuration raises
     RuntimeError and must stop the start.
     """
-    if not app.config["OIDC_SCOPES"].strip():
-        raise RuntimeError("OIDC_SCOPES must not be empty")
     with app.app_context():
         # Only for tests and throwaway setups; migrations create the real schema
         if os.environ.get("CREATE_TABLES_ON_STARTUP") == "1":

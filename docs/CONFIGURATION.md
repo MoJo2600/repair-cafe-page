@@ -10,8 +10,9 @@ features, label printer, logo, PDF templates, celebration sound, dropdown values
 devices) are not environment variables; they live in the database and `/data` and are
 edited under **Einstellungen**. They apply without a restart.
 
-Some runtime settings used to be environment variables (see [Login limits](#login-limits)
-and [Label printer](#label-printer)).
+Some runtime settings used to be environment variables (see
+[Login](#login-oidc--sso), [PINs](#pins), [Login limits](#login-limits) and
+[Label printer](#label-printer)).
 These variables are now **only read once**: on the first start after an update, every
 setting that is not yet in the database is taken from its variable (or the default).
 After that the database wins and the variable is ignored; the backend logs a warning
@@ -39,9 +40,9 @@ The `MYSQL_*` values create the database and user on the first start of an empty
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `FLASK_SECRET_KEY` | — | **required in production.** Signs sessions and keys the PIN hashes. At least 32 characters; generate with `openssl rand -hex 32`. Changing it logs everyone out and invalidates all PINs |
+| `FLASK_SECRET_KEY` | — | **required in production.** Signs sessions and keys the PIN hashes. At least 32 characters; generate with `openssl rand -hex 32`. Changing it logs everyone out, invalidates all PINs and the stored SSO client secret |
 | `FLASK_ENV` | `prod` (compose: `production`) | `development`/`dev` enables debug mode and a random secret key if none is set |
-| `PUBLIC_URL` | empty | URL as seen by the browser, without trailing slash. Required for SSO; QR codes on labels link to it (empty: the address the label was printed from). Shown read-only under Einstellungen |
+| `PUBLIC_URL` | empty | URL as seen by the browser, without trailing slash. Required for SSO (redirect URI); QR codes on labels link to it (empty: the address the label was printed from). Shown read-only under Einstellungen |
 | `SESSION_COOKIE_SECURE` | `true` in production, `false` in development | `true` for HTTPS. Over plain HTTP set `false` (compose default), or the session cookie is never sent back |
 | `DATA_DIR` | `<repo>/data` (container: `/data`) | persistent attachments, logo, celebration sound |
 | `CORS_ORIGINS` | empty | comma-separated exact origins for a separately hosted frontend. Not needed with the nginx / Vite proxy; not forwarded by `compose.yaml` |
@@ -49,19 +50,25 @@ The `MYSQL_*` values create the database and user on the first start of an empty
 
 ## Login (OIDC / SSO)
 
-SSO is enabled when `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and
-`PUBLIC_URL` are all set. Details and claim behaviour: [AUTHENTICATION.md](AUTHENTICATION.md).
+Configured under **Einstellungen → Anmeldung → Single Sign-on (OIDC)**; the client
+secret is stored encrypted. Details and claim behaviour:
+[AUTHENTICATION.md](AUTHENTICATION.md). `PUBLIC_URL` (above) is required.
 
-| Variable | Default | Purpose |
+The following variables only seed these settings once (see above). `OIDC_SCOPES` and
+the claim variables count even when set to empty (an empty claim name disables the
+mapping), so `compose.yaml` passes them with their defaults:
+
+| Variable | Seeds | Default |
 |---|---|---|
-| `OIDC_ISSUER` | empty | issuer URL (discovery at `<issuer>/.well-known/openid-configuration`) |
-| `OIDC_CLIENT_ID` | empty | client ID |
-| `OIDC_CLIENT_SECRET` | empty | client secret |
-| `OIDC_SCOPES` | `openid email profile` | space-separated scopes |
-| `OIDC_ADMIN_CLAIM` | `repaircafe_admin` | boolean admin claim; empty disables the mapping |
-| `OIDC_GROUPS_CLAIM` | `groups` | group-list claim; empty disables it |
-| `OIDC_DENIED_GROUPS` | empty | comma-separated groups whose login is refused |
-| `OIDC_PIN_CLAIM` | `pin_code` | six-digit PIN claim (only when the PINs come from the provider) |
+| `OIDC_ISSUER` | issuer URL | empty |
+| `OIDC_CLIENT_ID` | client ID | empty |
+| `OIDC_CLIENT_SECRET` | client secret | empty |
+| — | SSO switched on | when the three above are set |
+| `OIDC_SCOPES` | scopes (must include `openid`) | `openid email profile` |
+| `OIDC_ADMIN_CLAIM` | admin claim | `repaircafe_admin` |
+| `OIDC_GROUPS_CLAIM` | group claim | `groups` |
+| `OIDC_DENIED_GROUPS` | comma-separated groups whose login is refused | empty |
+| `OIDC_PIN_CLAIM` | PIN claim (when the PINs come from the provider) | `pin_code` |
 
 ## PINs
 

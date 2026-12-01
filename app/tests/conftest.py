@@ -12,16 +12,10 @@ import pytest
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("FLASK_SECRET_KEY", "test-secret")
 os.environ["CREATE_TABLES_ON_STARTUP"] = "1"
-for key in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL"):
-    os.environ[key] = ""
+os.environ["PUBLIC_URL"] = ""
 # Seeds the PIN mode of each fresh test database (as before: provider PINs)
 os.environ["PIN_MODE"] = "oidc"
 os.environ.pop("PIN_MODE_RESET_ACK", None)
-os.environ["OIDC_SCOPES"] = "openid email profile"
-os.environ["OIDC_PIN_CLAIM"] = "pin_code"
-os.environ["OIDC_ADMIN_CLAIM"] = "repaircafe_admin"
-os.environ["OIDC_GROUPS_CLAIM"] = "groups"
-os.environ["OIDC_DENIED_GROUPS"] = ""
 
 from werkzeug.security import generate_password_hash  # noqa: E402
 
@@ -34,8 +28,9 @@ from app.startup import run_startup_tasks  # noqa: E402
 # Runtime settings are seeded from the environment at startup; a developer's
 # shell (e.g. LABEL_PRINTER_ENABLED in the devcontainer) must not leak into tests.
 for _group in GROUPS:
-    for _env_name in _group.env.values():
-        os.environ.pop(_env_name, None)
+    for _seed in _group.env.values():
+        for _env_name in _seed.names:
+            os.environ.pop(_env_name, None)
 
 
 @pytest.fixture

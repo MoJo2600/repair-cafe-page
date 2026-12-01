@@ -5,14 +5,15 @@ Reads dropdown data from the settings DB table (replaces dropdown_data.yaml).
 
 import io
 from pathlib import Path
+from typing import Any, Callable
 
 from flask import Blueprint, current_app, request, send_file
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import admin_required, public_endpoint
-from app.auth.oidc import oidc_enabled
+from app.auth.oidc import check_discovery, oidc_enabled, oidc_settings
 from app.extensions import db
 from app.models import SETTING_REPAIR_TYPE, SETTING_TEST_DEVICE, Setting
 from app.schemas import (
@@ -20,6 +21,10 @@ from app.schemas import (
     AppConfigUpdate,
     FeaturesResponse,
     LabelPrinterSettingsUpdate,
+    OidcSettings,
+    OidcSettingsResponse,
+    OidcSettingsUpdate,
+    OidcTestRequest,
     PinModeChange,
     PinModeResponse,
     PruefgeraetResponse,
@@ -27,7 +32,7 @@ from app.schemas import (
 )
 from app.services import pin_service, runtime_settings
 from app.services.label_service import label_printer_ready
-from app.validation import parse_request
+from app.validation import parse_request, validation_error_response
 
 config_bp = Blueprint("config", __name__)
 
@@ -289,15 +294,31 @@ def _settings_response(group: runtime_settings.SettingsGroup):
     return json_response(runtime_settings.load(group).model_dump())
 
 
-def _update_settings(group: runtime_settings.SettingsGroup, update_model: type[BaseModel]):
-    """PUT handler body: validate, store the sent fields, return the whole group."""
+def _update_settings(
+    group: runtime_settings.SettingsGroup,
+    update_model: type[BaseModel],
+    respond: Callable[[], dict] | None = None,
+    check: Callable[[Any], str | None] | None = None,
+):
+    """
+    PUT handler body: validate, store the sent fields, return the whole group.
+    check(merged settings) may refuse the result with a message (400).
+    """
     body, err = parse_request(update_model)
     if err:
         return err
     assert body is not None
-    runtime_settings.save(group, body)
+    try:
+        merged = runtime_settings.save(group, body)
+    except ValidationError as error:
+        db.session.rollback()
+        return validation_error_response(error)
+    problem = check(merged) if check else None
+    if problem:
+        db.session.rollback()
+        return error_response(problem, 400)
     db.session.commit()
-    return _settings_response(group)
+    return json_response(respond()) if respond else _settings_response(group)
 
 
 def _app_config_response() -> dict:
@@ -347,15 +368,7 @@ def update_app_config():
       400:
         description: Invalid request body
     """
-    body, err = parse_request(AppConfigUpdate)
-    if err:
-        return err
-    assert body is not None
-
-    runtime_settings.save(runtime_settings.GENERAL, body)
-    db.session.commit()
-
-    return json_response(_app_config_response())
+    return _update_settings(runtime_settings.GENERAL, AppConfigUpdate, _app_config_response)
 
 
 @config_bp.route("/config/label-printer", methods=["GET"])
@@ -444,6 +457,111 @@ def update_security_settings():
         description: Invalid request body or value out of range
     """
     return _update_settings(runtime_settings.SECURITY, SecuritySettingsUpdate)
+
+
+def _oidc_response() -> dict:
+    settings = oidc_settings()
+    public_url = current_app.config["PUBLIC_URL"]
+    return OidcSettingsResponse(
+        **settings.model_dump(exclude={"client_secret"}),
+        client_secret_set=bool(settings.client_secret),
+        redirect_uri=f"{public_url}/api/auth/oidc/callback" if public_url else "",
+        active=oidc_enabled(settings),
+    ).model_dump()
+
+
+def _oidc_problem(settings: OidcSettings) -> str | None:
+    """SSO can only be switched on when the login would work."""
+    if not settings.enabled:
+        return None
+    required = (
+        ("Issuer", settings.issuer),
+        ("Client-ID", settings.client_id),
+        ("Client-Secret", settings.client_secret),
+    )
+    missing = [label for label, value in required if not value]
+    if missing:
+        return "Zum Aktivieren fehlt: " + ", ".join(missing)
+    if not current_app.config["PUBLIC_URL"]:
+        return "PUBLIC_URL ist nicht gesetzt; ohne sie ist keine SSO-Anmeldung möglich"
+    return None
+
+
+@config_bp.route("/config/oidc", methods=["GET"])
+@admin_required
+def get_oidc_settings():
+    """
+    Get the SSO (OIDC) settings without the client secret (admin only).
+    ---
+    operationId: getOidcSettings
+    tags:
+      - Configuration
+    responses:
+      200:
+        description: Current SSO settings
+        schema:
+          $ref: '#/definitions/OidcSettingsResponse'
+    """
+    return json_response(_oidc_response())
+
+
+@config_bp.route("/config/oidc", methods=["PUT"])
+@admin_required
+def update_oidc_settings():
+    """
+    Update the SSO (OIDC) settings (admin only); omitted fields stay unchanged.
+    An omitted client_secret keeps the stored one.
+    ---
+    operationId: updateOidcSettings
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/OidcSettingsUpdate'
+    responses:
+      200:
+        description: Updated SSO settings
+        schema:
+          $ref: '#/definitions/OidcSettingsResponse'
+      400:
+        description: Invalid value, or SSO switched on while incomplete
+    """
+    return _update_settings(
+        runtime_settings.OIDC, OidcSettingsUpdate, _oidc_response, _oidc_problem
+    )
+
+
+@config_bp.route("/config/oidc/test", methods=["POST"])
+@admin_required
+def test_oidc_provider():
+    """
+    Fetch the provider's discovery document for an issuer (admin only).
+    ---
+    operationId: testOidcProvider
+    tags:
+      - Configuration
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/OidcTestRequest'
+    responses:
+      200:
+        description: Check result (ok is false when the provider was not usable)
+        schema:
+          $ref: '#/definitions/OidcTestResponse'
+      400:
+        description: Invalid issuer URL
+    """
+    body, err = parse_request(OidcTestRequest)
+    if err:
+        return err
+    assert body is not None
+    return json_response(check_discovery(body.issuer.strip()).model_dump())
 
 
 def _pin_mode_response() -> dict:

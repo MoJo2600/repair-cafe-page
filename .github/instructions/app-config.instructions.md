@@ -27,8 +27,15 @@ start the database is the only source.
 ## How runtime settings work
 
 - One Pydantic model per group in `app/schemas.py` (types, defaults, validation).
-- `SettingsGroup(name, model, env={field: ENV_VAR})` in `runtime_settings.py`,
-  listed in `GROUPS`.
+- `SettingsGroup(name, model, env={field: env_var("ENV_VAR")}, secret_fields=...)` in
+  `runtime_settings.py`, listed in `GROUPS`. `env_var(..., empty_is_value=True)` when an
+  empty variable is a real value; `env_all_set(...)` derives a switch from several
+  variables.
+- `secret_fields` are stored encrypted (Fernet, key derived from `FLASK_SECRET_KEY`)
+  and must never be returned: use a separate response model with `<field>_set: bool`
+  (see `OidcSettingsResponse`) and treat an omitted value as "keep".
+- `save()` validates the merged group, so `field_validator`s of the group model apply
+  (the derived Update model only carries the field constraints).
 - Stored as one `app_config` row per field, key `"<group>.<field>"`, value as text
   (`true`/`false` for booleans). `load(group)` parses with the model; missing or
   invalid rows fall back to the defaults.
@@ -60,7 +67,8 @@ start the database is the only source.
 3. Routes in `app/api/config.py`, following `/config/security`: `GET` and
    `PUT /config/xyz`, both `@admin_required` unless non-admins need the values, body
    `$ref: '#/definitions/XyzSettingsUpdate'`; the bodies are
-   `_settings_response(XYZ)` and `_update_settings(XYZ, XyzSettingsUpdate)`.
+   `_settings_response(XYZ)` and `_update_settings(XYZ, XyzSettingsUpdate)`; pass
+   `respond`/`check` for a custom response or a cross-field check (see `/config/oidc`).
 4. Consumers call `runtime_settings.load(runtime_settings.XYZ)` where they need it.
 5. Regenerate the API client, add a card component (see
    `LabelPrinterSettingsCard.vue`; call `configStore.clear()` after saving when it

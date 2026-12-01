@@ -716,7 +716,6 @@ def production_pin_app():
     integration.config.update(
         SQLALCHEMY_DATABASE_URI=_integration_url(),
         SECRET_KEY="pin-integration-only",
-        OIDC_SCOPES="openid email profile",
     )
     db.init_app(integration)
     with integration.app_context():
