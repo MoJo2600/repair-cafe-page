@@ -3,6 +3,35 @@
  * Unlayered rules here take precedence over Vuetify 4's cascade layers.
  */
 
+body {
+  background: rgb(var(--v-theme-background));
+  color: rgb(var(--v-theme-on-background));
+  font-family: Inter, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.v-application {
+  color: rgb(var(--v-theme-on-background));
+}
+
+.v-card {
+  box-shadow:
+    rgba(145, 158, 171, 0.18) 0 0 2px,
+    rgba(145, 158, 171, 0.12) 0 12px 24px -8px;
+}
+
+.v-card.v-card--flat,
+.v-card[variant='flat'] {
+  box-shadow: none;
+}
+
+.v-btn {
+  letter-spacing: 0;
+}
+
+.v-list-item-title {
+  font-weight: 500;
+}
+
 /* Compact file upload: the default 1.5rem title and large icon dominate small screens */
 .v-file-upload-dropzone--density-compact .v-file-upload-title {
   font-size: 1rem;
@@ -20,6 +49,7 @@
 .page-container {
   max-width: 1400px;
   margin-inline: auto;
+  padding-block-start: 28px;
 }
 
 /*

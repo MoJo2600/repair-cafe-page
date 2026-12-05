@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 vi.mock('@/api/client', () => ({
   api: {
+    getAppConfig: vi.fn(),
     getFeatures: vi.fn(),
     getDropdownConfig: vi.fn(),
   },
@@ -15,6 +16,12 @@ const FEATURES = { label_printer: true, repair_handover: false }
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  vi.mocked(api.getAppConfig).mockReset().mockResolvedValue({
+    org_name: 'Repair Café Mitte',
+    org_website: '',
+    repair_handover_enabled: false,
+    public_url: '',
+  })
   vi.mocked(api.getFeatures).mockReset().mockResolvedValue(FEATURES)
   vi.mocked(api.getDropdownConfig)
     .mockReset()
@@ -22,6 +29,15 @@ beforeEach(() => {
 })
 
 describe('configStore', () => {
+  it('loads and exposes the organization name', async () => {
+    const store = useConfigStore()
+
+    await Promise.all([store.loadAppConfig(), store.loadAppConfig()])
+
+    expect(api.getAppConfig).toHaveBeenCalledTimes(1)
+    expect(store.organizationName).toBe('Repair Café Mitte')
+  })
+
   it('loads features once and shares the request', async () => {
     const store = useConfigStore()
 

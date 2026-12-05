@@ -74,6 +74,7 @@ async function logout() {
 <template>
   <v-navigation-drawer
     v-model="drawerOpen"
+    class="app-navigation"
     :permanent="!smAndDown"
     :temporary="smAndDown"
     :width="md ? 112 : 240"
@@ -149,6 +150,24 @@ async function logout() {
 </template>
 
 <style scoped>
+.app-navigation {
+  border-inline-end: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.app-navigation :deep(.v-list) {
+  padding: 12px;
+}
+
+.app-navigation :deep(.v-list-item) {
+  border-radius: 10px;
+  margin-block-end: 4px;
+}
+
+.app-navigation :deep(.v-list-item--active) {
+  color: rgb(var(--v-theme-on-primary));
+  background: rgb(var(--v-theme-primary));
+}
+
 .rail-item {
   justify-content: center;
   padding-inline: 4px;

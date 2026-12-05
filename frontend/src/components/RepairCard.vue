@@ -31,7 +31,7 @@ const photoUrl = computed(() =>
 </script>
 
 <template>
-  <v-card class="d-flex flex-column h-100" border @click="openRepair">
+  <v-card class="repair-card d-flex flex-column h-100" border @click="openRepair">
     <DevicePhoto :src="photoUrl" :category="repair.repair_type?.name" :height="140" />
     <v-card-item>
       <template #prepend>
@@ -67,12 +67,26 @@ const photoUrl = computed(() =>
     </v-card-text>
 
     <v-card-actions class="pa-4 pt-0">
-      <v-btn v-if="isOpen" :color="getRepairStatusColor('In Bearbeitung')" variant="flat" size="large"
-        :prepend-icon="getRepairStatusIcon('In Bearbeitung')" block @click.stop="emit('start', repair)">
+      <v-btn
+        v-if="isOpen"
+        :color="getRepairStatusColor('In Bearbeitung')"
+        variant="flat"
+        size="large"
+        :prepend-icon="getRepairStatusIcon('In Bearbeitung')"
+        block
+        @click.stop="emit('start', repair)"
+      >
         Reparatur starten
       </v-btn>
-      <v-btn v-else color="primary" variant="tonal" size="large" prepend-icon="mdi-clipboard-edit" block
-        @click.stop="openRepair">
+      <v-btn
+        v-else
+        color="primary"
+        variant="tonal"
+        size="large"
+        prepend-icon="mdi-clipboard-edit"
+        block
+        @click.stop="openRepair"
+      >
         Weiter bearbeiten
       </v-btn>
     </v-card-actions>
@@ -80,6 +94,33 @@ const photoUrl = computed(() =>
 </template>
 
 <style scoped>
+.repair-card {
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.repair-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.5);
+  box-shadow:
+    rgba(63, 111, 232, 0.12) 0 0 2px,
+    rgba(63, 111, 232, 0.14) 0 14px 28px -10px;
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repair-card {
+    transition: none;
+  }
+
+  .repair-card:hover {
+    transform: none;
+  }
+}
+
 .line-clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;

@@ -26,7 +26,7 @@ in `color` / `dot-color` / `bg-color`. Admins see every building block at `/styl
 
 | Role | Token | Used for | Never for |
 |---|---|---|---|
-| Brand / action | `primary` | app bar, main buttons, links, selected navigation | statuses, messages |
+| Brand / action | `primary` | main buttons, links, selected navigation, featured surfaces | statuses, messages |
 | Repair status | `status-open`, `status-in-progress`, `status-repaired`, `status-not-repaired` | status chips, repair number avatars, status buttons | anything else |
 | Feedback | `success`, `info`, `warning`, `error` | toasts, alerts, form validation, VDE test result, destructive actions (`error`) | statuses, decoration |
 | Neutral | default surface / `medium-emphasis` text | everything else | — |
@@ -110,6 +110,10 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - Application-wide colors and component defaults are owned by
   `frontend/src/plugins/theme.ts`. Components use semantic theme roles instead of raw
   palette values or repeated component styling.
+- The visual system is a restrained Modernize-style theme: cool neutral page
+  backgrounds, white elevated surfaces, generous 8–12 px radii, subtle borders and
+  soft shadows. The app bar stays neutral so primary blue remains meaningful for
+  selected navigation and actions.
 - Small screens: one column, tabs instead of side-by-side sections, the main action in
   a bottom bar or `v-fab`; dialogs fullscreen (`ResponsiveDialog`).
 - Tables on small screens: no column header; each row becomes one compact entry in the

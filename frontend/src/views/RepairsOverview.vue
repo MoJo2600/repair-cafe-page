@@ -21,7 +21,7 @@ const repairStore = useRepairStore()
 const toast = useToast()
 const { mdAndUp } = useDisplay()
 
-type SectionKey = 'in_progress' | 'open' | 'pickup'
+type SectionKey = 'open' | 'in_progress' | 'pickup'
 const configStore = useConfigStore()
 const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const readyForPickupRepairs = computed(() =>
@@ -59,7 +59,7 @@ const sections = computed(() => [
     ]
     : []),
 ])
-const activeTab = shallowRef<SectionKey>('in_progress')
+const activeTab = shallowRef<SectionKey>('open')
 const visibleSections = computed(() => sections.value.filter((s) => s.key === activeTab.value))
 // Skeletons only on the first load; background refreshes keep the cards
 const initialLoading = computed(() => repairStore.loading && repairStore.repairs.length === 0)
@@ -119,7 +119,7 @@ async function confirmStartRepair(userId: number) {
 <template>
   <v-container fluid class="page-container pb-16">
     <!-- Next repair to start -->
-    <v-card color="primary" class="mb-6">
+    <v-card color="primary" class="next-repair-card mb-6">
       <v-card-item prepend-icon="mdi-tools" title="Nächste Reparatur" />
       <v-card-text>
         <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line" color="transparent" />
@@ -143,8 +143,8 @@ async function confirmStartRepair(userId: number) {
       </v-card-actions>
     </v-card>
 
-    <v-tabs v-model="activeTab" grow class="mb-4">
-      <v-tab v-for="section in sections" :key="section.key" :value="section.key">
+    <v-tabs v-model="activeTab" class="mb-4" color="primary" grow show-arrows>
+      <v-tab v-for="section in sections" :key="section.key" :value="section.key" :prepend-icon="section.icon">
         {{ section.title }}
         <CountBadge :count="section.repairs.length" />
       </v-tab>
@@ -193,6 +193,12 @@ async function confirmStartRepair(userId: number) {
 </template>
 
 <style scoped>
+.next-repair-card {
+  background: linear-gradient(135deg, rgb(var(--v-theme-primary)), #315fd4);
+  border: 0;
+  box-shadow: 0 16px 32px -20px rgba(63, 111, 232, 0.9);
+}
+
 .scanner-fab :deep(.v-fab__container) {
   margin-inline-end: 84px;
 }

@@ -50,6 +50,7 @@ async function saveOrg() {
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
     configStore.clear()
+    configStore.setAppConfig(cfg)
     toast.success('Organisation gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der Organisation'))
@@ -66,6 +67,7 @@ async function saveFeatures() {
     })
     orgForm.value.repair_handover_enabled = cfg.repair_handover_enabled ?? false
     configStore.clear()
+    configStore.setAppConfig(cfg)
     toast.success('Optionale Funktionen gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der optionalen Funktionen'))
