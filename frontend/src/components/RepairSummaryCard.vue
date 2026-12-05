@@ -3,8 +3,14 @@
     <div class="summary-layout">
       <div class="summary-photo">
         <DevicePhoto :src="photoUrl" :category="repairData.repair_type?.name" height="100%" />
-        <v-btn v-if="repairData.id" class="photo-action" variant="flat" size="small" prepend-icon="mdi-camera"
-          @click="openPhotoDialog">
+        <v-btn
+          v-if="repairData.id"
+          class="photo-action"
+          variant="flat"
+          size="small"
+          prepend-icon="mdi-camera"
+          @click="openPhotoDialog"
+        >
           {{ photoUrl ? 'Foto ändern' : 'Foto hinzufügen' }}
         </v-btn>
       </div>
@@ -21,12 +27,21 @@
             Angenommen am {{ formatDate(repairData.datum) }}
           </v-card-subtitle>
           <template v-if="repairData.id" #append>
-            <v-btn icon="mdi-pencil" variant="text" aria-label="Reparatur bearbeiten" @click="openEditDialog" />
+            <v-btn
+              icon="mdi-pencil"
+              variant="text"
+              aria-label="Reparatur bearbeiten"
+              @click="openEditDialog"
+            />
           </template>
         </v-card-item>
 
         <v-card-text>
-          <RepairMeta :status="repairData.status" :category="repairData.repair_type?.name" class="mb-4" />
+          <RepairMeta
+            :status="repairData.status"
+            :category="repairData.repair_type?.name"
+            class="mb-4"
+          />
 
           <div class="text-title-small text-medium-emphasis">Beschreibung des Defekts</div>
           <p class="text-body-large mb-4">{{ repairData.defekt_besch || '–' }}</p>
@@ -34,30 +49,60 @@
           <v-row density="compact">
             <v-col cols="12" sm="6">
               <v-list density="compact" class="py-0" bg-color="transparent">
-                <v-list-item prepend-icon="mdi-account" :title="personName(repairData.customer)" subtitle="Kunde" />
-                <v-list-item v-if="repairData.customer?.telefon" prepend-icon="mdi-phone"
-                  :href="`tel:${repairData.customer.telefon}`" :title="repairData.customer.telefon"
-                  subtitle="Telefon" />
-                <v-list-item v-if="repairData.customer?.email" prepend-icon="mdi-email"
-                  :href="`mailto:${repairData.customer.email}`" :title="repairData.customer.email" subtitle="E-Mail" />
+                <v-list-item
+                  prepend-icon="mdi-account"
+                  :title="personName(repairData.customer)"
+                  subtitle="Kunde"
+                />
+                <v-list-item
+                  v-if="repairData.customer?.telefon"
+                  prepend-icon="mdi-phone"
+                  :href="`tel:${repairData.customer.telefon}`"
+                  :title="repairData.customer.telefon"
+                  subtitle="Telefon"
+                />
+                <v-list-item
+                  v-if="repairData.customer?.email"
+                  prepend-icon="mdi-email"
+                  :href="`mailto:${repairData.customer.email}`"
+                  :title="repairData.customer.email"
+                  subtitle="E-Mail"
+                />
               </v-list>
             </v-col>
             <v-col cols="12" sm="6">
               <v-list density="compact" class="py-0" bg-color="transparent">
-                <v-list-item v-if="repairData.user" prepend-icon="mdi-account-wrench"
-                  :title="personName(repairData.user)" subtitle="Reparateur" />
-                <v-list-item v-if="durationLabel" prepend-icon="mdi-timer-outline" :title="durationLabel.value"
-                  :subtitle="durationLabel.label" />
-                <v-list-item v-if="repairData.status_detail" prepend-icon="mdi-flag-outline"
-                  :title="repairData.status_detail" subtitle="Abschlussgrund" />
+                <v-list-item
+                  v-if="repairData.user"
+                  prepend-icon="mdi-account-wrench"
+                  :title="personName(repairData.user)"
+                  subtitle="Reparateur"
+                />
+                <v-list-item
+                  v-if="durationLabel"
+                  prepend-icon="mdi-timer-outline"
+                  :title="durationLabel.value"
+                  :subtitle="durationLabel.label"
+                />
+                <v-list-item
+                  v-if="repairData.status_detail"
+                  prepend-icon="mdi-flag-outline"
+                  :title="repairData.status_detail"
+                  subtitle="Abschlussgrund"
+                />
               </v-list>
             </v-col>
           </v-row>
 
-          <v-alert v-if="isClosed && repairData.reparatur_besch"
-            :type="repairData.status === 'Repariert' ? 'success' : 'warning'" variant="tonal" density="comfortable"
-            class="current-status-alert mb-2">
-            <div class="text-body-small">{{ repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung' }}
+          <v-alert
+            v-if="isClosed && repairData.reparatur_besch"
+            :type="repairData.status === 'Repariert' ? 'success' : 'warning'"
+            variant="tonal"
+            density="comfortable"
+            class="current-status-alert mb-2"
+          >
+            <div class="text-body-small">
+              {{ repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung' }}
             </div>
             <div class="text-title-large">{{ repairData.reparatur_besch }}</div>
           </v-alert>
@@ -67,18 +112,28 @@
             :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
             :text="repairData.reparatur_besch" class="mt-3" /> -->
 
-          <v-alert v-if="isClosed && (handoverEnabled || repairData.disposed_at)" :type="repairData.disposed_at ? 'error' : repairData.handed_over_at ? 'success' : 'warning'
-            " variant="tonal" :icon="repairData.disposed_at
-              ? 'mdi-delete'
-              : repairData.handed_over_at
-                ? 'mdi-package-check'
-                : 'mdi-package-variant'
-              " :title="repairData.disposed_at
+          <v-alert
+            v-if="isClosed && (handoverEnabled || repairData.disposed_at)"
+            :type="
+              repairData.disposed_at ? 'error' : repairData.handed_over_at ? 'success' : 'warning'
+            "
+            variant="tonal"
+            :icon="
+              repairData.disposed_at
+                ? 'mdi-delete'
+                : repairData.handed_over_at
+                  ? 'mdi-package-check'
+                  : 'mdi-package-variant'
+            "
+            :title="
+              repairData.disposed_at
                 ? 'Entsorgt'
                 : repairData.handed_over_at
                   ? 'An Kunden ausgehändigt'
                   : 'Zur Abholung bereit'
-                " class="mt-3">
+            "
+            class="mt-3"
+          >
             <template v-if="repairData.disposed_at">
               {{ formatDateTime(repairData.disposed_at) }}
               <template v-if="repairData.disposed_by">
@@ -96,8 +151,14 @@
 
           <template v-if="vdeTests && vdeTests.length > 0">
             <div class="text-title-small text-medium-emphasis mt-4 mb-2">Letzter VDE-Test</div>
-            <v-alert v-for="test in vdeTests" :key="test.id" :type="test.gesamtergebnis === true ? 'success' : 'error'"
-              variant="tonal" density="compact" class="mb-2">
+            <v-alert
+              v-for="test in vdeTests"
+              :key="test.id"
+              :type="test.gesamtergebnis === true ? 'success' : 'error'"
+              variant="tonal"
+              density="compact"
+              class="mb-2"
+            >
               <strong>{{ test.gesamtergebnis === true ? 'Bestanden' : 'Nicht bestanden' }}</strong>
               <span class="ml-2 text-body-small">{{ formatDateTime(test.created_at) }}</span>
               <div class="text-body-small mt-1">
@@ -115,12 +176,22 @@
   <ResponsiveDialog v-model="photoDialog" max-width="560" persistent>
     <v-card title="Foto des Geräts">
       <v-card-text>
-        <DevicePhotoCapture v-model="newPhoto" :active="photoDialog" :category="repairData.repair_type?.name" />
+        <DevicePhotoCapture
+          v-model="newPhoto"
+          :active="photoDialog"
+          :category="repairData.repair_type?.name"
+        />
       </v-card-text>
       <v-card-actions>
         <v-spacer />
         <v-btn variant="text" :disabled="savingPhoto" @click="photoDialog = false">Abbrechen</v-btn>
-        <v-btn color="primary" variant="flat" :disabled="!newPhoto" :loading="savingPhoto" @click="savePhoto">
+        <v-btn
+          color="primary"
+          variant="flat"
+          :disabled="!newPhoto"
+          :loading="savingPhoto"
+          @click="savePhoto"
+        >
           Speichern
         </v-btn>
       </v-card-actions>
@@ -136,10 +207,25 @@
       </v-card-title>
       <v-card-text>
         <DateField v-model="editForm.datum" label="Angenommen am" />
-        <v-select v-model="editForm.repair_type_id" :items="repairTypes" item-value="id" item-title="name"
-          label="Kategorie" class="mt-3"></v-select>
-        <v-text-field v-model="editForm.geraet_art" label="Geräte Art / Bezeichnung" class="mt-3"></v-text-field>
-        <v-textarea v-model="editForm.defekt_besch" label="Beschreibung des Defekts" rows="3" class="mt-3"></v-textarea>
+        <v-select
+          v-model="editForm.repair_type_id"
+          :items="repairTypes"
+          item-value="id"
+          item-title="name"
+          label="Kategorie"
+          class="mt-3"
+        ></v-select>
+        <v-text-field
+          v-model="editForm.geraet_art"
+          label="Geräte Art / Bezeichnung"
+          class="mt-3"
+        ></v-text-field>
+        <v-textarea
+          v-model="editForm.defekt_besch"
+          label="Beschreibung des Defekts"
+          rows="3"
+          class="mt-3"
+        ></v-textarea>
       </v-card-text>
       <v-card-actions>
         <v-spacer></v-spacer>
@@ -261,7 +347,7 @@ function openEditDialog() {
     defekt_besch: props.repairData.defekt_besch ?? '',
   }
   // The category select stays empty if loading fails
-  configStore.loadDropdowns().catch(() => { })
+  configStore.loadDropdowns().catch(() => {})
   editDialog.value = true
 }
 

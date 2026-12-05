@@ -246,48 +246,48 @@ const quickActions = computed<QuickAction[]>(() => [
     run: openVdeDialog,
   },
   ...((repairHandoverEnabled.value || repair.value?.disposed_at) &&
-    isClosedRepairStatus(repair.value?.status)
+  isClosedRepairStatus(repair.value?.status)
     ? [
-      {
-        key: 'handover',
-        title: repair.value?.disposed_at
-          ? 'Entsorgung zurücksetzen'
-          : repair.value?.handed_over_at
-            ? 'Zur Abholung zurücksetzen'
-            : 'An Kunden ausgehändigt',
-        icon: repair.value?.disposed_at
-          ? 'mdi-undo'
-          : repair.value?.handed_over_at
-            ? 'mdi-package-variant-closed-remove'
-            : 'mdi-package-check',
-        loading: savingHandover.value,
-        run: () => void (repair.value?.disposed_at ? toggleDisposal() : toggleHandover()),
-        ...(!repair.value?.disposed_at && !repair.value?.handed_over_at
-          ? {
-            secondaryAction: {
-              key: 'disposal',
-              title: 'Gerät als entsorgt protokollieren',
-              icon: 'mdi-delete',
-              loading: savingHandover.value,
-              run: () => {
-                disposalDialog.value = true
-              },
-            },
-          }
-          : {}),
-      },
-    ]
+        {
+          key: 'handover',
+          title: repair.value?.disposed_at
+            ? 'Entsorgung zurücksetzen'
+            : repair.value?.handed_over_at
+              ? 'Zur Abholung zurücksetzen'
+              : 'An Kunden ausgehändigt',
+          icon: repair.value?.disposed_at
+            ? 'mdi-undo'
+            : repair.value?.handed_over_at
+              ? 'mdi-package-variant-closed-remove'
+              : 'mdi-package-check',
+          loading: savingHandover.value,
+          run: () => void (repair.value?.disposed_at ? toggleDisposal() : toggleHandover()),
+          ...(!repair.value?.disposed_at && !repair.value?.handed_over_at
+            ? {
+                secondaryAction: {
+                  key: 'disposal',
+                  title: 'Gerät als entsorgt protokollieren',
+                  icon: 'mdi-delete',
+                  loading: savingHandover.value,
+                  run: () => {
+                    disposalDialog.value = true
+                  },
+                },
+              }
+            : {}),
+        },
+      ]
     : []),
   ...(labelPrinterEnabled.value
     ? [
-      {
-        key: 'label',
-        title: 'Label drucken',
-        icon: 'mdi-printer',
-        loading: printingLabel.value,
-        run: () => void printLabel(),
-      },
-    ]
+        {
+          key: 'label',
+          title: 'Label drucken',
+          icon: 'mdi-printer',
+          loading: printingLabel.value,
+          run: () => void printLabel(),
+        },
+      ]
     : []),
 ])
 
@@ -332,7 +332,7 @@ async function handleVdeSubmit(payload: VdeFormData) {
       selectedRepairStatus.value = repair.value.status || 'In Bearbeitung'
       toast.warning(
         'VDE-Test nicht bestanden. Die Reparatur kann nicht als repariert abgeschlossen werden. ' +
-        'Bitte weiterarbeiten oder den Status auf "Nicht Repariert" setzen.'
+          'Bitte weiterarbeiten oder den Status auf "Nicht Repariert" setzen.'
       )
       return
     }
@@ -364,30 +364,49 @@ async function handleVdeSubmit(payload: VdeFormData) {
       <v-row class="align-start">
         <!-- Main column: summary, activity, attachments -->
         <v-col cols="12" md="8">
-          <RepairSummaryCard :repair-data="repair" :vde-tests="latestVdeTests" :logged-duration="loggedDuration"
-            :photo-url="devicePhotoUrl" :handover-enabled="repairHandoverEnabled" @updated="onRepairFieldsUpdated"
-            @photo-changed="reloadAttachments" />
+          <RepairSummaryCard
+            :repair-data="repair"
+            :vde-tests="latestVdeTests"
+            :logged-duration="loggedDuration"
+            :photo-url="devicePhotoUrl"
+            :handover-enabled="repairHandoverEnabled"
+            @updated="onRepairFieldsUpdated"
+            @photo-changed="reloadAttachments"
+          />
 
           <!-- Small screens: the side panel's assignee moves here -->
           <v-card v-if="!mdAndUp" class="mb-4">
             <v-card-text>
-              <div class="mobile-current-status mb-4"
-                :style="{ color: `rgb(var(--v-theme-${getRepairStatusColor(repair.status)}))` }">
+              <div
+                class="mobile-current-status mb-4"
+                :style="{ color: `rgb(var(--v-theme-${getRepairStatusColor(repair.status)}))` }"
+              >
                 <div class="text-body-small text-medium-emphasis">Aktueller Status</div>
                 <div class="d-flex align-center ga-2 text-title-large font-weight-bold">
                   <v-icon :icon="getRepairStatusIcon(repair.status)" />
                   {{ repair.status }}
                 </div>
               </div>
-              <RepairAssigneeSelect :repair-id="repair.id" :assignee-id="repair.user_id ?? null"
-                @assigned="onAssigned" />
+              <RepairAssigneeSelect
+                :repair-id="repair.id"
+                :assignee-id="repair.user_id ?? null"
+                @assigned="onAssigned"
+              />
             </v-card-text>
           </v-card>
 
           <template v-if="mdAndUp">
-            <RepairActivityTimeline :entries="visibleThreadEntries" :attachment-counts="attachmentCounts"
-              @edit-log="openEditLogDialog" @download-vde="downloadVdePdf" />
-            <RepairAttachmentsPanel v-bind="attachmentsPanelProps" class="mt-6" @changed="reloadAttachments" />
+            <RepairActivityTimeline
+              :entries="visibleThreadEntries"
+              :attachment-counts="attachmentCounts"
+              @edit-log="openEditLogDialog"
+              @download-vde="downloadVdePdf"
+            />
+            <RepairAttachmentsPanel
+              v-bind="attachmentsPanelProps"
+              class="mt-6"
+              @changed="reloadAttachments"
+            />
           </template>
 
           <!-- Small screens: one section at a time -->
@@ -399,61 +418,127 @@ async function handleVdeSubmit(payload: VdeFormData) {
                 <CountBadge v-if="attachments.length" :count="attachments.length" />
               </v-tab>
             </v-tabs>
-            <RepairActivityTimeline v-if="contentTab === 'activity'" :show-title="false" :entries="visibleThreadEntries"
-              :attachment-counts="attachmentCounts" @edit-log="openEditLogDialog" @download-vde="downloadVdePdf" />
-            <RepairAttachmentsPanel v-else v-bind="attachmentsPanelProps" :show-title="false"
-              @changed="reloadAttachments" />
+            <RepairActivityTimeline
+              v-if="contentTab === 'activity'"
+              :show-title="false"
+              :entries="visibleThreadEntries"
+              :attachment-counts="attachmentCounts"
+              @edit-log="openEditLogDialog"
+              @download-vde="downloadVdePdf"
+            />
+            <RepairAttachmentsPanel
+              v-else
+              v-bind="attachmentsPanelProps"
+              :show-title="false"
+              @changed="reloadAttachments"
+            />
           </template>
         </v-col>
 
         <!-- Side panel (md+): stays in view while scrolling -->
         <v-col v-if="mdAndUp" cols="12" md="4" class="side-panel">
-          <RepairStatusPanel :repair-id="repair.id" :status="repair.status" :assignee-id="repair.user_id ?? null"
-            :forward-statuses="forwardNextStatuses" :backward-statuses="backwardNextStatuses"
-            :best-next-status="bestNextStatus" :saving-status="savingStatus" :actions="quickActions"
-            @transition="handleCloseRepair" @assigned="onAssigned" />
+          <RepairStatusPanel
+            :repair-id="repair.id"
+            :status="repair.status"
+            :assignee-id="repair.user_id ?? null"
+            :forward-statuses="forwardNextStatuses"
+            :backward-statuses="backwardNextStatuses"
+            :best-next-status="bestNextStatus"
+            :saving-status="savingStatus"
+            :actions="quickActions"
+            @transition="handleCloseRepair"
+            @assigned="onAssigned"
+          />
         </v-col>
       </v-row>
 
       <!-- Small screens: actions within thumb reach -->
-      <RepairMobileActionBar v-if="!mdAndUp" :forward-statuses="forwardNextStatuses"
-        :backward-statuses="backwardNextStatuses" :best-next-status="bestNextStatus" :saving-status="savingStatus"
-        :actions="quickActions" @transition="handleCloseRepair" />
+      <RepairMobileActionBar
+        v-if="!mdAndUp"
+        :forward-statuses="forwardNextStatuses"
+        :backward-statuses="backwardNextStatuses"
+        :best-next-status="bestNextStatus"
+        :saving-status="savingStatus"
+        :actions="quickActions"
+        @transition="handleCloseRepair"
+      />
     </template>
 
     <template v-if="repair">
       <LogEntryDialog v-model="logDialog" :repair-id="repair.id" @saved="onLogsChanged" />
 
-      <EditLogDialog v-model="editLogDialog" :repair-id="repair.id" :log="editingLog"
-        :attachments="editingLogId ? (logAttachments[editingLogId] ?? []) : []" @changed="onLogsChanged" />
+      <EditLogDialog
+        v-model="editLogDialog"
+        :repair-id="repair.id"
+        :log="editingLog"
+        :attachments="editingLogId ? (logAttachments[editingLogId] ?? []) : []"
+        @changed="onLogsChanged"
+      />
     </template>
 
-    <ReparateurRequiredDialog v-model="transitionDialog" v-model:user-id="transitionUserId" title="Reparatur starten"
+    <ReparateurRequiredDialog
+      v-model="transitionDialog"
+      v-model:user-id="transitionUserId"
+      title="Reparatur starten"
       message="Für den Wechsel von 'Offen' zu 'In Bearbeitung' muss ein Reparateur angegeben werden."
-      confirm-text="Weiter" @confirm="confirmTransitionWithReparateur" />
+      confirm-text="Weiter"
+      @confirm="confirmTransitionWithReparateur"
+    />
 
-    <ConfirmDialog v-model="disposalDialog" title="Entsorgung protokollieren?" confirm-label="Entsorgung protokollieren"
-      icon="mdi-delete" :loading="savingHandover" @confirm="confirmDisposal">
+    <ConfirmDialog
+      v-model="disposalDialog"
+      title="Entsorgung protokollieren?"
+      confirm-label="Entsorgung protokollieren"
+      icon="mdi-delete"
+      :loading="savingHandover"
+      @confirm="confirmDisposal"
+    >
       Das Gerät wird als entsorgt und nicht mehr als abholbereit markiert. Das Zurücksetzen
       korrigiert nur den Eintrag und macht die Entsorgung nicht rückgängig.
     </ConfirmDialog>
 
-    <RepairCompletionDialog v-model="completionDialog" v-model:description="completionData.description"
-      v-model:duration="completionData.duration" v-model:needs-vde-test="completionData.needsVdeTest"
-      :suggested-duration="loggedDuration" :has-any-vde-test="hasVdeTest" :last-vde-test-passed="lastVdeTestPassed"
-      :loading="savingStatus" @confirm="confirmRepairCompletion" />
+    <RepairCompletionDialog
+      v-model="completionDialog"
+      v-model:description="completionData.description"
+      v-model:duration="completionData.duration"
+      v-model:needs-vde-test="completionData.needsVdeTest"
+      :suggested-duration="loggedDuration"
+      :has-any-vde-test="hasVdeTest"
+      :last-vde-test-passed="lastVdeTestPassed"
+      :loading="savingStatus"
+      @confirm="confirmRepairCompletion"
+    />
 
-    <RepairNotRepairableDialog v-model="notRepairableDialog" :suggested-duration="loggedDuration"
-      :loading="savingStatus" @confirm="confirmNotRepairable" />
+    <RepairNotRepairableDialog
+      v-model="notRepairableDialog"
+      :suggested-duration="loggedDuration"
+      :loading="savingStatus"
+      @confirm="confirmNotRepairable"
+    />
 
-    <AbbruchSignatureDialog v-model="abbruchSignatureDialog" :repair-id="repair?.id" :loading="savingStatus"
-      @confirm="confirmAbbruchSignature" />
+    <AbbruchSignatureDialog
+      v-model="abbruchSignatureDialog"
+      :repair-id="repair?.id"
+      :loading="savingStatus"
+      @confirm="confirmAbbruchSignature"
+    />
 
-    <VdeTestDialog v-model="vdeDialog" :saving="savingVde" :repair-id="repair?.id"
-      :selected-repair-status="selectedRepairStatus" :required-for-status="vdeDialogMode === 'close'" :confirm-text="vdeDialogMode === 'close' ? 'VDE speichern & Reparatur abschliessen' : 'VDE speichern'
-        " :cancel-text="vdeDialogMode === 'close' ? 'Zurück zum Abschluss' : 'Abbrechen'"
-      :initial-prufer-user-id="vdeInitialPruferUserId" :users="userStore.users" :pruefgeraete="pruefgeraete"
-      @cancel="returnToRepairCompletion" @submit="handleVdeSubmit" />
+    <VdeTestDialog
+      v-model="vdeDialog"
+      :saving="savingVde"
+      :repair-id="repair?.id"
+      :selected-repair-status="selectedRepairStatus"
+      :required-for-status="vdeDialogMode === 'close'"
+      :confirm-text="
+        vdeDialogMode === 'close' ? 'VDE speichern & Reparatur abschliessen' : 'VDE speichern'
+      "
+      :cancel-text="vdeDialogMode === 'close' ? 'Zurück zum Abschluss' : 'Abbrechen'"
+      :initial-prufer-user-id="vdeInitialPruferUserId"
+      :users="userStore.users"
+      :pruefgeraete="pruefgeraete"
+      @cancel="returnToRepairCompletion"
+      @submit="handleVdeSubmit"
+    />
   </v-container>
 </template>
 

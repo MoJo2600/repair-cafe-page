@@ -191,15 +191,23 @@ const chartOptions = {
       <v-col cols="12" md="5">
         <v-card class="h-100" border>
           <v-card-text>
-            <SectionTitle title="In Bearbeitung" :icon="getRepairStatusIcon('In Bearbeitung')"
-              :count="summary?.in_progress_repairs ?? 0" />
+            <SectionTitle
+              title="In Bearbeitung"
+              :icon="getRepairStatusIcon('In Bearbeitung')"
+              :count="summary?.in_progress_repairs ?? 0"
+            />
             <v-skeleton-loader v-if="initialLoading" type="list-item@2" />
             <p v-else-if="!inProgressItems.length" class="text-body-large text-medium-emphasis">
               Gerade wird nichts repariert
             </p>
             <div v-else class="in-progress-grid">
-              <v-sheet v-for="item in inProgressItems" :key="item.id" border rounded="lg"
-                class="pa-3 d-flex align-center justify-space-between ga-2">
+              <v-sheet
+                v-for="item in inProgressItems"
+                :key="item.id"
+                border
+                rounded="lg"
+                class="pa-3 d-flex align-center justify-space-between ga-2"
+              >
                 <span class="text-headline-small font-weight-bold">#{{ item.id }}</span>
                 <TagChip v-if="item.category" :label="item.category" />
               </v-sheet>
@@ -213,14 +221,22 @@ const chartOptions = {
       <v-col cols="12">
         <v-card border>
           <v-card-text>
-            <SectionTitle title="Zur Abholung bereit" icon="mdi-package-variant"
-              :count="summary.ready_for_pickup_count" />
+            <SectionTitle
+              title="Zur Abholung bereit"
+              icon="mdi-package-variant"
+              :count="summary.ready_for_pickup_count"
+            />
             <p v-if="!readyForPickupItems.length" class="text-body-large text-medium-emphasis">
               Keine Geräte warten auf Abholung
             </p>
             <div v-else class="pickup-grid">
-              <v-sheet v-for="item in readyForPickupItems" :key="item.id" border rounded="lg"
-                class="pa-3 d-flex align-center justify-space-between ga-2">
+              <v-sheet
+                v-for="item in readyForPickupItems"
+                :key="item.id"
+                border
+                rounded="lg"
+                class="pa-3 d-flex align-center justify-space-between ga-2"
+              >
                 <span class="text-headline-small font-weight-bold">#{{ item.id }}</span>
                 <TagChip v-if="item.category" :label="item.category" />
               </v-sheet>
@@ -251,7 +267,12 @@ const chartOptions = {
           <v-card-text>
             <SectionTitle title="Reparaturen über Zeit" icon="mdi-chart-line" />
             <v-skeleton-loader v-if="initialLoading" type="image" />
-            <v-empty-state v-else-if="timeline.length === 0" icon="mdi-chart-line" title="Noch keine Daten" size="48" />
+            <v-empty-state
+              v-else-if="timeline.length === 0"
+              icon="mdi-chart-line"
+              title="Noch keine Daten"
+              size="48"
+            />
             <div v-else class="chart">
               <Line :data="chartData" :options="chartOptions" />
             </div>

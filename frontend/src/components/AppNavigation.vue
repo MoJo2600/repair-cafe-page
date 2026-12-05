@@ -72,8 +72,13 @@ async function logout() {
 </script>
 
 <template>
-  <v-navigation-drawer v-model="drawerOpen" class="app-navigation" :permanent="!smAndDown" :temporary="smAndDown"
-    :width="md ? 112 : 240">
+  <v-navigation-drawer
+    v-model="drawerOpen"
+    class="app-navigation"
+    :permanent="!smAndDown"
+    :temporary="smAndDown"
+    :width="md ? 112 : 240"
+  >
     <v-list nav>
       <template v-for="item in items" :key="item.to">
         <!-- Rail: icon above label, large touch target -->
@@ -83,8 +88,14 @@ async function logout() {
             <span class="text-body-small text-center">{{ item.title }}</span>
           </div>
         </v-list-item>
-        <v-list-item v-else :to="item.to" :prepend-icon="item.icon" :title="item.title" min-height="48"
-          @click="open = false" />
+        <v-list-item
+          v-else
+          :to="item.to"
+          :prepend-icon="item.icon"
+          :title="item.title"
+          min-height="48"
+          @click="open = false"
+        />
       </template>
     </v-list>
 
@@ -92,7 +103,12 @@ async function logout() {
       <v-divider />
       <v-list v-if="authStore.currentUser" nav aria-label="Benutzerkonto">
         <template v-if="md">
-          <v-list-item :to="{ name: 'Profile' }" class="rail-item" min-height="64" aria-label="Mein Profil">
+          <v-list-item
+            :to="{ name: 'Profile' }"
+            class="rail-item"
+            min-height="64"
+            aria-label="Mein Profil"
+          >
             <div class="d-flex flex-column align-center ga-1 py-1">
               <v-icon icon="mdi-account-circle" />
               <span class="text-body-small text-center">Profil</span>
@@ -106,9 +122,20 @@ async function logout() {
           </v-list-item>
         </template>
         <template v-else>
-          <v-list-item :to="{ name: 'Profile' }" prepend-icon="mdi-account-circle" :title="currentUserName"
-            :subtitle="authStore.currentUser.username" aria-label="Mein Profil" @click="open = false" />
-          <v-list-item prepend-icon="mdi-logout" title="Abmelden" :disabled="loggingOut" @click="logout" />
+          <v-list-item
+            :to="{ name: 'Profile' }"
+            prepend-icon="mdi-account-circle"
+            :title="currentUserName"
+            :subtitle="authStore.currentUser.username"
+            aria-label="Mein Profil"
+            @click="open = false"
+          />
+          <v-list-item
+            prepend-icon="mdi-logout"
+            title="Abmelden"
+            :disabled="loggingOut"
+            @click="logout"
+          />
         </template>
       </v-list>
     </template>

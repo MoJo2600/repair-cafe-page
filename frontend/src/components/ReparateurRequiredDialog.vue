@@ -16,15 +16,26 @@
         <div class="d-flex align-center mb-2">
           <span class="text-title-medium">Zuständig</span>
           <v-spacer />
-          <v-btn v-if="canAssignToMe" variant="text" size="small" prepend-icon="mdi-account-arrow-left"
-            @click="assignToMe">
+          <v-btn
+            v-if="canAssignToMe"
+            variant="text"
+            size="small"
+            prepend-icon="mdi-account-arrow-left"
+            @click="assignToMe"
+          >
             Mir zuweisen
           </v-btn>
         </div>
         <v-form ref="formRef" v-model="formValid">
-          <v-autocomplete v-model="userId" :items="userStore.userOptions" label="Reparateur"
-            prepend-inner-icon="mdi-account-wrench" required :loading="userStore.loading"
-            :rules="[(v) => !!v || 'Name des Reparateurs ist erforderlich']" />
+          <v-autocomplete
+            v-model="userId"
+            :items="userStore.userOptions"
+            label="Reparateur"
+            prepend-inner-icon="mdi-account-wrench"
+            required
+            :loading="userStore.loading"
+            :rules="[(v) => !!v || 'Name des Reparateurs ist erforderlich']"
+          />
         </v-form>
       </v-card-text>
 
