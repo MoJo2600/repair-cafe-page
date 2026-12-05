@@ -93,19 +93,32 @@ const emit = defineEmits<{
 
     <v-divider />
     <v-card-text class="d-flex flex-column ga-2">
-      <v-btn
-        v-for="action in actions"
-        :key="action.key"
-        :prepend-icon="action.icon"
-        :loading="action.loading"
-        variant="tonal"
-        color="primary"
-        size="large"
-        block
-        @click="action.run"
-      >
-        {{ action.title }}
-      </v-btn>
+      <div v-for="action in actions" :key="action.key" class="d-flex align-center ga-2">
+        <v-btn
+          :prepend-icon="action.icon"
+          :loading="action.loading"
+          :disabled="action.secondaryAction?.loading"
+          variant="tonal"
+          color="primary"
+          size="large"
+          class="flex-grow-1"
+          @click="action.run"
+        >
+          {{ action.title }}
+        </v-btn>
+        <v-btn
+          v-if="action.secondaryAction"
+          :icon="action.secondaryAction.icon"
+          :aria-label="action.secondaryAction.title"
+          :title="action.secondaryAction.title"
+          :loading="action.secondaryAction.loading"
+          :disabled="action.loading"
+          color="error"
+          variant="tonal"
+          size="small"
+          @click="action.secondaryAction.run"
+        />
+      </div>
     </v-card-text>
   </v-card>
 </template>

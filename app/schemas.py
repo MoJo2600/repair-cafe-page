@@ -345,6 +345,13 @@ class RepairResponse(RepairBase):
     handed_over_by: Optional["UserResponse"] = Field(
         None, description="User who recorded the handover"
     )
+    disposed_at: Optional[datetime] = Field(
+        None, description="Timestamp when the device was disposed"
+    )
+    disposed_by_id: Optional[int] = Field(None, description="User who recorded the disposal")
+    disposed_by: Optional["UserResponse"] = Field(
+        None, description="User who recorded the disposal"
+    )
     qr_token: str = Field(..., max_length=32, description="QR code token")
 
     model_config = ConfigDict(from_attributes=True)
@@ -417,7 +424,8 @@ class RepairLogBase(BaseModel):
         max_length=20,
         description=(
             "Entry type: 'work' for work sessions, 'status_change' for status "
-            "transitions, or 'handover_change' for device handovers"
+            "transitions, 'handover_change' for device handovers, or "
+            "'disposal_change' for device disposal"
         ),
     )
     status_from: Optional[str] = Field(

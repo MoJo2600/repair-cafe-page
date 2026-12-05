@@ -21,7 +21,11 @@ const otherForwardStatuses = computed(() =>
   props.forwardStatuses.filter((status) => status !== props.bestNextStatus)
 )
 const logAction = computed(() => props.actions.find((a) => a.key === 'log'))
-const menuActions = computed(() => props.actions.filter((a) => a.key !== 'log'))
+const menuActions = computed(() =>
+  props.actions
+    .filter((a) => a.key !== 'log')
+    .flatMap((action) => (action.secondaryAction ? [action, action.secondaryAction] : [action]))
+)
 </script>
 
 <template>
@@ -83,6 +87,8 @@ const menuActions = computed(() => props.actions.filter((a) => a.key !== 'log'))
           :key="action.key"
           :prepend-icon="action.icon"
           :title="action.title"
+          :disabled="action.loading"
+          :base-color="action.key === 'disposal' ? 'error' : undefined"
           @click="action.run"
         />
       </v-list>

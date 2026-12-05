@@ -104,14 +104,34 @@
           />
 
           <v-alert
-            v-if="isClosed && handoverEnabled"
-            :type="repairData.handed_over_at ? 'success' : 'warning'"
+            v-if="isClosed && (handoverEnabled || repairData.disposed_at)"
+            :type="
+              repairData.disposed_at ? 'error' : repairData.handed_over_at ? 'success' : 'warning'
+            "
             variant="tonal"
-            :icon="repairData.handed_over_at ? 'mdi-package-check' : 'mdi-package-variant'"
-            :title="repairData.handed_over_at ? 'An Kunden ausgehändigt' : 'Zur Abholung bereit'"
+            :icon="
+              repairData.disposed_at
+                ? 'mdi-delete'
+                : repairData.handed_over_at
+                  ? 'mdi-package-check'
+                  : 'mdi-package-variant'
+            "
+            :title="
+              repairData.disposed_at
+                ? 'Entsorgt'
+                : repairData.handed_over_at
+                  ? 'An Kunden ausgehändigt'
+                  : 'Zur Abholung bereit'
+            "
             class="mt-3"
           >
-            <template v-if="repairData.handed_over_at">
+            <template v-if="repairData.disposed_at">
+              {{ formatDateTime(repairData.disposed_at) }}
+              <template v-if="repairData.disposed_by">
+                · {{ personName(repairData.disposed_by) }}
+              </template>
+            </template>
+            <template v-else-if="repairData.handed_over_at">
               {{ formatDateTime(repairData.handed_over_at) }}
               <template v-if="repairData.handed_over_by">
                 · {{ personName(repairData.handed_over_by) }}

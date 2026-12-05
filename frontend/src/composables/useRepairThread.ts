@@ -4,7 +4,14 @@ import type { RepairLog, VdeTestResponse, Repair } from '@/api/types'
 
 export interface RepairThreadEntry {
   uniqueKey: string
-  type: 'repair' | 'vde' | 'status_change' | 'created' | 'assignee_change' | 'handover_change'
+  type:
+    | 'repair'
+    | 'vde'
+    | 'status_change'
+    | 'created'
+    | 'assignee_change'
+    | 'handover_change'
+    | 'disposal_change'
   id: number
   created_at: string
   dateOnly?: boolean
@@ -52,7 +59,9 @@ export function useRepairThread(
             ? 'assignee_change'
             : log.log_type === 'handover_change'
               ? 'handover_change'
-              : 'repair',
+              : log.log_type === 'disposal_change'
+                ? 'disposal_change'
+                : 'repair',
       id: log.id,
       created_at: log.created_at,
       person: log.user ? personName(log.user) : '',

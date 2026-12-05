@@ -37,6 +37,8 @@ function entryStyle(entry: RepairThreadEntry): { color: string; icon: string } {
       return { color: 'surface-variant', icon: 'mdi-account-arrow-right' }
     case 'handover_change':
       return { color: 'success', icon: 'mdi-package-check' }
+    case 'disposal_change':
+      return { color: 'error', icon: 'mdi-delete' }
     case 'vde':
       // The test result is feedback, so it uses the feedback colors
       return entry.vdePassed
@@ -115,7 +117,9 @@ function onEntryClick(entry: RepairThreadEntry) {
 
           <div
             v-else-if="
-              item.entry.type === 'assignee_change' || item.entry.type === 'handover_change'
+              item.entry.type === 'assignee_change' ||
+              item.entry.type === 'handover_change' ||
+              item.entry.type === 'disposal_change'
             "
             class="d-flex align-center ga-1 flex-wrap"
           >

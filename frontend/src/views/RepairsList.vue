@@ -84,9 +84,11 @@
                     class="text-body-small mt-1"
                   >
                     {{
-                      item.handed_over_at
-                        ? `Ausgehändigt am ${formatDate(item.handed_over_at)}`
-                        : 'Zur Abholung bereit'
+                      item.disposed_at
+                        ? `Entsorgt am ${formatDate(item.disposed_at)}`
+                        : item.handed_over_at
+                          ? `Ausgehändigt am ${formatDate(item.handed_over_at)}`
+                          : 'Zur Abholung bereit'
                     }}
                   </div>
                   <div class="d-flex flex-column ga-1 text-body-medium">
@@ -155,7 +157,10 @@
         </template>
 
         <template v-if="repairHandoverEnabled" #item.handover="{ item }">
-          <template v-if="isRepairReadyForPickup(item)">
+          <template v-if="isRepairDisposed(item)">
+            <StatusChip label="Entsorgt" color="error" icon="mdi-delete" />
+          </template>
+          <template v-else-if="isRepairReadyForPickup(item)">
             <StatusChip label="Abholbereit" color="warning" icon="mdi-package-variant" />
           </template>
           <template v-else-if="isRepairHandedOver(item)">
@@ -262,6 +267,7 @@ import {
   isClosedRepairStatus,
   isRepairReadyForPickup,
   isRepairHandedOver,
+  isRepairDisposed,
 } from '@/domain/repairStatus'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
@@ -282,7 +288,7 @@ const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
 const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const { printLabel } = usePrintLabel()
 
-const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'closed' | 'all'>('open')
+const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'disposed' | 'closed' | 'all'>('open')
 const search = ref('')
 const customerFilter = ref<{ id: number; name: string } | null>(null)
 
@@ -292,6 +298,7 @@ const statusFilterOptions = computed(() => [
     ? [
         { title: 'Zur Abholung bereit', value: 'pickup' },
         { title: 'Ausgehändigt', value: 'handed_over' },
+        { title: 'Entsorgt', value: 'disposed' },
       ]
     : []),
   { title: 'Geschlossen', value: 'closed' },
@@ -309,6 +316,9 @@ const filteredRepairs = computed(() => {
   }
   if (filterStatus.value === 'handed_over') {
     return repairHandoverEnabled.value ? repairs.value.filter(isRepairHandedOver) : []
+  }
+  if (filterStatus.value === 'disposed') {
+    return repairHandoverEnabled.value ? repairs.value.filter(isRepairDisposed) : []
   }
   return repairs.value.filter((repair) => isClosedRepairStatus(repair.status))
 })
@@ -410,6 +420,7 @@ onMounted(() => {
     route.query.status === 'open' ||
     route.query.status === 'pickup' ||
     route.query.status === 'handed_over' ||
+    route.query.status === 'disposed' ||
     route.query.status === 'closed'
   ) {
     filterStatus.value = route.query.status
@@ -420,7 +431,9 @@ onMounted(() => {
     .then(() => {
       if (
         !repairHandoverEnabled.value &&
-        (filterStatus.value === 'pickup' || filterStatus.value === 'handed_over')
+        (filterStatus.value === 'pickup' ||
+          filterStatus.value === 'handed_over' ||
+          filterStatus.value === 'disposed')
       ) {
         filterStatus.value = 'closed'
       }

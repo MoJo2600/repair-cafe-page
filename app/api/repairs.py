@@ -98,7 +98,7 @@ def api_list_repairs():
         type: boolean
         description: >-
           Only repairs the workshop still deals with: Offen, In Bearbeitung and,
-          with handover tracking enabled, closed repairs not yet handed over
+          with handover tracking enabled, closed repairs awaiting pickup
     responses:
       200:
         description: List of all repairs
@@ -114,6 +114,7 @@ def api_list_repairs():
         joinedload(Repair.user),
         joinedload(Repair.created_by),
         joinedload(Repair.handed_over_by),
+        joinedload(Repair.disposed_by),
     )
     if customer_id is not None:
         query = query.filter(Repair.customer_id == customer_id)
@@ -206,7 +207,7 @@ def api_update_repair(validated_data: RepairUpdate, id: int):
       500:
         description: Internal server error
     """
-    repair = Repair.query.get_or_404(id)
+    repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
     try:
         repair_service.update_repair(repair, validated_data, current_user_id())
     except RepairRuleError as error:
@@ -247,7 +248,7 @@ def api_record_repair_handover(id: int):
     """
     if not runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
         return error_response("Übergabeverfolgung ist deaktiviert", 409)
-    repair = Repair.query.get_or_404(id)
+    repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
     try:
         repair_service.record_handover(repair, current_user_id())
     except RepairRuleError as error:
@@ -285,7 +286,7 @@ def api_reset_repair_handover(id: int):
     """
     if not runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
         return error_response("Übergabeverfolgung ist deaktiviert", 409)
-    repair = Repair.query.get_or_404(id)
+    repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
     repair_service.reset_handover(repair, current_user_id())
     db.session.commit()
 
@@ -294,6 +295,71 @@ def api_reset_repair_handover(id: int):
             reply="done",
             data=RepairResponse.model_validate(repair),
         ),
+    )
+
+
+@repairs_bp.route("/repairs/<int:id>/disposal", methods=["POST"])
+def api_record_repair_disposal(id: int):
+    """
+    Record disposal of a completed device
+    ---
+    operationId: recordRepairDisposal
+    tags:
+      - Repairs
+    parameters:
+      - name: id
+        in: path
+        required: true
+        type: integer
+    responses:
+      200:
+        description: Disposal recorded
+        schema:
+          $ref: '#/definitions/RepairSingleResponse'
+      404:
+        description: Repair not found
+      409:
+        description: Tracking disabled, repair not completed, or device already handed over
+    """
+    if not runtime_settings.load(runtime_settings.GENERAL).repair_handover_enabled:
+        return error_response("Übergabeverfolgung ist deaktiviert", 409)
+    repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
+    try:
+        repair_service.record_disposal(repair, current_user_id())
+    except RepairRuleError as error:
+        return error_response(error.message, error.status)
+    db.session.commit()
+    return json_response(
+        RepairSingleResponse(reply="done", data=RepairResponse.model_validate(repair))
+    )
+
+
+@repairs_bp.route("/repairs/<int:id>/disposal", methods=["DELETE"])
+def api_reset_repair_disposal(id: int):
+    """
+    Reset a disposal record so the device is ready for pickup again
+    ---
+    operationId: resetRepairDisposal
+    tags:
+      - Repairs
+    parameters:
+      - name: id
+        in: path
+        required: true
+        type: integer
+    responses:
+      200:
+        description: Disposal reset
+        schema:
+          $ref: '#/definitions/RepairSingleResponse'
+      404:
+        description: Repair not found
+    """
+    repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
+    repair_service.reset_disposal(repair, current_user_id())
+    db.session.commit()
+    return json_response(
+        RepairSingleResponse(reply="done", data=RepairResponse.model_validate(repair))
     )
 
 

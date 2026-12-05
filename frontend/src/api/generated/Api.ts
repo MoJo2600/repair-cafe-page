@@ -79,6 +79,7 @@ import {
   PrintRepairLabelPayload,
   PruefgeraetResponse,
   PublishDocumentTemplateVersionParams,
+  RecordRepairDisposalParams,
   RecordRepairHandoverParams,
   RenderDocumentTemplateParams,
   RepairAttachmentListResponse,
@@ -95,6 +96,7 @@ import {
   RepairSingleResponse,
   RepairUpdate,
   RepairsTimelineResponse,
+  ResetRepairDisposalParams,
   ResetRepairHandoverParams,
   SearchCustomersParams,
   SecuritySettings,
@@ -1191,6 +1193,42 @@ export class Api<
       method: "POST",
       body: data,
       type: ContentType.FormData,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Repairs
+   * @name ResetRepairDisposal
+   * @summary Reset a disposal record so the device is ready for pickup again
+   * @request DELETE:/api/repairs/{id}/disposal
+   */
+  resetRepairDisposal = (
+    { id }: ResetRepairDisposalParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<RepairSingleResponse, void>({
+      path: `/api/repairs/${id}/disposal`,
+      method: "DELETE",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Repairs
+   * @name RecordRepairDisposal
+   * @summary Record disposal of a completed device
+   * @request POST:/api/repairs/{id}/disposal
+   */
+  recordRepairDisposal = (
+    { id }: RecordRepairDisposalParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<RepairSingleResponse, void>({
+      path: `/api/repairs/${id}/disposal`,
+      method: "POST",
       format: "json",
       ...params,
     });

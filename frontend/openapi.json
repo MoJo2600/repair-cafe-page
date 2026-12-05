@@ -1455,6 +1455,27 @@
           "type": "boolean",
           "x-nullable": true
         },
+        "disposed_at": {
+          "default": null,
+          "description": "Timestamp when the device was disposed",
+          "format": "date-time",
+          "type": "string",
+          "x-nullable": true
+        },
+        "disposed_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "disposed_by_id": {
+          "default": null,
+          "description": "User who recorded the disposal",
+          "type": "integer",
+          "x-nullable": true
+        },
         "geraet_art": {
           "description": "Device type",
           "maxLength": 100,
@@ -1602,7 +1623,7 @@
       "properties": {
         "log_type": {
           "default": "work",
-          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers",
+          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal",
           "maxLength": 20,
           "type": "string"
         },
@@ -1718,7 +1739,7 @@
         },
         "log_type": {
           "default": "work",
-          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers",
+          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal",
           "maxLength": 20,
           "type": "string"
         },
@@ -1879,6 +1900,27 @@
           "default": null,
           "description": "DIN test performed",
           "type": "boolean",
+          "x-nullable": true
+        },
+        "disposed_at": {
+          "default": null,
+          "description": "Timestamp when the device was disposed",
+          "format": "date-time",
+          "type": "string",
+          "x-nullable": true
+        },
+        "disposed_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "disposed_by_id": {
+          "default": null,
+          "description": "User who recorded the disposal",
+          "type": "integer",
           "x-nullable": true
         },
         "geraet_art": {
@@ -4430,7 +4472,7 @@
             "type": "integer"
           },
           {
-            "description": "Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over",
+            "description": "Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs awaiting pickup",
             "in": "query",
             "name": "active",
             "required": false,
@@ -4747,6 +4789,63 @@
           }
         },
         "summary": "Upload a pre-signed disclaimer PDF for a repair.",
+        "tags": [
+          "Repairs"
+        ]
+      }
+    },
+    "/api/repairs/{id}/disposal": {
+      "delete": {
+        "operationId": "resetRepairDisposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disposal reset",
+            "schema": {
+              "$ref": "#/definitions/RepairSingleResponse"
+            }
+          },
+          "404": {
+            "description": "Repair not found"
+          }
+        },
+        "summary": "Reset a disposal record so the device is ready for pickup again",
+        "tags": [
+          "Repairs"
+        ]
+      },
+      "post": {
+        "operationId": "recordRepairDisposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disposal recorded",
+            "schema": {
+              "$ref": "#/definitions/RepairSingleResponse"
+            }
+          },
+          "404": {
+            "description": "Repair not found"
+          },
+          "409": {
+            "description": "Tracking disabled, repair not completed, or device already handed over"
+          }
+        },
+        "summary": "Record disposal of a completed device",
         "tags": [
           "Repairs"
         ]

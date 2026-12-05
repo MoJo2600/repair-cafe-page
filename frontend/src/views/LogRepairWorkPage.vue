@@ -36,6 +36,7 @@ import AbbruchSignatureDialog from '@/components/AbbruchSignatureDialog.vue'
 import VdeTestDialog, { type VdeFormData } from '@/components/VdeTestDialog.vue'
 import RepairStatusPanel from '@/components/repair-work/RepairStatusPanel.vue'
 import RepairMobileActionBar from '@/components/repair-work/RepairMobileActionBar.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import type { QuickAction } from '@/components/repair-work/types'
 
 const router = useRouter()
@@ -122,6 +123,7 @@ const editLogDialog = shallowRef(false)
 const editingLogId = ref<number | null>(null)
 const editingLog = computed(() => logs.value.find((l) => l.id === editingLogId.value) ?? null)
 const vdeDialog = shallowRef(false)
+const disposalDialog = shallowRef(false)
 const vdeDialogMode = ref<'manual' | 'close'>('manual')
 
 // A different repair was opened (e.g. QR scan from this page)
@@ -131,6 +133,7 @@ watch(
     logDialog.value = false
     editLogDialog.value = false
     vdeDialog.value = false
+    disposalDialog.value = false
   }
 )
 
@@ -215,7 +218,10 @@ function printLabel() {
   if (repair.value) void printRepairLabel(repair.value.id)
 }
 const savingVde = shallowRef(false)
-const { savingHandover, toggleHandover } = useRepairHandover(repair, reloadLogs)
+const { savingHandover, toggleHandover, toggleDisposal } = useRepairHandover(repair, reloadLogs)
+async function confirmDisposal() {
+  if (await toggleDisposal()) disposalDialog.value = false
+}
 const visibleThreadEntries = computed(() =>
   repairHandoverEnabled.value
     ? threadEntries.value
@@ -239,18 +245,36 @@ const quickActions = computed<QuickAction[]>(() => [
     loading: false,
     run: openVdeDialog,
   },
-  ...(repairHandoverEnabled.value && isClosedRepairStatus(repair.value?.status)
+  ...((repairHandoverEnabled.value || repair.value?.disposed_at) &&
+  isClosedRepairStatus(repair.value?.status)
     ? [
         {
           key: 'handover',
-          title: repair.value?.handed_over_at
-            ? 'Zur Abholung zurücksetzen'
-            : 'An Kunden ausgehändigt',
-          icon: repair.value?.handed_over_at
-            ? 'mdi-package-variant-closed-remove'
-            : 'mdi-package-check',
+          title: repair.value?.disposed_at
+            ? 'Entsorgung zurücksetzen'
+            : repair.value?.handed_over_at
+              ? 'Zur Abholung zurücksetzen'
+              : 'An Kunden ausgehändigt',
+          icon: repair.value?.disposed_at
+            ? 'mdi-undo'
+            : repair.value?.handed_over_at
+              ? 'mdi-package-variant-closed-remove'
+              : 'mdi-package-check',
           loading: savingHandover.value,
-          run: () => void toggleHandover(),
+          run: () => void (repair.value?.disposed_at ? toggleDisposal() : toggleHandover()),
+          ...(!repair.value?.disposed_at && !repair.value?.handed_over_at
+            ? {
+                secondaryAction: {
+                  key: 'disposal',
+                  title: 'Gerät als entsorgt protokollieren',
+                  icon: 'mdi-delete',
+                  loading: savingHandover.value,
+                  run: () => {
+                    disposalDialog.value = true
+                  },
+                },
+              }
+            : {}),
         },
       ]
     : []),
@@ -461,6 +485,18 @@ async function handleVdeSubmit(payload: VdeFormData) {
       confirm-text="Weiter"
       @confirm="confirmTransitionWithReparateur"
     />
+
+    <ConfirmDialog
+      v-model="disposalDialog"
+      title="Entsorgung protokollieren?"
+      confirm-label="Entsorgung protokollieren"
+      icon="mdi-delete"
+      :loading="savingHandover"
+      @confirm="confirmDisposal"
+    >
+      Das Gerät wird als entsorgt und nicht mehr als abholbereit markiert. Das Zurücksetzen
+      korrigiert nur den Eintrag und macht die Entsorgung nicht rückgängig.
+    </ConfirmDialog>
 
     <RepairCompletionDialog
       v-model="completionDialog"

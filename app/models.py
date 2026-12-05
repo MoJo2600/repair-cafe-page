@@ -167,6 +167,16 @@ class Repair(db.Model):
     """Repair record model"""
 
     __tablename__ = "repairs"
+    __table_args__ = (
+        db.CheckConstraint(
+            "handed_over_at IS NULL OR disposed_at IS NULL",
+            name="ck_repairs_handover_or_disposal",
+        ),
+        db.CheckConstraint(
+            "disposed_at IS NULL OR status IN ('Repariert', 'Nicht Repariert')",
+            name="ck_repairs_disposal_closed",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
     customer_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("customers.id"))
@@ -189,6 +199,10 @@ class Repair(db.Model):
     closed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_by_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    disposed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
+    disposed_by_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     qr_token: Mapped[str] = mapped_column(db.String(32), unique=True, nullable=False)
@@ -226,6 +240,7 @@ class Repair(db.Model):
 
     # User who recorded that the device was handed back to the customer
     handed_over_by = db.relationship("User", foreign_keys=[handed_over_by_id])
+    disposed_by = db.relationship("User", foreign_keys=[disposed_by_id])
 
     # Relationship to attachments
     attachments = db.relationship(
@@ -259,6 +274,8 @@ class Repair(db.Model):
             "closed_at": self.closed_at.isoformat() if self.closed_at else None,
             "handed_over_at": (self.handed_over_at.isoformat() if self.handed_over_at else None),
             "handed_over_by_id": self.handed_over_by_id,
+            "disposed_at": self.disposed_at.isoformat() if self.disposed_at else None,
+            "disposed_by_id": self.disposed_by_id,
             "qr_token": self.qr_token,
         }
         if self.customer:
