@@ -87,8 +87,16 @@ export function isClosedRepairStatus(status?: string): boolean {
 export function isRepairReadyForPickup(repair: {
   status?: string
   handed_over_at?: string | null
+  disposed_at?: string | null
 }): boolean {
-  return isClosedRepairStatus(repair.status) && !repair.handed_over_at
+  return isClosedRepairStatus(repair.status) && !repair.handed_over_at && !repair.disposed_at
+}
+
+export function isRepairDisposed(repair: {
+  status?: string
+  disposed_at?: string | null
+}): boolean {
+  return isClosedRepairStatus(repair.status) && Boolean(repair.disposed_at)
 }
 
 export function isRepairHandedOver(repair: {

@@ -26,7 +26,7 @@ in `color` / `dot-color` / `bg-color`. Admins see every building block at `/styl
 
 | Role | Token | Used for | Never for |
 |---|---|---|---|
-| Brand / action | `primary` | app bar, main buttons, links, selected navigation | statuses, messages |
+| Brand / action | `primary` | main buttons, links, selected navigation, featured surfaces | statuses, messages |
 | Repair status | `status-open`, `status-in-progress`, `status-repaired`, `status-not-repaired` | status chips, repair number avatars, status buttons | anything else |
 | Feedback | `success`, `info`, `warning`, `error` | toasts, alerts, form validation, VDE test result, destructive actions (`error`) | statuses, decoration |
 | Neutral | default surface / `medium-emphasis` text | everything else | — |
@@ -75,11 +75,14 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - **Device picture** (`DevicePhoto`): the repair's one device photo; without one, a
   light placeholder with the category's icon (`domain/repairCategory.ts`). A device has
   exactly one photo (a new one replaces it, enforced by the API); further photos belong
-  to log entries.
+  to log entries. Live captures use a portrait 3:4 frame. Keep selected and stored images
+  completely visible without cropping, especially for portrait phone photos, and open a
+  larger in-page viewer when the image is selected.
 - **Fixed order** everywhere a repair is shown (cards, summary, "Nächste Reparatur"):
-  1. picture (where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
-  status chip, then category chip; leave out the status where the context already
-  shows it (e.g. a status section), 4. people, one per line: customer, then repairer,
+  1. picture (on the left where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
+  status chip, then category chip; the status may be shown again even where the
+  context already shows it (e.g. the status panel on the work page), 4. people, one
+  per line: customer, then repairer,
   5. content (defect, latest entry, ...).
 
 ## Dates and numbers
@@ -110,6 +113,10 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - Application-wide colors and component defaults are owned by
   `frontend/src/plugins/theme.ts`. Components use semantic theme roles instead of raw
   palette values or repeated component styling.
+- The visual system is a restrained Modernize-style theme: cool neutral page
+  backgrounds, white elevated surfaces, generous 8–12 px radii, subtle borders and
+  soft shadows. The app bar stays neutral so primary blue remains meaningful for
+  selected navigation and actions.
 - Small screens: one column, tabs instead of side-by-side sections, the main action in
   a bottom bar or `v-fab`; dialogs fullscreen (`ResponsiveDialog`).
 - Tables on small screens: no column header; each row becomes one compact entry in the

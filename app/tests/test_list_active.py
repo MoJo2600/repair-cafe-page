@@ -58,6 +58,24 @@ def test_active_includes_pickup_when_handover_is_enabled(helper_client):
     }
 
 
+def test_disposed_repair_is_not_active_until_disposal_is_reset(helper_client):
+    ids = _setup(helper_client)
+    db.session.get(AppConfig, "general.repair_handover_enabled").value = "true"
+    db.session.commit()
+    path = f"/api/repairs/{ids['pickup']}/disposal"
+    assert helper_client.post(path).status_code == 200
+    assert ids["pickup"] not in _ids(helper_client, "?active=true")
+    dashboard = helper_client.get("/api/auth/pin-session/dashboard")
+    assert dashboard.status_code == 200
+    assert ids["pickup"] not in {
+        item["id"] for item in dashboard.get_json()["ready_for_pickup_items"]
+    }
+    assert helper_client.delete(path).status_code == 200
+    assert ids["pickup"] in _ids(helper_client, "?active=true")
+    dashboard = helper_client.get("/api/auth/pin-session/dashboard")
+    assert ids["pickup"] in {item["id"] for item in dashboard.get_json()["ready_for_pickup_items"]}
+
+
 def test_list_items_carry_latest_log_and_photo_fields(helper_client):
     _setup(helper_client)
 

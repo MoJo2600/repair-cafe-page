@@ -8,6 +8,7 @@ import {
   isForwardRepairStatusTransition,
   isOpenRepairStatus,
   isRepairHandedOver,
+  isRepairDisposed,
   isRepairReadyForPickup,
   normalizeRepairStatus,
   preferredNextStatus,
@@ -104,6 +105,14 @@ describe('handover', () => {
     const repair = { status: 'Repariert', handed_over_at: '2026-11-02T10:00:00Z' }
     expect(isRepairReadyForPickup(repair)).toBe(false)
     expect(isRepairHandedOver(repair)).toBe(true)
+  })
+
+  it('a disposed repair is neither ready for pickup nor handed over', () => {
+    const repair = { status: 'Nicht Repariert', disposed_at: '2026-11-02T10:00:00Z' }
+    expect(isRepairReadyForPickup(repair)).toBe(false)
+    expect(isRepairHandedOver(repair)).toBe(false)
+    expect(isRepairDisposed(repair)).toBe(true)
+    expect(isRepairDisposed({ ...repair, status: 'Offen' })).toBe(false)
   })
 
   it('open repairs are neither', () => {

@@ -60,6 +60,8 @@ message meant for the UI.
 | POST | `/api/repairs` | login | create (intake, optional signature) |
 | GET | `/api/repairs/by-token/<token>` | login | repair by QR token |
 | PUT | `/api/repairs/<id>` | login | update; status rules in [ARCHITECTURE.md](ARCHITECTURE.md#repair-status-model) |
+| POST / DELETE | `/api/repairs/<id>/handover` | login | record or reset customer handover (tracking must be enabled) |
+| POST / DELETE | `/api/repairs/<id>/disposal` | login | record or undo disposal; recording requires tracking enabled and a closed, not handed-over repair; undo remains available when tracking is disabled |
 | DELETE | `/api/repairs/<id>` | admin | delete with all files |
 | GET / POST | `/api/repairs/<id>/disclaimer` | login | download / upload signed waiver PDF |
 | GET / POST | `/api/repairs/<id>/cancellation` | login | download / sign or upload cancellation PDF |

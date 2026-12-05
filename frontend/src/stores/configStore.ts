@@ -1,5 +1,5 @@
 import { api } from '@/api/client'
-import type { DropdownConfigResponse, FeaturesResponse } from '@/api/types'
+import type { AppConfigResponse, DropdownConfigResponse, FeaturesResponse } from '@/api/types'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 
@@ -9,8 +9,10 @@ import { computed, shallowRef } from 'vue'
  * page after an admin changed them.
  */
 export const useConfigStore = defineStore('config', () => {
+  const appConfig = shallowRef<AppConfigResponse | null>(null)
   const features = shallowRef<FeaturesResponse | null>(null)
   const dropdowns = shallowRef<DropdownConfigResponse | null>(null)
+  let appConfigRequest: Promise<AppConfigResponse> | null = null
   let featuresRequest: Promise<FeaturesResponse> | null = null
   let dropdownsRequest: Promise<DropdownConfigResponse> | null = null
   /** Bumped by clear(): responses of requests started before are dropped. */
@@ -19,6 +21,7 @@ export const useConfigStore = defineStore('config', () => {
   const labelPrinterEnabled = computed(() => features.value?.label_printer ?? false)
   const repairHandoverEnabled = computed(() => features.value?.repair_handover ?? false)
   const repairTypes = computed(() => dropdowns.value?.repair_type ?? [])
+  const organizationName = computed(() => appConfig.value?.org_name?.trim() || 'Repair Café')
 
   /** Cached value, or one shared request; a failed request is not cached. */
   function cached<T>(
@@ -43,6 +46,16 @@ export const useConfigStore = defineStore('config', () => {
     return request
   }
 
+  function loadAppConfig(): Promise<AppConfigResponse> {
+    return cached(
+      appConfig.value,
+      appConfigRequest,
+      () => api.getAppConfig(),
+      (value) => (appConfig.value = value),
+      (request) => (appConfigRequest = request)
+    )
+  }
+
   function loadFeatures(): Promise<FeaturesResponse> {
     return cached(
       features.value,
@@ -65,20 +78,30 @@ export const useConfigStore = defineStore('config', () => {
 
   function clear() {
     revision += 1
+    appConfig.value = null
     features.value = null
     dropdowns.value = null
+    appConfigRequest = null
     featuresRequest = null
     dropdownsRequest = null
   }
 
+  function setAppConfig(value: AppConfigResponse) {
+    appConfig.value = value
+  }
+
   return {
+    appConfig,
     features,
     dropdowns,
+    organizationName,
     labelPrinterEnabled,
     repairHandoverEnabled,
     repairTypes,
+    loadAppConfig,
     loadFeatures,
     loadDropdowns,
+    setAppConfig,
     clear,
   }
 })

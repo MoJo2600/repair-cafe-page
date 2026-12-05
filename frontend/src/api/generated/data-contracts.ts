@@ -814,6 +814,18 @@ export interface RepairListItem {
    */
   din_pruef?: boolean | null;
   /**
+   * Timestamp when the device was disposed
+   * @format date-time
+   * @default null
+   */
+  disposed_at?: string | null;
+  disposed_by?: UserResponse | null;
+  /**
+   * User who recorded the disposal
+   * @default null
+   */
+  disposed_by_id?: number | null;
+  /**
    * Device type
    * @minLength 1
    * @maxLength 100
@@ -891,7 +903,7 @@ export interface RepairListResponse {
 
 export interface RepairLogCreate {
   /**
-   * Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers
+   * Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal
    * @maxLength 20
    * @default "work"
    */
@@ -964,7 +976,7 @@ export interface RepairLogResponse {
   /** Repair log ID */
   id: number;
   /**
-   * Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers
+   * Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal
    * @maxLength 20
    * @default "work"
    */
@@ -1073,6 +1085,18 @@ export interface RepairResponse {
    * @default null
    */
   din_pruef?: boolean | null;
+  /**
+   * Timestamp when the device was disposed
+   * @format date-time
+   * @default null
+   */
+  disposed_at?: string | null;
+  disposed_by?: UserResponse | null;
+  /**
+   * User who recorded the disposal
+   * @default null
+   */
+  disposed_by_id?: number | null;
   /**
    * Device type
    * @minLength 1
@@ -1930,7 +1954,7 @@ export interface PublishDocumentTemplateVersionParams {
 export interface ListRepairsParams {
   /** Filter repairs by customer ID */
   customer_id?: number;
-  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over */
+  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs awaiting pickup */
   active?: boolean;
 }
 
@@ -1971,6 +1995,14 @@ export interface UploadRepairDisclaimerPayload {
 
 export interface UploadRepairDisclaimerParams {
   /** Repair ID */
+  id: number;
+}
+
+export interface ResetRepairDisposalParams {
+  id: number;
+}
+
+export interface RecordRepairDisposalParams {
   id: number;
 }
 

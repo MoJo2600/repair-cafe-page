@@ -443,6 +443,7 @@ def api_pin_dashboard_summary():
             .filter(
                 Repair.status.in_(repair_status.CLOSED_STATUSES),
                 Repair.handed_over_at.is_(None),
+                Repair.disposed_at.is_(None),
             )
             .order_by(Repair.closed_at.asc(), Repair.id.asc())
             .all()

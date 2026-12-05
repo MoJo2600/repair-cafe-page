@@ -5,6 +5,7 @@ import { attachmentUrl } from '@/api/documents'
 import type { RepairAttachmentResponse as RepairAttachment } from '@/api/types'
 import { useAuthStore } from '@/stores/authStore'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
+import ImageViewerDialog from '@/components/ImageViewerDialog.vue'
 import { useToast } from '@/composables/useToast'
 import { fileIcon, formatFileSize, isImage } from '@/utils/files'
 import { errorMessage } from '@/utils/errors'
@@ -31,6 +32,8 @@ const toast = useToast()
 
 const pendingFiles = ref<File[]>([])
 const uploading = shallowRef(false)
+const imageViewerOpen = shallowRef(false)
+const selectedImage = ref<{ src: string; alt: string } | null>(null)
 
 const files = computed(() =>
   attachments.map((att) => {
@@ -40,10 +43,8 @@ const files = computed(() =>
       url: attachmentUrl(repairId, att.id),
       image,
       icon: fileIcon(att.content_type),
-      // Images open in a new tab, everything else downloads
-      openIcon: image ? 'mdi-open-in-new' : 'mdi-download',
+      openIcon: image ? 'mdi-magnify' : 'mdi-download',
       download: image ? undefined : att.original_filename,
-      target: image ? '_blank' : undefined,
       deletable:
         att.attachment_type === 'disclaimer' || att.attachment_type === 'cancellation'
           ? authStore.isAdmin
@@ -51,6 +52,11 @@ const files = computed(() =>
     }
   })
 )
+
+function openImage(src: string, alt: string) {
+  selectedImage.value = { src, alt }
+  imageViewerOpen.value = true
+}
 
 async function upload() {
   if (pendingFiles.value.length === 0) return
@@ -92,19 +98,18 @@ async function remove(attachmentId: number) {
     <v-row v-if="files.length > 0" density="compact" class="mb-3">
       <v-col v-for="file in files" :key="file.id" cols="12" sm="6" lg="4">
         <v-card class="attachment-card" variant="outlined">
-          <a
-            :href="file.url"
-            :target="file.target"
-            :download="file.download"
+          <button
+            v-if="file.image"
+            type="button"
             class="attachment-preview"
-            :aria-label="`${file.image ? 'Öffnen' : 'Herunterladen'}: ${file.original_filename}`"
+            :aria-label="`Vergrößern: ${file.original_filename}`"
+            @click="openImage(file.url, file.original_filename)"
           >
             <v-img
-              v-if="file.image"
               :src="file.url"
               :alt="file.original_filename"
-              aspect-ratio="1.6"
-              cover
+              height="280"
+              contain
               loading="lazy"
               class="attachment-thumbnail"
             >
@@ -114,7 +119,18 @@ async function remove(attachmentId: number) {
                 </div>
               </template>
             </v-img>
-            <div v-else class="attachment-file-fallback">
+            <span class="attachment-zoom" aria-hidden="true">
+              <v-icon icon="mdi-magnify" size="small" />
+            </span>
+          </button>
+          <a
+            v-else
+            :href="file.url"
+            :download="file.download"
+            class="attachment-preview"
+            :aria-label="`Herunterladen: ${file.original_filename}`"
+          >
+            <div class="attachment-file-fallback">
               <v-icon :icon="file.icon" size="48" />
             </div>
           </a>
@@ -134,10 +150,10 @@ async function remove(attachmentId: number) {
               :icon="file.openIcon"
               variant="text"
               size="small"
-              :href="file.url"
-              :download="file.download"
-              :target="file.target"
-              :aria-label="`${file.image ? 'Öffnen' : 'Herunterladen'}: ${file.original_filename}`"
+              :href="file.image ? undefined : file.url"
+              :download="file.image ? undefined : file.download"
+              :aria-label="`${file.image ? 'Vergrößern' : 'Herunterladen'}: ${file.original_filename}`"
+              @click="file.image && openImage(file.url, file.original_filename)"
             />
             <v-btn
               v-if="file.deletable"
@@ -168,6 +184,12 @@ async function remove(attachmentId: number) {
         Hochladen
       </v-btn>
     </div>
+
+    <ImageViewerDialog
+      v-model="imageViewerOpen"
+      :src="selectedImage?.src ?? null"
+      :alt="selectedImage?.alt"
+    />
   </div>
 </template>
 
@@ -178,14 +200,38 @@ async function remove(attachmentId: number) {
 }
 
 .attachment-preview {
+  position: relative;
   display: block;
+  width: 100%;
+  padding: 0;
+  text-align: inherit;
   color: inherit;
   text-decoration: none;
-  background: rgba(var(--v-theme-surface-variant), 0.5);
+  cursor: zoom-in;
+  background: transparent;
+  border: 0;
 }
 
 .attachment-thumbnail {
-  min-height: 120px;
+  min-height: 280px;
+}
+
+.attachment-preview[href] {
+  cursor: pointer;
+}
+
+.attachment-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: white;
+  background: rgba(0, 0, 0, 0.58);
+  border-radius: 50%;
 }
 
 .attachment-file-fallback {

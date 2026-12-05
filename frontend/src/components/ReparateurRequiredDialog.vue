@@ -13,6 +13,19 @@
           {{ message }}
         </v-alert>
 
+        <div class="d-flex align-center mb-2">
+          <span class="text-title-medium">Zuständig</span>
+          <v-spacer />
+          <v-btn
+            v-if="canAssignToMe"
+            variant="text"
+            size="small"
+            prepend-icon="mdi-account-arrow-left"
+            @click="assignToMe"
+          >
+            Mir zuweisen
+          </v-btn>
+        </div>
         <v-form ref="formRef" v-model="formValid">
           <v-autocomplete
             v-model="userId"
@@ -28,7 +41,7 @@
 
       <v-card-actions>
         <v-btn variant="text" :disabled="loading" @click="closeDialog">{{ cancelText }}</v-btn>
-        <v-spacer></v-spacer>
+        <v-spacer />
         <v-btn color="primary" :loading="loading" @click="confirmDialog">{{ confirmText }}</v-btn>
       </v-card-actions>
     </v-card>
@@ -37,11 +50,13 @@
 
 <script setup lang="ts">
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
-import { ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 import type { VForm } from 'vuetify/components'
 import { useUserStore } from '@/stores/userStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 
 const open = defineModel<boolean>({ required: true })
 const userId = defineModel<number | null>('userId', { required: true })
@@ -69,6 +84,9 @@ const emit = defineEmits<{
 
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
 const formValid = ref(false)
+const canAssignToMe = computed(
+  () => !!authStore.currentUser && userId.value !== authStore.currentUser.id
+)
 
 onMounted(() => {
   if (!userStore.loaded) userStore.fetchUsers()
@@ -80,6 +98,10 @@ watch(open, (isOpen) => {
 
 function closeDialog() {
   open.value = false
+}
+
+function assignToMe() {
+  if (authStore.currentUser) userId.value = authStore.currentUser.id
 }
 
 async function confirmDialog() {

@@ -5,4 +5,5 @@ export interface QuickAction {
   icon: string
   loading: boolean
   run: () => void
+  secondaryAction?: QuickAction
 }
