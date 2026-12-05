@@ -42,7 +42,7 @@ const photoUrl = computed(() =>
 
     <v-card-text class="flex-grow-1 pt-0 d-flex flex-column ga-2">
       <!-- The section already says the status -->
-      <RepairMeta :category="repair.repair_type?.name" />
+      <RepairMeta :category="repair.repair_type?.name" :status="repair.status" />
       <div class="d-flex flex-column ga-1 text-body-medium">
         <PersonLabel :person="repair.customer" role="customer" />
         <PersonLabel v-if="repair.user" :person="repair.user" role="repairer" />
@@ -59,33 +59,20 @@ const photoUrl = computed(() =>
         <div class="text-body-small text-medium-emphasis">
           {{ formatDateTime(repair.latest_log.created_at) }}
           <template v-if="repair.latest_log.user">
-            · <PersonLabel :person="repair.latest_log.user" role="author" />
+            ·
+            <PersonLabel :person="repair.latest_log.user" role="author" />
           </template>
         </div>
       </div>
     </v-card-text>
 
     <v-card-actions class="pa-4 pt-0">
-      <v-btn
-        v-if="isOpen"
-        :color="getRepairStatusColor('In Bearbeitung')"
-        variant="flat"
-        size="large"
-        :prepend-icon="getRepairStatusIcon('In Bearbeitung')"
-        block
-        @click.stop="emit('start', repair)"
-      >
+      <v-btn v-if="isOpen" :color="getRepairStatusColor('In Bearbeitung')" variant="flat" size="large"
+        :prepend-icon="getRepairStatusIcon('In Bearbeitung')" block @click.stop="emit('start', repair)">
         Reparatur starten
       </v-btn>
-      <v-btn
-        v-else
-        color="primary"
-        variant="tonal"
-        size="large"
-        prepend-icon="mdi-clipboard-edit"
-        block
-        @click.stop="openRepair"
-      >
+      <v-btn v-else color="primary" variant="tonal" size="large" prepend-icon="mdi-clipboard-edit" block
+        @click.stop="openRepair">
         Weiter bearbeiten
       </v-btn>
     </v-card-actions>
