@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useToast } from '@/composables/useToast'
@@ -59,6 +59,10 @@ const sections = computed(() => [
 ])
 const activeTab = shallowRef<SectionKey>('open')
 const visibleSections = computed(() => sections.value.filter((s) => s.key === activeTab.value))
+// A tab can disappear (e.g. handover tracking turned off): fall back to 'Offen'
+watch(sections, (list) => {
+  if (!list.some((s) => s.key === activeTab.value)) activeTab.value = 'open'
+})
 // Skeletons only on the first load; background refreshes keep the cards
 const initialLoading = computed(() => repairStore.loading && repairStore.repairs.length === 0)
 

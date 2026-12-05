@@ -80,8 +80,9 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
   larger in-page viewer when the image is selected.
 - **Fixed order** everywhere a repair is shown (cards, summary, "Nächste Reparatur"):
   1. picture (on the left where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
-  status chip, then category chip; leave out the status where the context already
-  shows it (e.g. a status section), 4. people, one per line: customer, then repairer,
+  status chip, then category chip; the status may be shown again even where the
+  context already shows it (e.g. the status panel on the work page), 4. people, one
+  per line: customer, then repairer,
   5. content (defect, latest entry, ...).
 
 ## Dates and numbers

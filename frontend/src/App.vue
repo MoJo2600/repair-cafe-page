@@ -108,13 +108,23 @@ watch(canUseApp, (active) => {
   }
 })
 
+// The app config needs a session: load it once the app is usable, and again after
+// configStore.clear() (lock, user change, saved settings) dropped it
+watch(
+  [canUseApp, () => configStore.appConfig],
+  ([active, appConfig]) => {
+    if (!active || appConfig) return
+    void configStore
+      .loadAppConfig()
+      .catch((error) =>
+        toast.error(errorMessage(error, 'Organisationsname konnte nicht geladen werden'))
+      )
+  },
+  { immediate: true }
+)
+
 // Set all favicon / touch-icon links to the dynamic logo endpoint
 onMounted(() => {
-  void configStore
-    .loadAppConfig()
-    .catch((error) =>
-      toast.error(errorMessage(error, 'Organisationsname konnte nicht geladen werden'))
-    )
   document
     .querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')
     .forEach((el) => {

@@ -121,16 +121,16 @@ const photoUrl = computed(() =>
 .repair-card:hover {
   border-color: rgba(var(--v-theme-primary), 0.5);
   box-shadow:
-    rgba(63, 111, 232, 0.12) 0 0 2px,
-    rgba(63, 111, 232, 0.14) 0 14px 28px -10px;
+    rgba(var(--v-theme-primary), 0.12) 0 0 2px,
+    rgba(var(--v-theme-primary), 0.14) 0 14px 28px -10px;
   transform: translateY(-2px);
 }
 
 .repair-card--highlighted {
   border: 2px solid rgb(var(--v-theme-primary));
   box-shadow:
-    rgba(63, 111, 232, 0.14) 0 0 0 1px,
-    rgba(63, 111, 232, 0.18) 0 12px 28px -12px;
+    rgba(var(--v-theme-primary), 0.14) 0 0 0 1px,
+    rgba(var(--v-theme-primary), 0.18) 0 12px 28px -12px;
 }
 
 .repair-card-layout {

@@ -110,16 +110,6 @@ const tiles = computed(() => {
     statusTile('In Bearbeitung', 'In Bearbeitung', s?.in_progress_repairs),
     statusTile('Repariert', 'Repariert', s?.repaired_repairs),
     statusTile('Nicht Repariert', 'Nicht repariert', s?.not_repaired_repairs),
-    // ...(s?.repair_handover_enabled
-    //   ? [
-    //     {
-    //       title: 'Abholbereit',
-    //       value: s.ready_for_pickup_count,
-    //       icon: 'mdi-package-variant',
-    //       color: 'warning',
-    //     },
-    //   ]
-    //   : []),
   ]
 })
 

@@ -107,11 +107,6 @@
             <div class="text-title-large">{{ repairData.reparatur_besch }}</div>
           </v-alert>
 
-          <!-- <v-alert v-if="isClosed && repairData.reparatur_besch"
-            :type="repairData.status === 'Repariert' ? 'success' : 'warning'" variant="tonal"
-            :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
-            :text="repairData.reparatur_besch" class="mt-3" /> -->
-
           <v-alert
             v-if="isClosed && (handoverEnabled || repairData.disposed_at)"
             :type="
