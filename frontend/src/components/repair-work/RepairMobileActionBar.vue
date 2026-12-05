@@ -77,7 +77,8 @@ const menuActions = computed(() =>
         <v-list-item
           v-for="status in backwardStatuses"
           :key="status"
-          prepend-icon="mdi-arrow-left"
+          :prepend-icon="getRepairStatusIcon(status)"
+          :base-color="getRepairStatusColor(status)"
           :title="status"
           @click="emit('transition', status)"
         />

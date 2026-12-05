@@ -11,9 +11,7 @@ import type { RepairListItem } from '@/api/types'
 import RepairCard from '@/components/RepairCard.vue'
 import { useQrScanner } from '@/composables/useQrScanner'
 import CountBadge from '@/components/ui/CountBadge.vue'
-import PersonLabel from '@/components/ui/PersonLabel.vue'
-import RepairNumber from '@/components/ui/RepairNumber.vue'
-import RepairMeta from '@/components/ui/RepairMeta.vue'
+import SectionTitle from '@/components/ui/SectionTitle.vue'
 import ReparateurRequiredDialog from '@/components/ReparateurRequiredDialog.vue'
 
 const router = useRouter()
@@ -27,8 +25,8 @@ const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const readyForPickupRepairs = computed(() =>
   repairHandoverEnabled.value
     ? repairStore.repairs
-      .filter(isRepairReadyForPickup)
-      .sort((a, b) => (a.closed_at ?? '').localeCompare(b.closed_at ?? ''))
+        .filter(isRepairReadyForPickup)
+        .sort((a, b) => (a.closed_at ?? '').localeCompare(b.closed_at ?? ''))
     : []
 )
 
@@ -49,14 +47,14 @@ const sections = computed(() => [
   },
   ...(repairHandoverEnabled.value
     ? [
-      {
-        key: 'pickup' as SectionKey,
-        title: 'Zur Abholung bereit',
-        icon: 'mdi-package-variant',
-        emptyText: 'Keine Geräte warten auf Abholung',
-        repairs: readyForPickupRepairs.value,
-      },
-    ]
+        {
+          key: 'pickup' as SectionKey,
+          title: 'Zur Abholung bereit',
+          icon: 'mdi-package-variant',
+          emptyText: 'Keine Geräte warten auf Abholung',
+          repairs: readyForPickupRepairs.value,
+        },
+      ]
     : []),
 ])
 const activeTab = shallowRef<SectionKey>('open')
@@ -118,33 +116,29 @@ async function confirmStartRepair(userId: number) {
 
 <template>
   <v-container fluid class="page-container pb-16">
-    <!-- Next repair to start -->
-    <v-card color="primary" class="next-repair-card mb-6">
-      <v-card-item prepend-icon="mdi-tools" title="Nächste Reparatur" />
-      <v-card-text>
-        <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line" color="transparent" />
-        <v-list-item v-else-if="nextRepair" class="px-0" :title="nextRepair.geraet_art">
-          <template #prepend>
-            <RepairNumber :id="nextRepair.id" :status="nextRepair.status" class="mr-4" />
-          </template>
-
-          <div class="d-flex flex-column ga-2 mt-2">
-            <RepairMeta :category="nextRepair.repair_type?.name" />
-            <PersonLabel :person="nextRepair.customer" role="customer" />
-          </div>
-        </v-list-item>
-        <div v-else class="text-title-medium">Keine offenen Reparaturen vorhanden</div>
-      </v-card-text>
-      <v-card-actions v-if="nextRepair" class="pa-4 pt-0">
-        <v-btn color="surface" variant="flat" size="large" prepend-icon="mdi-play-circle" :block="!mdAndUp"
-          @click="openStartRepairDialog(nextRepair)">
-          Zuweisen und starten
-        </v-btn>
-      </v-card-actions>
-    </v-card>
+    <section class="mb-6">
+      <SectionTitle title="Nächste Reparatur" icon="mdi-tools" />
+      <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line, actions" />
+      <v-row v-else-if="nextRepair">
+        <v-col cols="12" lg="6">
+          <RepairCard :repair="nextRepair" highlighted @start="openStartRepairDialog" />
+        </v-col>
+      </v-row>
+      <v-empty-state
+        v-else
+        icon="mdi-clipboard-text-clock"
+        title="Keine offenen Reparaturen vorhanden"
+        size="56"
+      />
+    </section>
 
     <v-tabs v-model="activeTab" class="mb-4" color="primary" grow show-arrows>
-      <v-tab v-for="section in sections" :key="section.key" :value="section.key" :prepend-icon="section.icon">
+      <v-tab
+        v-for="section in sections"
+        :key="section.key"
+        :value="section.key"
+        :prepend-icon="section.icon"
+      >
         {{ section.title }}
         <CountBadge :count="section.repairs.length" />
       </v-tab>
@@ -158,11 +152,15 @@ async function confirmStartRepair(userId: number) {
           </v-col>
         </v-row>
 
-        <v-empty-state v-else-if="section.repairs.length === 0" :icon="section.icon" :title="section.emptyText"
-          size="64" />
+        <v-empty-state
+          v-else-if="section.repairs.length === 0"
+          :icon="section.icon"
+          :title="section.emptyText"
+          size="64"
+        />
 
         <v-row v-else>
-          <v-col v-for="repair in section.repairs" :key="repair.id" cols="12" sm="6" xl="3">
+          <v-col v-for="repair in section.repairs" :key="repair.id" cols="12" lg="6">
             <RepairCard :repair="repair" @start="openStartRepairDialog" />
           </v-col>
         </v-row>
@@ -170,14 +168,37 @@ async function confirmStartRepair(userId: number) {
     </v-row>
 
     <!-- On large screens the app bar's "+" is enough -->
-    <v-fab v-if="!mdAndUp" icon="mdi-plus" color="success" size="large" location="bottom end" app
-      aria-label="Neue Reparatur" @click="router.push('/create-repair')" />
-    <v-fab v-if="!mdAndUp" class="scanner-fab" icon="mdi-qrcode-scan" color="primary" size="large" location="bottom end"
-      app aria-label="QR-Code scannen" @click="openScanner" />
+    <v-fab
+      v-if="!mdAndUp"
+      icon="mdi-plus"
+      color="success"
+      size="large"
+      location="bottom end"
+      app
+      aria-label="Neue Reparatur"
+      @click="router.push('/create-repair')"
+    />
+    <v-fab
+      v-if="!mdAndUp"
+      class="scanner-fab"
+      icon="mdi-qrcode-scan"
+      color="primary"
+      size="large"
+      location="bottom end"
+      app
+      aria-label="QR-Code scannen"
+      @click="openScanner"
+    />
 
-    <ReparateurRequiredDialog v-model="startRepairDialog" v-model:user-id="startRepairUserId" title="Reparatur starten"
+    <ReparateurRequiredDialog
+      v-model="startRepairDialog"
+      v-model:user-id="startRepairUserId"
+      title="Reparatur starten"
       message="Für den Wechsel von 'Offen' zu 'In Bearbeitung' muss ein Reparateur angegeben werden."
-      confirm-text="Reparatur starten" :loading="startingRepair" @confirm="confirmStartRepair">
+      confirm-text="Reparatur starten"
+      :loading="startingRepair"
+      @confirm="confirmStartRepair"
+    >
       <template #context>
         <v-alert v-if="selectedRepair" type="info" variant="tonal" class="mb-4">
           <div><strong>Reparatur ID:</strong> {{ selectedRepair.id }}</div>
@@ -193,12 +214,6 @@ async function confirmStartRepair(userId: number) {
 </template>
 
 <style scoped>
-.next-repair-card {
-  background: linear-gradient(135deg, rgb(var(--v-theme-primary)), #315fd4);
-  border: 0;
-  box-shadow: 0 16px 32px -20px rgba(63, 111, 232, 0.9);
-}
-
 .scanner-fab :deep(.v-fab__container) {
   margin-inline-end: 84px;
 }

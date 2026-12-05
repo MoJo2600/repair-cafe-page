@@ -60,27 +60,12 @@ function assignToMe() {
     <div class="d-flex align-center mb-2">
       <span class="text-title-medium">Zuständig</span>
       <v-spacer></v-spacer>
-      <v-btn
-        v-if="canAssignToMe"
-        variant="text"
-        size="small"
-        prepend-icon="mdi-account-arrow-left"
-        @click="assignToMe"
-      >
+      <v-btn v-if="canAssignToMe" variant="text" size="small" prepend-icon="mdi-account-arrow-left" @click="assignToMe">
         Mir zuweisen
       </v-btn>
     </div>
-    <v-autocomplete
-      :model-value="selected"
-      :items="userStore.userOptions"
-      item-value="value"
-      item-title="title"
-      :loading="saving"
-      density="compact"
-      clearable
-      hide-details
-      placeholder="Niemand zugewiesen"
-      @update:model-value="assign"
-    ></v-autocomplete>
+    <v-autocomplete :model-value="selected" :items="userStore.userOptions" item-value="value" item-title="title"
+      :loading="saving" density="compact" clearable hide-details placeholder="Niemand zugewiesen"
+      @update:model-value="assign"></v-autocomplete>
   </div>
 </template>

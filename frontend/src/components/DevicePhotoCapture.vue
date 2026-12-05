@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useCameraStream } from '@/composables/useCameraStream'
 import { useToast } from '@/composables/useToast'
-import { dataUrlToFile } from '@/utils/files'
+import { capturePortraitPhoto, PORTRAIT_CAMERA_CONSTRAINTS } from '@/utils/files'
 import DevicePhoto from '@/components/ui/DevicePhoto.vue'
 
 /**
@@ -22,7 +22,6 @@ const { active = true, category = null } = defineProps<{
 const toast = useToast()
 
 const videoElement = ref<HTMLVideoElement | null>(null)
-const photoCanvas = ref<HTMLCanvasElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const camera = useCameraStream(videoElement)
 
@@ -42,18 +41,19 @@ watch(
 )
 
 async function startCamera() {
-  const started = await camera.start()
+  const started = await camera.start(PORTRAIT_CAMERA_CONSTRAINTS)
   if (!started && camera.permissionDenied.value) toast.error('Kein Zugriff auf die Kamera')
 }
 
 function capture() {
   const video = videoElement.value
-  const canvas = photoCanvas.value
-  if (!video || !canvas) return
-  canvas.width = video.videoWidth
-  canvas.height = video.videoHeight
-  canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height)
-  photo.value = dataUrlToFile(canvas.toDataURL('image/jpeg', 0.85), `geraet_${Date.now()}.jpg`)
+  if (!video) return
+  const captured = capturePortraitPhoto(video, `geraet_${Date.now()}.jpg`)
+  if (!captured) {
+    toast.error('Das Kamerabild ist noch nicht bereit. Bitte erneut versuchen.')
+    return
+  }
+  photo.value = captured
   camera.stop()
 }
 
@@ -73,9 +73,8 @@ function onFileChosen(event: Event) {
         autoplay
         playsinline
       ></video>
-      <canvas ref="photoCanvas" class="d-none"></canvas>
     </div>
-    <DevicePhoto v-else :src="previewUrl" :category="category" :height="200" class="mb-3" />
+    <DevicePhoto v-else :src="previewUrl" :category="category" :height="320" class="mb-3" />
 
     <div class="d-flex flex-wrap ga-2">
       <template v-if="camera.active.value">
@@ -134,10 +133,12 @@ function onFileChosen(event: Event) {
 
 <style scoped>
 .device-photo-capture {
-  max-width: 480px;
+  max-width: 360px;
 }
 
 .camera-preview {
-  max-height: 360px;
+  aspect-ratio: 3 / 4;
+  max-height: 480px;
+  object-fit: cover;
 }
 </style>

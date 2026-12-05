@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useUserStore } from '@/stores/userStore'
 import { useCameraStream } from '@/composables/useCameraStream'
 import { useToast } from '@/composables/useToast'
-import { dataUrlToFile } from '@/utils/files'
+import { capturePortraitPhoto, PORTRAIT_CAMERA_CONSTRAINTS } from '@/utils/files'
 import { errorMessage } from '@/utils/errors'
 
 /** New work-log entry with optional photos/files for a repair. */
@@ -33,7 +33,6 @@ const duration = ref<number | null>(null)
 const files = ref<File[]>([])
 
 const videoElement = ref<HTMLVideoElement | null>(null)
-const photoCanvas = ref<HTMLCanvasElement | null>(null)
 const camera = useCameraStream(videoElement)
 
 watch(open, (isOpen) => {
@@ -51,14 +50,12 @@ watch(open, (isOpen) => {
 
 function capturePhoto() {
   const video = videoElement.value
-  const canvas = photoCanvas.value
-  if (!video || !canvas) return
-  canvas.width = video.videoWidth
-  canvas.height = video.videoHeight
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  ctx.drawImage(video, 0, 0)
-  const photo = dataUrlToFile(canvas.toDataURL('image/jpeg', 0.8), `foto_${Date.now()}.jpg`)
+  if (!video) return
+  const photo = capturePortraitPhoto(video, `foto_${Date.now()}.jpg`, 0.8)
+  if (!photo) {
+    toast.error('Das Kamerabild ist noch nicht bereit. Bitte erneut versuchen.')
+    return
+  }
   files.value = [...files.value, photo]
 }
 
@@ -156,7 +153,6 @@ async function save() {
               autoplay
               playsinline
             ></video>
-            <canvas ref="photoCanvas" class="d-none"></canvas>
           </div>
 
           <div class="d-flex ga-2 flex-wrap mb-3">
@@ -171,7 +167,7 @@ async function save() {
               size="small"
               prepend-icon="mdi-camera"
               :disabled="camera.permissionDenied.value"
-              @click="camera.start()"
+              @click="camera.start(PORTRAIT_CAMERA_CONSTRAINTS)"
             >
               Foto aufnehmen
             </v-btn>
@@ -207,6 +203,10 @@ async function save() {
 
 <style scoped>
 .camera-preview {
-  max-height: 200px;
+  width: min(100%, 300px);
+  aspect-ratio: 3 / 4;
+  max-height: 400px;
+  object-fit: cover;
+  margin-inline: auto;
 }
 </style>

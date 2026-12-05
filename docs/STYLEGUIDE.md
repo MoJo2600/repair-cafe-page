@@ -75,9 +75,11 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - **Device picture** (`DevicePhoto`): the repair's one device photo; without one, a
   light placeholder with the category's icon (`domain/repairCategory.ts`). A device has
   exactly one photo (a new one replaces it, enforced by the API); further photos belong
-  to log entries.
+  to log entries. Live captures use a portrait 3:4 frame. Keep selected and stored images
+  completely visible without cropping, especially for portrait phone photos, and open a
+  larger in-page viewer when the image is selected.
 - **Fixed order** everywhere a repair is shown (cards, summary, "Nächste Reparatur"):
-  1. picture (where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
+  1. picture (on the left where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
   status chip, then category chip; leave out the status where the context already
   shows it (e.g. a status section), 4. people, one per line: customer, then repairer,
   5. content (defect, latest entry, ...).

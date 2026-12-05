@@ -23,6 +23,61 @@ export function dataUrlToFile(dataUrl: string, filename: string): File {
   return new File([arr], filename, { type: mime })
 }
 
+export const PORTRAIT_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: { ideal: 'environment' },
+    aspectRatio: { ideal: 3 / 4 },
+    width: { ideal: 1080 },
+    height: { ideal: 1440 },
+  },
+  audio: false,
+}
+
+export function portraitCropRect(sourceWidth: number, sourceHeight: number) {
+  const aspectRatio = 3 / 4
+  const sourceAspectRatio = sourceWidth / sourceHeight
+  const width = sourceAspectRatio > aspectRatio ? sourceHeight * aspectRatio : sourceWidth
+  const height = sourceAspectRatio > aspectRatio ? sourceHeight : sourceWidth / aspectRatio
+
+  return {
+    x: (sourceWidth - width) / 2,
+    y: (sourceHeight - height) / 2,
+    width,
+    height,
+  }
+}
+
+export function capturePortraitPhoto(
+  video: HTMLVideoElement,
+  filename: string,
+  quality = 0.85
+): File | null {
+  const sourceWidth = video.videoWidth
+  const sourceHeight = video.videoHeight
+  if (!sourceWidth || !sourceHeight) return null
+
+  const crop = portraitCropRect(sourceWidth, sourceHeight)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(crop.width)
+  canvas.height = Math.round(crop.height)
+  const context = canvas.getContext('2d')
+  if (!context) return null
+
+  context.drawImage(
+    video,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  )
+  return dataUrlToFile(canvas.toDataURL('image/jpeg', quality), filename)
+}
+
 /** Let the browser save a Blob (e.g. a generated PDF) under the given file name. */
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)

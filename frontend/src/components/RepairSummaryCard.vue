@@ -55,9 +55,17 @@
           </v-row>
 
           <v-alert v-if="isClosed && repairData.reparatur_besch"
+            :type="repairData.status === 'Repariert' ? 'success' : 'warning'" variant="tonal" density="comfortable"
+            class="current-status-alert mb-2">
+            <div class="text-body-small">{{ repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung' }}
+            </div>
+            <div class="text-title-large">{{ repairData.reparatur_besch }}</div>
+          </v-alert>
+
+          <!-- <v-alert v-if="isClosed && repairData.reparatur_besch"
             :type="repairData.status === 'Repariert' ? 'success' : 'warning'" variant="tonal"
             :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
-            :text="repairData.reparatur_besch" class="mt-3" />
+            :text="repairData.reparatur_besch" class="mt-3" /> -->
 
           <v-alert v-if="isClosed && (handoverEnabled || repairData.disposed_at)" :type="repairData.disposed_at ? 'error' : repairData.handed_over_at ? 'success' : 'warning'
             " variant="tonal" :icon="repairData.disposed_at
@@ -297,7 +305,7 @@ async function saveEdit() {
 
 .summary-photo {
   position: relative;
-  height: 180px;
+  height: 320px;
   padding: 16px 16px 0;
 }
 

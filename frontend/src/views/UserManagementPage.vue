@@ -43,9 +43,74 @@
         :items="filteredUsers"
         :loading="loading"
         item-value="id"
+        :mobile="false"
+        :hide-default-header="smAndDown"
         hover
-        @click:row="(_e: MouseEvent, { item }: { item: any }) => openEditDialog(item)"
+        @click:row="(_e: MouseEvent, { item }: { item: UserResponse }) => openEditDialog(item)"
       >
+        <!-- Small screens: keep the user's identity and primary action on one compact row -->
+        <template v-if="smAndDown" #item="{ item }">
+          <tr class="app-mobile-row" @click="openEditDialog(item)">
+            <td :colspan="headers.length" class="py-3">
+              <div class="d-flex align-start ga-3">
+                <v-avatar color="primary" size="40">
+                  <v-icon :icon="item.is_admin ? 'mdi-shield-account' : 'mdi-account'" />
+                </v-avatar>
+
+                <div class="flex-grow-1 app-mobile-row__body d-flex flex-column ga-1">
+                  <div class="text-title-medium">{{ personName(item) }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ item.username }}</div>
+                  <a :href="`mailto:${item.email}`" class="text-body-medium" @click.stop>
+                    <v-icon icon="mdi-email" size="small" class="mr-1" />{{ item.email }}
+                  </a>
+                  <div class="d-flex flex-wrap ga-2 mt-1">
+                    <StatusChip
+                      :label="item.is_active ? 'Aktiv' : 'Deaktiviert'"
+                      :color="item.is_active ? 'success' : undefined"
+                      :icon="item.is_active ? 'mdi-check' : 'mdi-cancel'"
+                    />
+                    <StatusChip v-if="item.is_admin" label="Admin" icon="mdi-shield-account" />
+                  </div>
+                </div>
+
+                <v-menu location="bottom end">
+                  <template #activator="{ props: menuProps }">
+                    <v-btn
+                      v-bind="menuProps"
+                      icon="mdi-dots-vertical"
+                      variant="text"
+                      aria-label="Weitere Aktionen"
+                      @click.stop
+                    />
+                  </template>
+                  <v-list>
+                    <v-list-item
+                      prepend-icon="mdi-pencil"
+                      title="Bearbeiten"
+                      @click="openEditDialog(item)"
+                    />
+                    <v-list-item
+                      v-if="item.is_active"
+                      prepend-icon="mdi-account-off"
+                      title="Benutzer deaktivieren"
+                      base-color="warning"
+                      :disabled="item.id === authStore.currentUser?.id"
+                      @click="confirmDeactivate(item)"
+                    />
+                    <v-list-item
+                      v-else
+                      prepend-icon="mdi-account-check"
+                      title="Benutzer reaktivieren"
+                      base-color="success"
+                      @click="reactivate(item)"
+                    />
+                  </v-list>
+                </v-menu>
+              </div>
+            </td>
+          </tr>
+        </template>
+
         <!-- Active chip -->
         <template #item.is_active="{ item }">
           <StatusChip v-if="item.is_active" label="Aktiv" color="success" icon="mdi-check" />
@@ -85,11 +150,23 @@
             </template>
           </TableRowActions>
         </template>
+
+        <template #loading>
+          <v-skeleton-loader type="table-row@10" />
+        </template>
+
+        <template #no-data>
+          <v-empty-state
+            icon="mdi-account-search-outline"
+            title="Keine Benutzer gefunden"
+            size="56"
+          />
+        </template>
       </v-data-table>
     </v-card>
 
     <!-- Create / Edit dialog -->
-    <v-dialog v-model="formDialog" max-width="520" persistent>
+    <ResponsiveDialog v-model="formDialog" max-width="520" persistent>
       <v-card>
         <v-card-title>{{ editingUser ? 'Benutzer bearbeiten' : 'Neuer Benutzer' }}</v-card-title>
         <v-card-text>
@@ -106,10 +183,10 @@
                   autocomplete="off"
                 />
               </v-col>
-              <v-col cols="6">
+              <v-col cols="12" sm="6">
                 <v-text-field v-model="form.vorname" label="Vorname *" :rules="[required]" />
               </v-col>
-              <v-col cols="6">
+              <v-col cols="12" sm="6">
                 <v-text-field v-model="form.nachname" label="Nachname *" :rules="[required]" />
               </v-col>
               <v-col cols="12">
@@ -132,7 +209,7 @@
                   @click:append-inner="showPassword = !showPassword"
                 />
               </v-col>
-              <v-col cols="6">
+              <v-col cols="12" sm="6">
                 <v-checkbox
                   v-model="form.is_admin"
                   label="Administrator"
@@ -140,7 +217,7 @@
                   density="compact"
                 />
               </v-col>
-              <v-col v-if="editingUser" cols="6">
+              <v-col v-if="editingUser" cols="12" sm="6">
                 <v-checkbox v-model="form.is_active" label="Aktiv" hide-details density="compact" />
               </v-col>
             </v-row>
@@ -152,7 +229,7 @@
           <v-btn color="primary" :loading="saving" @click="saveUser">Speichern</v-btn>
         </v-card-actions>
       </v-card>
-    </v-dialog>
+    </ResponsiveDialog>
 
     <!-- Deactivate confirmation -->
     <ConfirmDialog
@@ -172,6 +249,7 @@
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 import { personName } from '@/utils/person'
@@ -182,10 +260,12 @@ import { errorMessage } from '@/utils/errors'
 import type { UserResponse } from '@/api/types'
 import { useAuthStore } from '@/stores/authStore'
 import { useToast } from '@/composables/useToast'
+import { useDisplay } from 'vuetify'
 
 const toast = useToast()
 
 const authStore = useAuthStore()
+const { smAndDown } = useDisplay()
 
 // ── state ──────────────────────────────────────────────────────────────────
 const users = ref<UserResponse[]>([])
