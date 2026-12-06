@@ -159,10 +159,10 @@ def print_label(
 
 
 def _lp_command(settings: LabelPrinterSettings, path: str) -> list[str]:
-    command = ["lp", "-d", settings.printer_name]
+    command = ["lp"]
     if settings.cups_server:
         command += ["-h", settings.cups_server]
-    return command + [path]
+    return command + ["-d", settings.printer_name, path]
 
 
 def _print_cups(settings: LabelPrinterSettings, image: Image.Image, repair_id) -> dict:

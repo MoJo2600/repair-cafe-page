@@ -235,7 +235,7 @@ CI fails if either generated file is out of date. See [API.md](API.md).
 POST /api/repairs/<id>/print-label
   → label_service: PNG 602 × 330 px (51 × 28 mm at 300 dpi)
       date, customer, device, QR code (<PUBLIC_URL>/edit/<qr_token>), #id, logo, organisation
-  → lp -d <queue> [-h <print server>] label.png   (settings "label_printer")
+  → lp [-h <print server>] -d <queue> label.png   (settings "label_printer")
   → /run/cups/cups.sock (mounted from the host; /etc/cups/client.conf in the image)
   → host CUPS queue ──► USB printer, or IPP relay to a print server (e.g. Raspberry Pi)
 ```
