@@ -175,9 +175,20 @@ def test_print_label_uses_current_settings_and_public_url(admin_client, repair, 
     resp = admin_client.post(f"/api/repairs/{repair.id}/print-label", json={})
 
     assert resp.status_code == 200, resp.get_json()
-    assert calls["command"][:5] == ["lp", "-d", "Q1", "-h", "print.lan:631"]
+    assert calls["command"][:5] == ["lp", "-h", "print.lan:631", "-d", "Q1"]
     assert "CUPS_SERVER" not in calls["env"]
     assert calls["app_url"] == "https://rc.example"
+
+
+def test_lp_command_uses_local_server_when_not_configured():
+    settings = LABEL_PRINTER.model(printer_name="Q1", cups_server="")
+
+    assert label_service._lp_command(settings, "/tmp/label.png") == [
+        "lp",
+        "-d",
+        "Q1",
+        "/tmp/label.png",
+    ]
 
 
 # ── Security group ─────────────────────────────────────────────────────────

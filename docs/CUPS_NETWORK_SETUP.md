@@ -15,7 +15,7 @@ This guide explains how to set up the **Seiko Instruments Smart Label Printer 65
 RepairCafePage generates label images in [`app/services/label_service.py`](../app/services/label_service.py) as **602 × 330 px** PNG files (`51 mm × 28 mm` at `300 DPI`) and submits them to CUPS using the standard `lp` command:
 
 ```text
-POST /api/repairs/<id>/print-label  ──►  generate_label_image() (602×330 PNG)  ──►  lp -d <LABEL_PRINTER_NAME> <tmp.png>
+POST /api/repairs/<id>/print-label  ──►  generate_label_image() (602×330 PNG)  ──►  lp [-h <print server>] -d <queue> <tmp.png>
 ```
 
 Depending on where the physical printer is plugged in, the print job follows one of two paths:
