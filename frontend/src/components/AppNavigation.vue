@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/authStore'
 import { useToast } from '@/composables/useToast'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 
 /**
  * Main navigation, by screen size:
@@ -57,6 +58,10 @@ const drawerOpen = computed({
 
 const loggingOut = shallowRef(false)
 
+function closeNavigation() {
+  open.value = false
+}
+
 async function logout() {
   if (loggingOut.value) return
   loggingOut.value = true
@@ -102,41 +107,70 @@ async function logout() {
     <template #append>
       <v-divider />
       <v-list v-if="authStore.currentUser" nav aria-label="Benutzerkonto">
-        <template v-if="md">
-          <v-list-item
-            :to="{ name: 'Profile' }"
-            class="rail-item"
-            min-height="64"
-            aria-label="Mein Profil"
-          >
-            <div class="d-flex flex-column align-center ga-1 py-1">
-              <v-icon icon="mdi-account-circle" />
-              <span class="text-body-small text-center">Profil</span>
-            </div>
-          </v-list-item>
-          <v-list-item class="rail-item" min-height="64" :disabled="loggingOut" @click="logout">
-            <div class="d-flex flex-column align-center ga-1 py-1">
-              <v-icon icon="mdi-logout" />
-              <span class="text-body-small text-center">Abmelden</span>
-            </div>
-          </v-list-item>
-        </template>
-        <template v-else>
-          <v-list-item
-            :to="{ name: 'Profile' }"
-            prepend-icon="mdi-account-circle"
-            :title="currentUserName"
-            :subtitle="authStore.currentUser.username"
-            aria-label="Mein Profil"
-            @click="open = false"
-          />
-          <v-list-item
-            prepend-icon="mdi-logout"
-            title="Abmelden"
-            :disabled="loggingOut"
-            @click="logout"
-          />
-        </template>
+        <v-menu location="right" offset="8">
+          <template #activator="{ props: menuProps }">
+            <v-list-item
+              v-if="md"
+              v-bind="menuProps"
+              class="rail-item"
+              min-height="64"
+              :aria-label="`Kontomenü für ${currentUserName}`"
+            >
+              <div class="d-flex flex-column align-center ga-1 py-1">
+                <UserAvatar :size="36" :label="currentUserName" />
+                <span class="text-body-small text-center">Profil</span>
+              </div>
+            </v-list-item>
+            <v-list-item
+              v-else
+              v-bind="menuProps"
+              min-height="64"
+              :aria-label="`Kontomenü für ${currentUserName}`"
+            >
+              <template #prepend>
+                <UserAvatar :size="40" :label="currentUserName" />
+              </template>
+              <v-list-item-title>{{ currentUserName }}</v-list-item-title>
+              <v-list-item-subtitle>{{ authStore.currentUser.username }}</v-list-item-subtitle>
+              <template #append>
+                <v-icon icon="mdi-menu-down" size="small" />
+              </template>
+            </v-list-item>
+          </template>
+          <v-card min-width="260" elevation="8">
+            <v-card-text class="account-menu__identity">
+              <UserAvatar :size="48" :label="currentUserName" />
+              <div>
+                <div class="text-title-small">{{ currentUserName }}</div>
+                <div class="text-body-small text-medium-emphasis">
+                  {{ authStore.currentUser.username }}
+                </div>
+              </div>
+            </v-card-text>
+            <v-divider />
+            <v-list density="compact">
+              <v-list-item
+                :to="{ name: 'Profile' }"
+                prepend-icon="mdi-account"
+                title="Mein Profil"
+                @click="closeNavigation"
+              />
+              <v-list-item
+                :to="{ name: 'AccountSettings' }"
+                prepend-icon="mdi-account-cog"
+                title="Kontoeinstellungen"
+                @click="closeNavigation"
+              />
+              <v-divider class="my-1" />
+              <v-list-item
+                prepend-icon="mdi-logout"
+                title="Abmelden"
+                :disabled="loggingOut"
+                @click="logout"
+              />
+            </v-list>
+          </v-card>
+        </v-menu>
       </v-list>
     </template>
   </v-navigation-drawer>
@@ -189,5 +223,11 @@ async function logout() {
   hyphens: auto;
   overflow-wrap: anywhere;
   line-height: 1.2;
+}
+
+.account-menu__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 </style>

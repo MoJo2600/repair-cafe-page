@@ -50,6 +50,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/ProfilePage.vue'),
   },
   {
+    path: '/account-settings',
+    name: 'AccountSettings',
+    component: () => import('../views/AccountSettingsPage.vue'),
+  },
+  {
     path: '/users',
     name: 'UserManagement',
     component: () => import('../views/UserManagementPage.vue'),

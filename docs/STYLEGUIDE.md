@@ -108,6 +108,9 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - Pages: `<v-container fluid class="page-container">` (max width 1400 px, centered;
   defined in `src/styles/main.css`), `PageHeader` (title, optional subtitle and actions),
   content in cards. Only the lock screen (wall display) is wider.
+- User pages are split by responsibility: `Mein Profil` is read-only and shows
+  assigned repairs; editable account data and the account placeholder avatar live
+  under `Kontoeinstellungen`, with password and PIN controls only on `Sicherheit`.
 - Action bars and step content line up with the page content (no extra side padding).
 - Spacing on the 4 px grid; between cards `mb-4`, inside groups `ga-2`.
 - Application-wide colors and component defaults are owned by
