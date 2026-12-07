@@ -49,7 +49,7 @@
     <AppNavigation v-if="canUseApp" v-model:open="navOpen" />
 
     <v-main>
-      <v-container fluid :class="{ 'pa-0': !canUseApp }">
+      <v-container fluid class="pa-0">
         <router-view v-slot="{ Component }">
           <component
             :is="Component"

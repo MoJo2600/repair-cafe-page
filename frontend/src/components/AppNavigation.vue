@@ -158,6 +158,17 @@ async function logout() {
   padding: 12px;
 }
 
+.navigation-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 12px 12px;
+  text-align: center;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
 .app-navigation :deep(.v-list-item) {
   border-radius: 10px;
   margin-block-end: 4px;

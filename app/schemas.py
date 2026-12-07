@@ -149,6 +149,7 @@ class LoginRequest(BaseModel):
 
 class AuthConfigResponse(BaseModel):
     oidc_enabled: bool
+    org_name: str
 
 
 class PinStatusResponse(BaseModel):

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/authStore'
 import DashboardSummary from '@/components/dashboard/DashboardSummary.vue'
 import PinUnlockDialog from '@/components/PinUnlockDialog.vue'
@@ -20,6 +21,16 @@ const unlockOpen = shallowRef(false)
 const logoFailed = shallowRef(false)
 const loggingOut = shallowRef(false)
 const logoutError = shallowRef('')
+const organizationName = shallowRef('Repair Café')
+
+onMounted(async () => {
+  try {
+    const authConfig = await api.authConfig()
+    organizationName.value = authConfig.org_name.trim() || 'Repair Café'
+  } catch {
+    // Keep the fallback label when public configuration is temporarily unavailable.
+  }
+})
 
 async function logout() {
   if (loggingOut.value) return
@@ -50,14 +61,14 @@ function toggleSound(enabled: boolean | null) {
               <v-img
                 v-if="!logoFailed"
                 src="/api/config/logo"
-                alt="Repair Café"
+                :alt="organizationName"
                 @error="logoFailed = true"
               />
               <v-icon v-else icon="mdi-tools" />
             </v-avatar>
           </template>
           <v-card-title class="text-headline-small">Reparaturen im Überblick</v-card-title>
-          <v-card-subtitle>Repair Café</v-card-subtitle>
+          <v-card-subtitle>{{ organizationName }}</v-card-subtitle>
           <template #append>
             <div class="d-flex flex-wrap align-center ga-2">
               <v-btn

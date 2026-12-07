@@ -119,8 +119,8 @@ async function confirmStartRepair(userId: number) {
 </script>
 
 <template>
-  <v-container fluid class="page-container pb-16">
-    <section class="mb-6">
+  <v-container fluid class="page-container">
+    <section>
       <SectionTitle title="Nächste Reparatur" icon="mdi-tools" />
       <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line, actions" />
       <v-row v-else-if="nextRepair">

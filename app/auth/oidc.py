@@ -133,7 +133,10 @@ def auth_config():
     responses:
             200: {description: Login methods, schema: {$ref: '#/definitions/AuthConfigResponse'}}
     """
-    return json_response(AuthConfigResponse(oidc_enabled=oidc_enabled()))
+    general = runtime_settings.load(runtime_settings.GENERAL)
+    return json_response(
+        AuthConfigResponse(oidc_enabled=oidc_enabled(), org_name=general.org_name)
+    )
 
 
 @oidc_bp.route("/auth/oidc/login", methods=["GET"])

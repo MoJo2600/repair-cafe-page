@@ -84,10 +84,14 @@
       "properties": {
         "oidc_enabled": {
           "type": "boolean"
+        },
+        "org_name": {
+          "type": "string"
         }
       },
       "required": [
-        "oidc_enabled"
+        "oidc_enabled",
+        "org_name"
       ],
       "type": "object"
     },

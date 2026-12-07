@@ -7,7 +7,7 @@ from werkzeug.security import generate_password_hash
 
 from app.extensions import db
 from app.models import AppConfig, PinUnlockSession, User
-from app.schemas import OidcSettingsUpdate
+from app.schemas import AppConfigUpdate, OidcSettingsUpdate
 from app.services import runtime_settings
 from app.services.pin_service import hash_pin_code
 
@@ -73,11 +73,22 @@ def _sso_login(client, sso, **overrides):
 
 
 def test_auth_config_reports_sso(client, sso):
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": True}
+    runtime_settings.save(
+        runtime_settings.GENERAL, AppConfigUpdate(org_name="Repair Café Mitte")
+    )
+    db.session.commit()
+
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": True,
+        "org_name": "Repair Café Mitte",
+    }
 
 
 def test_auth_config_without_sso(client):
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": False}
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": False,
+        "org_name": "Repair Café",
+    }
 
 
 def test_login_redirects_with_prompt_login(client, sso):

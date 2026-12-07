@@ -72,6 +72,7 @@ export interface AppConfigUpdate {
 
 export interface AuthConfigResponse {
   oidc_enabled: boolean;
+  org_name: string;
 }
 
 export interface AuthResponse {
