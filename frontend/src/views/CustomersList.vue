@@ -1,10 +1,22 @@
 <template>
   <v-container fluid class="page-container">
-    <PageHeader title="Kunden">
+    <PageHeader
+      title="Kunden"
+      :subtitle="`${customers.length} Kunden`"
+      banner
+      icon="mdi-account-group"
+    />
+
+    <DataTableCard v-model:search="search">
       <template #actions>
-        <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="loading" @click="loadCustomers">
-          Aktualisieren
-        </v-btn>
+        <v-btn
+          icon="mdi-refresh"
+          variant="tonal"
+          aria-label="Kunden aktualisieren"
+          title="Aktualisieren"
+          :loading="loading"
+          @click="loadCustomers"
+        />
         <v-btn
           color="primary"
           variant="flat"
@@ -14,28 +26,6 @@
           Neuer Kunde
         </v-btn>
       </template>
-    </PageHeader>
-
-    <!-- Filter row -->
-    <v-row class="mb-2 align-center">
-      <v-col cols="12" sm="4">
-        <v-text-field
-          v-model="search"
-          prepend-inner-icon="mdi-magnify"
-          label="Suchen…"
-          density="compact"
-          clearable
-          hide-details
-        />
-      </v-col>
-      <v-spacer />
-      <v-col cols="auto" class="text-body-medium text-medium-emphasis">
-        Gesamt: {{ customers.length }}
-      </v-col>
-    </v-row>
-
-    <!-- Customers table -->
-    <v-card>
       <v-data-table
         :headers="headers"
         :items="customers"
@@ -159,7 +149,7 @@
           <v-empty-state icon="mdi-account-search-outline" title="Noch keine Kunden" size="56" />
         </template>
       </v-data-table>
-    </v-card>
+    </DataTableCard>
 
     <!-- Create / Edit Dialog -->
     <v-dialog v-model="editDialog" max-width="500" persistent>
@@ -237,6 +227,7 @@
 <script setup lang="ts">
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
+import DataTableCard from '@/components/ui/DataTableCard.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'

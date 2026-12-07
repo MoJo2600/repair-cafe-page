@@ -77,7 +77,7 @@ switching deletes all stored PINs ([AUTHENTICATION.md](AUTHENTICATION.md#switchi
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PIN_MODE` | unset | seeds the mode on the very first start only: `local` (users generate their PIN in the profile) or `oidc` (PIN comes from the identity provider). Unset: `oidc` if SSO is configured or PINs already exist, else `local` |
+| `PIN_MODE` | unset | seeds the mode on the very first start only: `local` (users generate their PIN in the profile) or `oidc` (PIN comes from the identity provider). Unset defaults to `local`, even when SSO is configured |
 | `PIN_MODE_RESET_ACK` | — | no longer used; ignored with a warning |
 
 ## Login limits

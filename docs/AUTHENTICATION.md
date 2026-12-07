@@ -117,10 +117,10 @@ generate new PINs; provider PINs return at the next SSO login. Switching to the
 provider requires SSO to be configured.
 
 On the very first start the mode is taken from `PIN_MODE` (`local` or `oidc`) if set.
-Without it, a database that already holds PINs starts in `oidc` (they came from the
-provider before modes existed); otherwise the mode is `oidc` when SSO is configured,
-else `local`. After that `PIN_MODE` is ignored (with a warning in the log if it
-differs), and `PIN_MODE_RESET_ACK` is no longer used.
+Without it, new setups default to `local`, even when SSO is configured. A database
+that already holds untracked PINs from before modes existed still starts in `oidc`
+for upgrade compatibility. After that `PIN_MODE` is ignored (with a warning in the
+log if it differs), and `PIN_MODE_RESET_ACK` is no longer used.
 
 ## PIN lock and unlock
 

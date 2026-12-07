@@ -3,6 +3,7 @@ SQLAlchemy models for RepairCafe application
 """
 
 from datetime import date, datetime
+from pathlib import Path
 from typing import Literal, Optional, get_args
 
 import flask_login
@@ -26,6 +27,7 @@ class User(flask_login.UserMixin, db.Model):
     password_hash: Mapped[str] = mapped_column(db.String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=True)
+    avatar_filename: Mapped[Optional[str]] = mapped_column(db.String(64))
     # OIDC subject; set for SSO accounts, NULL for local accounts
     oidc_sub: Mapped[Optional[str]] = mapped_column(db.String(255), unique=True)
     pin_code_hash: Mapped[Optional[str]] = mapped_column(db.String(64), unique=True)
@@ -35,6 +37,13 @@ class User(flask_login.UserMixin, db.Model):
 
     def __repr__(self):
         return f"<User {self.id}: {self.vorname} {self.nachname}>"
+
+    @property
+    def avatar_url(self) -> Optional[str]:
+        if not self.avatar_filename:
+            return None
+        version = Path(self.avatar_filename).stem
+        return f"/api/users/{self.id}/avatar?v={version}"
 
 
 class PinState(db.Model):
@@ -167,6 +176,16 @@ class Repair(db.Model):
     """Repair record model"""
 
     __tablename__ = "repairs"
+    __table_args__ = (
+        db.CheckConstraint(
+            "handed_over_at IS NULL OR disposed_at IS NULL",
+            name="ck_repairs_handover_or_disposal",
+        ),
+        db.CheckConstraint(
+            "disposed_at IS NULL OR status IN ('Repariert', 'Nicht Repariert')",
+            name="ck_repairs_disposal_closed",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True, autoincrement=True)
     customer_id: Mapped[Optional[int]] = mapped_column(db.Integer, db.ForeignKey("customers.id"))
@@ -189,6 +208,10 @@ class Repair(db.Model):
     closed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
     handed_over_by_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    disposed_at: Mapped[Optional[datetime]] = mapped_column(db.DateTime, nullable=True)
+    disposed_by_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     qr_token: Mapped[str] = mapped_column(db.String(32), unique=True, nullable=False)
@@ -226,6 +249,7 @@ class Repair(db.Model):
 
     # User who recorded that the device was handed back to the customer
     handed_over_by = db.relationship("User", foreign_keys=[handed_over_by_id])
+    disposed_by = db.relationship("User", foreign_keys=[disposed_by_id])
 
     # Relationship to attachments
     attachments = db.relationship(
@@ -259,6 +283,8 @@ class Repair(db.Model):
             "closed_at": self.closed_at.isoformat() if self.closed_at else None,
             "handed_over_at": (self.handed_over_at.isoformat() if self.handed_over_at else None),
             "handed_over_by_id": self.handed_over_by_id,
+            "disposed_at": self.disposed_at.isoformat() if self.disposed_at else None,
+            "disposed_by_id": self.disposed_by_id,
             "qr_token": self.qr_token,
         }
         if self.customer:

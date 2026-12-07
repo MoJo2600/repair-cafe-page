@@ -5,9 +5,13 @@ How to run, test and change the code. How the pieces fit together:
 
 ## Setup
 
-The project is set up as a VS Code **Dev Container** (Python 3, Node, pnpm, MariaDB,
-Adminer, CUPS client). Open the folder in VS Code and choose *Reopen in Container*;
-Python and frontend dependencies are installed on creation.
+The project is set up as a VS Code **Dev Container** (Python 3.14, Node 26, pnpm,
+MariaDB, Adminer, CUPS client, and the native PDF-rendering libraries used by
+WeasyPrint). Open the folder in VS Code and choose *Reopen in Container*; Python
+and frontend dependencies are installed on creation. Container setup now fails
+instead of silently continuing if dependency installation or the WeasyPrint PDF
+smoke test fails. After changing the Dev Container image, use **Dev Containers:
+Rebuild Container** to apply system-package changes.
 
 Initialize the development database once:
 
@@ -264,16 +268,22 @@ python scripts/dump_openapi_spec.py && (cd frontend && pnpm generate-api)
 
 The backend is formatted with black and isort (settings in `pyproject.toml`, versions
 pinned in `app/requirements-dev.txt` together with pytest; install with
-`pip install -r app/requirements-dev.txt`). VS Code runs both on save through the
-black and isort extensions, CI checks them.
+`pip install -r app/requirements-dev.txt`). VS Code is configured to use those
+environment-installed versions (`fromEnvironment`) through the black and isort
+extensions instead of the extensions' bundled formatter versions. CI checks the
+same pinned versions.
 
 The frontend has one set of rules: Prettier formats (`frontend/.prettierrc`), ESLint
 checks (`frontend/eslint.config.js`, with formatting rules left to Prettier). VS Code
 uses the same rules through `.vscode/settings.json` and `repaircafe.code-workspace`:
-Prettier formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save and ESLint applies its fixes,
-so saving gives the same result as `pnpm format` and `pnpm lint`. This needs the
-extensions in `.vscode/extensions.json` (Vue, ESLint, Prettier, EditorConfig). Generated
-files (`src/api/generated`, `openapi.json`) are excluded in `frontend/.prettierignore`.
+Prettier is explicitly loaded from the frontend's pinned local dependency, so it
+formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save with the same version as CI, while
+ESLint applies its fixes. Saving therefore gives the same result as `pnpm format`
+and `pnpm lint`. The Vue and ESLint
+extensions' own formatters are explicitly disabled to prevent competing wrapping and
+indentation rules. This needs the extensions in `.vscode/extensions.json` (Vue, ESLint,
+Prettier, EditorConfig). Generated files (`src/api/generated`, `openapi.json`) are
+excluded in `frontend/.prettierignore`.
 
 ## Releases
 
@@ -324,6 +334,7 @@ the other layer to work around a missing contract.
 | `Migration error: table already exists` | the database was partly migrated; inspect it in Adminer, or use a fresh `MYSQL_DATABASE` |
 | 401 on every API call | log in again at :5173; make sure you use the Vite URL, not :5000 |
 | Port 5173 in use | stop the other Vite process (`npx kill-port 5173`) |
+| WeasyPrint cannot import external libraries | rebuild the Dev Container so its native PDF libraries are installed, then check the creation log for a failed `post-create.sh` step |
 | CI: `openapi.json is outdated` | `python scripts/dump_openapi_spec.py`, then `pnpm generate-api`, commit both |
 | Frontend type errors after a backend change | regenerate the client, then `pnpm type-check` |
 | Missing frontend dependencies | `cd frontend && pnpm install` |

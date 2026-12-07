@@ -2,9 +2,9 @@
 import { api } from '@/api/client'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
+import UserSelect from '@/components/UserSelect.vue'
 
 /** Who is responsible for a repair; the backend logs each change as an assignee change. */
 const { repairId, assigneeId } = defineProps<{
@@ -18,7 +18,6 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const toast = useToast()
 
 const selected = ref<number | null>(assigneeId)
@@ -35,13 +34,13 @@ const canAssignToMe = computed(
   () => !!authStore.currentUser && selected.value !== authStore.currentUser.id
 )
 
-async function assign(userId: number | null) {
-  selected.value = userId
+async function assign(userId: number | null | undefined) {
+  selected.value = userId ?? null
   saving.value = true
   try {
-    await api.updateRepair({ id: repairId }, { user_id: userId })
-    toast.success(userId ? 'Zuständigkeit aktualisiert' : 'Zuweisung entfernt')
-    emit('assigned', userId)
+    await api.updateRepair({ id: repairId }, { user_id: selected.value })
+    toast.success(selected.value ? 'Zuständigkeit aktualisiert' : 'Zuweisung entfernt')
+    emit('assigned', selected.value)
   } catch (err) {
     toast.error('Fehler beim Zuweisen: ' + errorMessage(err, 'Unbekannter Fehler'))
     selected.value = assigneeId
@@ -70,17 +69,14 @@ function assignToMe() {
         Mir zuweisen
       </v-btn>
     </div>
-    <v-autocomplete
+    <UserSelect
       :model-value="selected"
-      :items="userStore.userOptions"
-      item-value="value"
-      item-title="title"
       :loading="saving"
       density="compact"
       clearable
       hide-details
       placeholder="Niemand zugewiesen"
       @update:model-value="assign"
-    ></v-autocomplete>
+    />
   </div>
 </template>

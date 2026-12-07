@@ -4,7 +4,17 @@
   // lint findings on save (frontend/eslint.config.js), same as "pnpm format" / "pnpm lint".
   "python-envs.defaultEnvManager": "ms-python.python:system",
   "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.format.enable": false,
   "prettier.requireConfig": true,
+  "prettier.useEditorConfig": true,
+  "prettier.prettierPath": "frontend/node_modules/prettier",
+  "black-formatter.importStrategy": "fromEnvironment",
+  "isort.importStrategy": "fromEnvironment",
+  // Vue's built-in formatter has different wrapping rules. Prettier is the sole
+  // frontend formatter; Volar remains responsible for language features only.
+  "vue.format.script.enabled": false,
+  "vue.format.template.enabled": false,
+  "vue.format.style.enabled": false,
   // Backend: black formats and isort sorts imports on save (pyproject.toml), like CI
   "[python]": {
     "editor.defaultFormatter": "ms-python.black-formatter",

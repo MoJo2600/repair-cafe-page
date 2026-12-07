@@ -3,14 +3,15 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import { api } from '@/api/client'
 import { computed, ref, shallowRef, watch } from 'vue'
+import UserSelect from '@/components/UserSelect.vue'
 import type { VForm } from 'vuetify/components'
 import type { RepairLog } from '@/api/types'
 import type { LogAttachment } from '@/composables/useRepairDetail'
 import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
 import { useToast } from '@/composables/useToast'
 import { fileIcon, isImage } from '@/utils/files'
 import { errorMessage } from '@/utils/errors'
+import ImageViewerDialog from '@/components/ImageViewerDialog.vue'
 
 /** Edit or delete an existing work-log entry. */
 const open = defineModel<boolean>({ required: true })
@@ -27,7 +28,6 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const toast = useToast()
 
 const canDelete = computed(() => authStore.canDeleteOwnedBy(log?.user_id))
@@ -36,10 +36,10 @@ const attachmentItems = computed(() =>
     const image = isImage(att.content_type)
     return {
       ...att,
+      image,
       icon: fileIcon(att.content_type),
-      openIcon: image ? 'mdi-open-in-new' : 'mdi-download',
+      openIcon: image ? 'mdi-magnify' : 'mdi-download',
       download: image ? undefined : att.name,
-      target: image ? '_blank' : undefined,
     }
   })
 )
@@ -49,9 +49,16 @@ const formValid = shallowRef(false)
 const saving = shallowRef(false)
 const deleting = shallowRef(false)
 const confirmDelete = shallowRef(false)
+const imageViewerOpen = shallowRef(false)
+const selectedImage = ref<{ src: string; alt: string } | null>(null)
 const userId = ref<number | null>(null)
 const description = shallowRef('')
 const duration = ref<number | null>(null)
+
+function openImage(src: string, alt: string) {
+  selectedImage.value = { src, alt }
+  imageViewerOpen.value = true
+}
 
 watch(open, (isOpen) => {
   if (!isOpen || !log) return
@@ -118,16 +125,12 @@ async function remove() {
       <v-card-title class="text-headline-small">Logeintrag bearbeiten</v-card-title>
       <v-card-text>
         <v-form ref="formRef" v-model="formValid">
-          <v-autocomplete
+          <UserSelect
             v-model="userId"
-            :items="userStore.userOptions"
-            item-value="value"
-            item-title="title"
             label="Reparateur"
             required
-            :loading="userStore.loading"
-            :rules="[(v) => !!v || 'Reparateur ist erforderlich']"
-          ></v-autocomplete>
+            :rules="[(v: number | null) => !!v || 'Reparateur ist erforderlich']"
+          />
           <v-textarea
             v-model="description"
             label="Was wurde gemacht?"
@@ -150,8 +153,9 @@ async function remove() {
               v-for="att in attachmentItems"
               :key="att.url"
               :prepend-icon="att.icon"
-              :href="att.url"
-              target="_blank"
+              :href="att.image ? undefined : att.url"
+              :download="att.image ? undefined : att.download"
+              @click="att.image && openImage(att.url, att.name)"
             >
               <v-list-item-title>{{ att.name }}</v-list-item-title>
               <template #append>
@@ -159,10 +163,9 @@ async function remove() {
                   :icon="att.openIcon"
                   variant="text"
                   size="small"
-                  :href="att.url"
-                  :download="att.download"
-                  :target="att.target"
-                  @click.stop
+                  :href="att.image ? undefined : att.url"
+                  :download="att.image ? undefined : att.download"
+                  @click.stop="att.image && openImage(att.url, att.name)"
                 ></v-btn>
               </template>
             </v-list-item>
@@ -197,4 +200,10 @@ async function remove() {
       werden.
     </ConfirmDialog>
   </ResponsiveDialog>
+
+  <ImageViewerDialog
+    v-model="imageViewerOpen"
+    :src="selectedImage?.src ?? null"
+    :alt="selectedImage?.alt"
+  />
 </template>

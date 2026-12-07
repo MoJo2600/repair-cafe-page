@@ -18,7 +18,7 @@
       <div class="summary-body">
         <v-card-item>
           <template #prepend>
-            <RepairNumber :id="repairData.id" :status="showStatus ? repairData.status : null" />
+            <RepairNumber :id="repairData.id" :status="repairData.status" />
           </template>
           <v-card-title class="text-headline-small text-wrap">{{
             repairData.geraet_art
@@ -38,7 +38,7 @@
 
         <v-card-text>
           <RepairMeta
-            :status="showStatus ? repairData.status : null"
+            :status="repairData.status"
             :category="repairData.repair_type?.name"
             class="mb-4"
           />
@@ -72,12 +72,16 @@
             </v-col>
             <v-col cols="12" sm="6">
               <v-list density="compact" class="py-0" bg-color="transparent">
-                <v-list-item
-                  v-if="repairData.user"
-                  prepend-icon="mdi-account-wrench"
-                  :title="personName(repairData.user)"
-                  subtitle="Reparateur"
-                />
+                <v-list-item v-if="repairData.user" subtitle="Reparateur">
+                  <template #prepend>
+                    <UserAvatar
+                      :size="32"
+                      :src="repairData.user.avatar_url"
+                      :label="`Avatar von ${personName(repairData.user)}`"
+                    />
+                  </template>
+                  <v-list-item-title>{{ personName(repairData.user) }}</v-list-item-title>
+                </v-list-item>
                 <v-list-item
                   v-if="durationLabel"
                   prepend-icon="mdi-timer-outline"
@@ -98,23 +102,47 @@
             v-if="isClosed && repairData.reparatur_besch"
             :type="repairData.status === 'Repariert' ? 'success' : 'warning'"
             variant="tonal"
-            :title="repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung'"
-            :text="repairData.reparatur_besch"
-            class="mt-3"
-          />
+            density="comfortable"
+            class="current-status-alert mb-2"
+          >
+            <div class="text-body-small">
+              {{ repairData.status === 'Repariert' ? 'Reparaturergebnis' : 'Begründung' }}
+            </div>
+            <div class="text-title-large">{{ repairData.reparatur_besch }}</div>
+          </v-alert>
 
           <v-alert
-            v-if="isClosed && handoverEnabled"
-            :type="repairData.handed_over_at ? 'success' : 'warning'"
+            v-if="isClosed && (handoverEnabled || repairData.disposed_at)"
+            :type="
+              repairData.disposed_at ? 'error' : repairData.handed_over_at ? 'success' : 'warning'
+            "
             variant="tonal"
-            :icon="repairData.handed_over_at ? 'mdi-package-check' : 'mdi-package-variant'"
-            :title="repairData.handed_over_at ? 'An Kunden ausgehändigt' : 'Zur Abholung bereit'"
+            :icon="
+              repairData.disposed_at
+                ? 'mdi-delete'
+                : repairData.handed_over_at
+                  ? 'mdi-package-check'
+                  : 'mdi-package-variant'
+            "
+            :title="
+              repairData.disposed_at
+                ? 'Entsorgt'
+                : repairData.handed_over_at
+                  ? 'An Kunden ausgehändigt'
+                  : 'Zur Abholung bereit'
+            "
             class="mt-3"
           >
-            <template v-if="repairData.handed_over_at">
+            <template v-if="repairData.disposed_at">
+              {{ formatDateTime(repairData.disposed_at) }}
+              <template v-if="repairData.disposed_by">
+                · <PersonLabel :person="repairData.disposed_by" role="author" />
+              </template>
+            </template>
+            <template v-else-if="repairData.handed_over_at">
               {{ formatDateTime(repairData.handed_over_at) }}
               <template v-if="repairData.handed_over_by">
-                · {{ personName(repairData.handed_over_by) }}
+                · <PersonLabel :person="repairData.handed_over_by" role="author" />
               </template>
             </template>
             <template v-else>Das Gerät befindet sich noch in der Werkstatt.</template>
@@ -133,7 +161,10 @@
               <strong>{{ test.gesamtergebnis === true ? 'Bestanden' : 'Nicht bestanden' }}</strong>
               <span class="ml-2 text-body-small">{{ formatDateTime(test.created_at) }}</span>
               <div class="text-body-small mt-1">
-                Prüfer: {{ test.prufer }} · Gerät: {{ test.pruefgeraet_name || '–' }}
+                Prüfer:
+                <PersonLabel v-if="test.prufer_user" :person="test.prufer_user" role="author" />
+                <template v-else>{{ test.prufer || 'Unbekannt' }}</template>
+                · Gerät: {{ test.pruefgeraet_name || '–' }}
               </div>
               <div v-if="test.bemerkungen" class="text-body-small mt-1">{{ test.bemerkungen }}</div>
             </v-alert>
@@ -217,6 +248,8 @@ import type { Repair, VdeTestResponse } from '@/api/types'
 import { personName } from '@/utils/person'
 import DateField from '@/components/ui/DateField.vue'
 import RepairNumber from '@/components/ui/RepairNumber.vue'
+import PersonLabel from '@/components/ui/PersonLabel.vue'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import DevicePhoto from '@/components/ui/DevicePhoto.vue'
 import DevicePhotoCapture from '@/components/DevicePhotoCapture.vue'
 import { asFormData } from '@/api/client'
@@ -239,14 +272,11 @@ interface Props {
   vdeTests?: VdeTestResponse[]
   loggedDuration?: number
   handoverEnabled?: boolean
-  /** Hide status when the surrounding view provides a dedicated status panel. */
-  showStatus?: boolean
   /** Device photo; without one the category placeholder is shown. */
   photoUrl?: string | null
 }
 
 const props = defineProps<Props>()
-const showStatus = computed(() => props.showStatus !== false)
 const emit = defineEmits<{
   /** A new device photo was saved; the owner should reload the attachments. */
   photoChanged: []
@@ -365,7 +395,7 @@ async function saveEdit() {
 
 .summary-photo {
   position: relative;
-  height: 180px;
+  height: 320px;
   padding: 16px 16px 0;
 }
 

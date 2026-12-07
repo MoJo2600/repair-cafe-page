@@ -14,7 +14,7 @@ export function useRepairHandover(repair: Ref<Repair | null>, onChanged: () => P
   const saving = shallowRef(false)
 
   async function toggleHandover() {
-    if (!repair.value) return
+    if (!repair.value || saving.value) return
     saving.value = true
     const resetting = Boolean(repair.value.handed_over_at)
     try {
@@ -35,5 +35,30 @@ export function useRepairHandover(repair: Ref<Repair | null>, onChanged: () => P
     }
   }
 
-  return { savingHandover: saving, toggleHandover }
+  async function toggleDisposal(): Promise<boolean> {
+    if (!repair.value || saving.value) return false
+    const repairId = repair.value.id
+    const resetting = Boolean(repair.value.disposed_at)
+    saving.value = true
+    try {
+      const response = resetting
+        ? await api.resetRepairDisposal({ id: repairId })
+        : await api.recordRepairDisposal({ id: repairId })
+      if (repair.value?.id === repairId) {
+        repair.value = response.data
+        await onChanged()
+      }
+      toast.success(resetting ? 'Entsorgung wurde zurückgesetzt' : 'Entsorgung wurde protokolliert')
+      return true
+    } catch (err) {
+      toast.error(
+        'Fehler beim Speichern der Entsorgung: ' + errorMessage(err, 'Unbekannter Fehler')
+      )
+      return false
+    } finally {
+      saving.value = false
+    }
+  }
+
+  return { savingHandover: saving, toggleHandover, toggleDisposal }
 }

@@ -4,9 +4,16 @@
       <v-row class="align-center justify-center">
         <v-col cols="12" sm="8" md="5" lg="4">
           <v-card elevation="4" rounded="lg">
-            <v-card-title class="text-headline-small pa-6 pb-2">
-              <v-icon class="mr-2" color="primary">mdi-wrench</v-icon>
-              RepairCafe
+            <v-card-title class="login-title text-headline-small pa-6 pb-2">
+              <v-img
+                src="/api/config/logo"
+                :alt="`${organizationName} Logo`"
+                width="36"
+                height="36"
+                class="login-logo mr-3"
+                cover
+              />
+              {{ organizationName }}
             </v-card-title>
             <v-card-subtitle class="px-6 pb-4"> Bitte anmelden um fortzufahren </v-card-subtitle>
 
@@ -125,6 +132,7 @@ const username = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const oidcEnabled = ref(false)
+const organizationName = ref('Repair Café')
 
 // Error codes set by the backend's SSO callback (/login?error=...)
 const SSO_ERRORS: Record<string, string> = {
@@ -146,7 +154,9 @@ const required = (v: string) => !!v || 'Pflichtfeld'
 
 onMounted(async () => {
   try {
-    oidcEnabled.value = (await api.authConfig()).oidc_enabled
+    const authConfig = await api.authConfig()
+    oidcEnabled.value = authConfig.oidc_enabled
+    organizationName.value = authConfig.org_name.trim() || 'Repair Café'
   } catch {
     oidcEnabled.value = false
   }
@@ -175,5 +185,15 @@ async function submit() {
 .login-page {
   min-height: 100vh;
   min-height: 100dvh;
+  background: url('/background.jpg') center / cover no-repeat;
+}
+
+.login-logo {
+  flex: 0 0 auto;
+}
+
+.login-title {
+  display: flex;
+  align-items: center;
 }
 </style>

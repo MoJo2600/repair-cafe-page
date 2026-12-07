@@ -5,6 +5,7 @@ import { getRepairStatusColor } from '@/domain/repairStatus'
 import { formatDate, formatDateTime } from '@/utils/date'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
+import PersonLabel from '@/components/ui/PersonLabel.vue'
 
 /** Chronological activity of a repair: work logs, status/assignee changes, VDE tests. */
 const {
@@ -37,6 +38,8 @@ function entryStyle(entry: RepairThreadEntry): { color: string; icon: string } {
       return { color: 'surface-variant', icon: 'mdi-account-arrow-right' }
     case 'handover_change':
       return { color: 'success', icon: 'mdi-package-check' }
+    case 'disposal_change':
+      return { color: 'error', icon: 'mdi-delete' }
     case 'vde':
       // The test result is feedback, so it uses the feedback colors
       return entry.vdePassed
@@ -115,7 +118,9 @@ function onEntryClick(entry: RepairThreadEntry) {
 
           <div
             v-else-if="
-              item.entry.type === 'assignee_change' || item.entry.type === 'handover_change'
+              item.entry.type === 'assignee_change' ||
+              item.entry.type === 'handover_change' ||
+              item.entry.type === 'disposal_change'
             "
             class="d-flex align-center ga-1 flex-wrap"
           >
@@ -124,7 +129,10 @@ function onEntryClick(entry: RepairThreadEntry) {
 
           <div class="text-body-small text-medium-emphasis">
             {{ item.timestamp
-            }}<template v-if="item.entry.person"> · {{ item.entry.person }}</template>
+            }}<template v-if="item.entry.personData">
+              · <PersonLabel :person="item.entry.personData" role="author" />
+            </template>
+            <template v-else-if="item.entry.person"> · {{ item.entry.person }}</template>
             <span v-if="item.attachments > 0" class="ml-2">
               <v-icon icon="mdi-paperclip" size="x-small" />{{ item.attachments }}
             </span>

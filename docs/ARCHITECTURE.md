@@ -106,10 +106,10 @@ pin_state (one row: active PIN mode)   pin_unlock_failures   app_config (key/val
 
 | Table | Holds |
 |---|---|
-| `users` | local and SSO accounts: username, name, e-mail, password hash, `is_admin`, `is_active`, `oidc_sub`, `pin_code_hash` |
+| `users` | local and SSO accounts: username, name, e-mail, password hash, avatar filename, `is_admin`, `is_active`, `oidc_sub`, `pin_code_hash` |
 | `customers` | first and last name, phone, e-mail; reused across repairs |
-| `repairs` | intake date, device (`geraet_art`), category (`repair_type_id` → settings), defect, disclaimer-signed flag (the raw signature is transient), VDE flag (`din_pruef`), `status` / `status_detail`, assignee, repair description, `closed_at`, handover timestamp/user, `qr_token` |
-| `repair_logs` | timeline of a repair: `log_type` `work` (description, duration), `status_change` (`status_from` → `status_to`), `assignee_change` or `handover_change` |
+| `repairs` | intake date, device (`geraet_art`), category (`repair_type_id` → settings), defect, disclaimer-signed flag (the raw signature is transient), VDE flag (`din_pruef`), `status` / `status_detail`, assignee, repair description, `closed_at`, handover or disposal timestamp/user, `qr_token` |
+| `repair_logs` | timeline of a repair: `log_type` `work` (description, duration), `status_change` (`status_from` → `status_to`), `assignee_change`, `handover_change` or `disposal_change` |
 | `vde_tests` | DIN VDE 0701/0702 results: visual check, protective conductor, insulation, leakage current, overall result, tester, device |
 | `document_templates` | the two fixed editable document roles `disclaimer` and `cancellation` |
 | `document_template_versions` | immutable sanitized HTML revisions; a published version is active per template |
@@ -128,6 +128,7 @@ Everything that is not in the database lives under `DATA_DIR` (`/data`):
 | Path | Contents |
 |---|---|
 | `attachments/<repair_id>/` | device photos, log photos, generated/uploaded customer PDFs, other files |
+| `avatars/` | validated, center-cropped 512×512 PNG avatars; filenames are referenced by `users.avatar_filename` |
 | `logo.png` | uploaded logo (otherwise `app/static/logo.jpg`) |
 | `celebration.mp3` | uploaded celebration sound (otherwise `app/static/fanfare.mp3`) |
 
@@ -167,13 +168,18 @@ form, and closing as Repariert offers a VDE test — it is mandatory when the la
 test of the repair failed.
 
 Closing a repair does not imply customer pickup. A closed repair without
-`handed_over_at` is "Zur Abholung bereit"; recording the timestamp marks it as handed
-over. The handover can be reset, and reopening a repair clears it automatically.
+`handed_over_at` or `disposed_at` is "Zur Abholung bereit"; recording either
+timestamp marks it as handed over or disposed, respectively. Only one outcome is
+allowed at a time; undo it before recording the other. Disposal requires confirmation,
+and undo corrects the record rather than reversing physical disposal. A disposed
+repair must have disposal undone before it can be reopened; reopening a handed-over
+repair clears its handover automatically. Disposal undo remains available even when
+tracking is disabled.
 Existing closed records are initialized as handed over by migration `018`.
 The feature is disabled by default and can be enabled by administrators under
 **Einstellungen → Allgemein**. Both the frontend surfaces and handover API endpoints
 honor the setting. When enabled, the dashboard and PIN lock screen also show the
-anonymous repair IDs and categories of devices ready for pickup.
+anonymous repair IDs and categories of devices ready for pickup, excluding disposed devices.
 
 The rules live in `app/domain/repair_status.py` (statuses, details, transitions, closed
 statuses); the schemas, the repair API and the dashboard use only that module. The status

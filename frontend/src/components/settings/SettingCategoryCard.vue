@@ -4,7 +4,9 @@
  * small screens. Editing happens in the parent (WorkshopSettings).
  */
 import { useDisplay } from 'vuetify'
+import { computed, shallowRef } from 'vue'
 import type { SettingResponse } from '@/api/types'
+import DataTableCard from '@/components/ui/DataTableCard.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 
@@ -22,6 +24,7 @@ const emit = defineEmits<{
 }>()
 
 const { smAndDown } = useDisplay()
+const search = shallowRef('')
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
@@ -33,6 +36,15 @@ const headers = [
   { title: 'Aktionen', key: 'actions', sortable: false, width: '100px', align: 'end' as const },
 ]
 
+const filteredItems = computed(() => {
+  const query = search.value.trim().toLowerCase()
+  if (!query) return props.items
+  return props.items.filter(
+    (item) =>
+      item.name.toLowerCase().includes(query) || item.serial_number?.toLowerCase().includes(query)
+  )
+})
+
 function subtitle(item: SettingResponse): string {
   const order = `Reihenfolge ${item.sort_order}`
   return props.withSerialNumber ? item.serial_number || order : order
@@ -40,17 +52,18 @@ function subtitle(item: SettingResponse): string {
 </script>
 
 <template>
-  <v-card class="mb-6">
-    <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
-      <span>{{ title }}</span>
+  <DataTableCard v-model:search="search" :title="title" class="mb-4">
+    <template #actions>
       <v-btn size="small" color="primary" prepend-icon="mdi-plus" @click="emit('create')">
         Hinzufügen
       </v-btn>
-    </v-card-title>
+    </template>
+    <template #meta>{{ filteredItems.length }} Einträge</template>
+
     <v-data-table
       v-if="!smAndDown"
       :headers="headers"
-      :items="items"
+      :items="filteredItems"
       :loading="loading"
       item-value="id"
       hover
@@ -75,7 +88,7 @@ function subtitle(item: SettingResponse): string {
     </v-data-table>
     <v-list v-else lines="two">
       <v-list-item
-        v-for="item in items"
+        v-for="item in filteredItems"
         :key="item.id"
         :title="item.name"
         :subtitle="subtitle(item)"
@@ -97,7 +110,7 @@ function subtitle(item: SettingResponse): string {
           />
         </template>
       </v-list-item>
-      <v-list-item v-if="items.length === 0" title="Keine Einträge" />
+      <v-list-item v-if="filteredItems.length === 0" title="Keine Einträge" />
     </v-list>
-  </v-card>
+  </DataTableCard>
 </template>

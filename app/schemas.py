@@ -110,6 +110,19 @@ class UserUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ProfileUpdate(BaseModel):
+    """Self-service profile changes for local-login users."""
+
+    username: Optional[str] = Field(None, min_length=1, max_length=100)
+    vorname: Optional[str] = Field(None, min_length=1, max_length=100)
+    nachname: Optional[str] = Field(None, min_length=1, max_length=100)
+    email: Optional[EmailStr] = Field(None, max_length=100)
+    password: Optional[str] = Field(None, min_length=8)
+    current_password: Optional[str] = Field(None, min_length=1)
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class UserResponse(BaseModel):
     """Schema for user responses — never includes the password hash."""
 
@@ -120,6 +133,7 @@ class UserResponse(BaseModel):
     email: str
     is_admin: bool
     is_active: bool
+    avatar_url: Optional[str] = None
     created_at: UtcDatetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -136,6 +150,7 @@ class LoginRequest(BaseModel):
 
 class AuthConfigResponse(BaseModel):
     oidc_enabled: bool
+    org_name: str
 
 
 class PinStatusResponse(BaseModel):
@@ -345,6 +360,13 @@ class RepairResponse(RepairBase):
     handed_over_by: Optional["UserResponse"] = Field(
         None, description="User who recorded the handover"
     )
+    disposed_at: Optional[datetime] = Field(
+        None, description="Timestamp when the device was disposed"
+    )
+    disposed_by_id: Optional[int] = Field(None, description="User who recorded the disposal")
+    disposed_by: Optional["UserResponse"] = Field(
+        None, description="User who recorded the disposal"
+    )
     qr_token: str = Field(..., max_length=32, description="QR code token")
 
     model_config = ConfigDict(from_attributes=True)
@@ -417,7 +439,8 @@ class RepairLogBase(BaseModel):
         max_length=20,
         description=(
             "Entry type: 'work' for work sessions, 'status_change' for status "
-            "transitions, or 'handover_change' for device handovers"
+            "transitions, 'handover_change' for device handovers, or "
+            "'disposal_change' for device disposal"
         ),
     )
     status_from: Optional[str] = Field(
@@ -535,6 +558,7 @@ class VdeTestResponse(VdeTestBase):
     id: int = Field(..., description="VDE test ID")
     repair_id: int = Field(..., description="Repair ID this test belongs to")
     created_at: UtcDatetime = Field(..., description="When this test was performed")
+    prufer_user: Optional[UserResponse] = Field(None, description="User who performed the test")
 
     model_config = ConfigDict(from_attributes=True)
 

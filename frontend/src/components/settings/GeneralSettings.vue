@@ -50,6 +50,7 @@ async function saveOrg() {
       repair_handover_enabled: cfg.repair_handover_enabled ?? false,
     }
     configStore.clear()
+    configStore.setAppConfig(cfg)
     toast.success('Organisation gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der Organisation'))
@@ -66,6 +67,7 @@ async function saveFeatures() {
     })
     orgForm.value.repair_handover_enabled = cfg.repair_handover_enabled ?? false
     configStore.clear()
+    configStore.setAppConfig(cfg)
     toast.success('Optionale Funktionen gespeichert')
   } catch (err) {
     toast.error(errorMessage(err, 'Fehler beim Speichern der optionalen Funktionen'))
@@ -173,7 +175,7 @@ onMounted(() => {
 <template>
   <div>
     <!-- Organisation -->
-    <v-card class="mb-6">
+    <v-card class="mb-4">
       <v-card-title>Organisation</v-card-title>
       <v-card-text>
         <p class="mb-4">
@@ -207,8 +209,18 @@ onMounted(() => {
             />
           </v-col>
         </v-row>
-        <v-divider class="my-6" />
-        <div class="text-title-small mb-1">Logo / Icon</div>
+      </v-card-text>
+      <v-card-actions class="px-4 pb-4">
+        <v-spacer />
+        <v-btn color="primary" variant="flat" :loading="orgSaving" @click="saveOrg">
+          Speichern
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+
+    <v-card class="mb-4">
+      <v-card-title>Logo / Icon</v-card-title>
+      <v-card-text>
         <p class="mb-4 text-body-medium text-medium-emphasis">
           Laden Sie ein neues Logo hoch (PNG oder JPEG). Es wird sofort als App-Icon und Favicon
           aktiv.
@@ -247,27 +259,11 @@ onMounted(() => {
           </v-col>
         </v-row>
       </v-card-text>
-      <v-card-actions class="px-4 pb-4">
-        <v-spacer />
-        <v-btn color="primary" variant="flat" :loading="orgSaving" @click="saveOrg">
-          Speichern
-        </v-btn>
-      </v-card-actions>
     </v-card>
 
-    <!-- Optionale Funktionen -->
-    <v-card class="mb-6">
-      <v-card-title>Optionale Funktionen</v-card-title>
+    <v-card class="mb-4">
+      <v-card-title>Jubelton</v-card-title>
       <v-card-text>
-        <v-switch
-          v-model="orgForm.repair_handover_enabled"
-          label="Kundengeräte bis zur Abholung verwalten"
-          color="primary"
-          hint="Zeigt nach dem Reparaturabschluss den Status „Zur Abholung bereit“ und protokolliert die Ausgabe."
-          persistent-hint
-        />
-        <v-divider class="my-6" />
-        <div class="text-title-small mb-1">Jubelton</div>
         <p class="mb-4">
           Wird auf dem Dashboard abgespielt, wenn ein Gerät repariert wurde. Laden Sie eine
           MP3-Datei hoch (max. {{ soundMaxMb }} MB). Geöffnete Dashboards übernehmen den neuen Ton
@@ -308,7 +304,21 @@ onMounted(() => {
 
     <UploadSettingsCard @saved="(s) => (soundMaxMb = s.celebration_sound_max_mb ?? soundMaxMb)" />
 
-    <v-card>
+    <!-- Optionale Funktionen -->
+    <v-card class="mb-4">
+      <v-card-title>Optionale Funktionen</v-card-title>
+      <v-card-text>
+        <v-switch
+          v-model="orgForm.repair_handover_enabled"
+          label="Kundengeräte bis zur Abholung verwalten"
+          color="primary"
+          hint="Zeigt nach dem Reparaturabschluss den Status „Zur Abholung bereit“ und protokolliert die Ausgabe."
+          persistent-hint
+        />
+      </v-card-text>
+    </v-card>
+
+    <v-card class="mb-4">
       <v-card-title>Sonstiges</v-card-title>
       <v-list bg-color="transparent">
         <v-list-item

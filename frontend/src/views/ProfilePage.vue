@@ -1,221 +1,221 @@
-<template>
-  <v-container fluid class="page-container">
-    <PageHeader title="Mein Profil" />
-
-    <dl class="profile-details mb-8">
-      <div>
-        <dt class="text-body-small text-medium-emphasis">Name</dt>
-        <dd>{{ fullName }}</dd>
-      </div>
-      <div>
-        <dt class="text-body-small text-medium-emphasis">Benutzername</dt>
-        <dd>{{ authStore.currentUser?.username }}</dd>
-      </div>
-      <div>
-        <dt class="text-body-small text-medium-emphasis">E-Mail</dt>
-        <dd>{{ authStore.currentUser?.email }}</dd>
-      </div>
-    </dl>
-
-    <v-divider class="mb-6" />
-    <section aria-labelledby="pin-heading" :aria-busy="loading || generating">
-      <h2 id="pin-heading" class="text-title-large mb-4">PIN</h2>
-      <v-progress-linear
-        v-if="loading"
-        indeterminate
-        color="primary"
-        aria-label="PIN-Status laden"
-      />
-      <v-alert v-if="error" type="error" variant="tonal" class="mb-4" role="alert">{{
-        error
-      }}</v-alert>
-
-      <template v-if="status && !loading">
-        <div class="d-flex align-center ga-2 mb-4">
-          <v-icon :icon="status.has_pin ? 'mdi-shield-check-outline' : 'mdi-shield-off-outline'" />
-          <span>{{ status.has_pin ? 'PIN eingerichtet' : 'Keine PIN eingerichtet' }}</span>
-        </div>
-        <p v-if="status.mode === 'oidc'" class="text-body-medium text-medium-emphasis">
-          PIN-Verwaltung: Identitaetsanbieter. Die PIN ist nur im dortigen Profil abrufbar.
-        </p>
-        <v-btn
-          v-else-if="status.can_generate"
-          color="primary"
-          :prepend-icon="status.has_pin ? 'mdi-refresh' : 'mdi-key-plus'"
-          :loading="generating"
-          :disabled="generating"
-          @click="requestGeneration"
-        >
-          {{ status.has_pin ? 'PIN ersetzen' : 'PIN generieren' }}
-        </v-btn>
-      </template>
-
-      <v-btn
-        v-if="error && !loading"
-        class="mt-4"
-        variant="text"
-        prepend-icon="mdi-refresh"
-        @click="loadStatus"
-      >
-        Status erneut laden
-      </v-btn>
-    </section>
-
-    <ConfirmDialog
-      v-model="confirmDialog"
-      title="PIN ersetzen?"
-      confirm-label="PIN ersetzen"
-      confirm-icon="mdi-refresh"
-      color="primary"
-      :loading="generating"
-      max-width="440"
-      @confirm="generate(true)"
-    >
-      Die bisherige PIN wird ungueltig. Die neue PIN wird nur einmal angezeigt.
-    </ConfirmDialog>
-
-    <v-dialog :model-value="Boolean(newPin)" max-width="440" @update:model-value="clearPin">
-      <v-card>
-        <v-card-title class="text-wrap">Neue PIN</v-card-title>
-        <v-card-text>
-          <v-text-field
-            :model-value="newPin"
-            :type="pinVisible ? 'text' : 'password'"
-            label="Einmalige PIN"
-            readonly
-            autocomplete="off"
-            hide-details
-            class="pin-value mb-4"
-          >
-            <template #append-inner>
-              <v-tooltip :text="pinVisible ? 'PIN verbergen' : 'PIN anzeigen'">
-                <template #activator="{ props }">
-                  <v-btn
-                    v-bind="props"
-                    :icon="pinVisible ? 'mdi-eye-off' : 'mdi-eye'"
-                    :aria-label="pinVisible ? 'PIN verbergen' : 'PIN anzeigen'"
-                    variant="text"
-                    size="small"
-                    @click="pinVisible = !pinVisible"
-                  />
-                </template>
-              </v-tooltip>
-            </template>
-          </v-text-field>
-          <p class="text-body-medium">Nach dem Schliessen ist diese PIN nicht erneut abrufbar.</p>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer />
-          <v-btn color="primary" prepend-icon="mdi-check" @click="clearPin">Schliessen</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-  </v-container>
-</template>
-
 <script setup lang="ts">
-import ConfirmDialog from '@/components/ConfirmDialog.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
-import { personName } from '@/utils/person'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
+import type { RepairListItem } from '@/api/types'
 import { api } from '@/api/client'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { PinStatusResponse } from '@/api/types'
+import RepairCard from '@/components/RepairCard.vue'
+import CountBadge from '@/components/ui/CountBadge.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { useAuthStore } from '@/stores/authStore'
-import { useToast } from '@/composables/useToast'
-import { errorMessage as getErrorMessage } from '@/utils/errors'
+import { isClosedRepairStatus } from '@/domain/repairStatus'
+import { errorMessage } from '@/utils/errors'
+import { personName } from '@/utils/person'
 
 const authStore = useAuthStore()
-const toast = useToast()
 const fullName = computed(() => personName(authStore.currentUser))
-const status = ref<PinStatusResponse | null>(null)
-const loading = ref(true)
-const generating = ref(false)
-const confirmDialog = ref(false)
-const error = ref('')
-const newPin = ref('')
-const pinVisible = ref(true)
+
+type RepairSectionKey = 'in_progress' | 'completed'
+
+const assignedRepairs = shallowRef<RepairListItem[]>([])
+const repairsLoading = shallowRef(false)
+const repairsError = shallowRef('')
+const activeRepairTab = shallowRef<RepairSectionKey>('in_progress')
 let active = true
+let repairRequestRevision = 0
 
-function clearPin() {
-  newPin.value = ''
-  pinVisible.value = true
-}
+const repairSections = computed(() => [
+  {
+    key: 'in_progress' as const,
+    title: 'In Bearbeitung',
+    icon: 'mdi-wrench-clock',
+    emptyText: 'Dir sind keine Reparaturen zugewiesen',
+    repairs: assignedRepairs.value
+      .filter((repair) => repair.status === 'In Bearbeitung')
+      .sort((a, b) => a.id - b.id),
+  },
+  {
+    key: 'completed' as const,
+    title: 'Abgeschlossen',
+    icon: 'mdi-check-circle',
+    emptyText: 'Noch keine Reparaturen abgeschlossen',
+    repairs: assignedRepairs.value
+      .filter((repair) => isClosedRepairStatus(repair.status))
+      .sort((a, b) => (b.closed_at ?? '').localeCompare(a.closed_at ?? '') || b.id - a.id),
+  },
+])
+const visibleRepairSections = computed(() =>
+  repairSections.value.filter((section) => section.key === activeRepairTab.value)
+)
 
-async function loadStatus() {
-  loading.value = true
-  error.value = ''
-  try {
-    const result = await api.pinStatus()
-    if (active) status.value = result
-  } catch {
-    if (active) {
-      status.value = null
-      error.value = 'PIN-Status konnte nicht geladen werden.'
-    }
-  } finally {
-    if (active) loading.value = false
+async function loadAssignedRepairs() {
+  const userId = authStore.currentUser?.id
+  const revision = ++repairRequestRevision
+  if (!userId) {
+    assignedRepairs.value = []
+    repairsLoading.value = false
+    repairsError.value = ''
+    return
   }
-}
 
-function requestGeneration() {
-  if (status.value?.has_pin) confirmDialog.value = true
-  else void generate(false)
-}
-
-async function generate(replace: boolean) {
-  if (generating.value) return
-  generating.value = true
-  error.value = ''
-  clearPin()
+  repairsLoading.value = true
+  repairsError.value = ''
   try {
-    const result = await api.generatePin({ replace })
-    if (!active || !authStore.isAuthenticated) return
-    newPin.value = result.pin_code
-    status.value = { mode: 'local', has_pin: true, can_generate: true }
-    toast.success(replace ? 'PIN ersetzt' : 'PIN erstellt')
-  } catch (err) {
-    if (active) {
-      await loadStatus()
-      toast.error(
-        getErrorMessage(
-          err,
-          'PIN konnte nicht erstellt werden. Bitte Status prüfen und erneut versuchen.'
-        )
-      )
+    const result = await api.listRepairs({ user_id: userId })
+    if (active && revision === repairRequestRevision) {
+      assignedRepairs.value = result.data ?? []
+    }
+  } catch (cause) {
+    if (active && revision === repairRequestRevision) {
+      assignedRepairs.value = []
+      repairsError.value = errorMessage(cause, 'Reparaturen konnten nicht geladen werden.')
     }
   } finally {
-    if (active) {
-      generating.value = false
-      confirmDialog.value = false
-    }
+    if (active && revision === repairRequestRevision) repairsLoading.value = false
   }
 }
 
 watch(
-  () => authStore.isAuthenticated,
-  (authenticated) => {
-    if (!authenticated) clearPin()
-  }
+  () => authStore.currentUser?.id,
+  () => void loadAssignedRepairs(),
+  { immediate: true }
 )
-onMounted(loadStatus)
+
 onBeforeUnmount(() => {
   active = false
-  clearPin()
+  repairRequestRevision += 1
 })
 </script>
 
+<template>
+  <v-container fluid class="page-container">
+    <PageHeader
+      title="Mein Profil"
+      subtitle="Persönliche Daten und zugewiesene Reparaturen"
+      banner
+      icon="mdi-account"
+    >
+      <template #actions>
+        <v-btn :to="{ name: 'AccountSettings' }" variant="tonal" prepend-icon="mdi-account-cog">
+          Kontoeinstellungen
+        </v-btn>
+      </template>
+    </PageHeader>
+
+    <v-card class="profile-summary mb-6">
+      <v-card-text class="profile-summary__content">
+        <UserAvatar
+          :size="96"
+          :label="`Avatar von ${fullName}`"
+          :src="authStore.currentUser?.avatar_url"
+        />
+        <div class="profile-summary__identity">
+          <h2 class="text-title-large">{{ fullName }}</h2>
+          <div class="text-body-medium text-medium-emphasis">
+            @{{ authStore.currentUser?.username }}
+          </div>
+          <a :href="`mailto:${authStore.currentUser?.email}`" class="profile-summary__email">
+            <v-icon icon="mdi-email" size="small" />
+            {{ authStore.currentUser?.email }}
+          </a>
+        </div>
+        <v-spacer />
+        <div class="profile-summary__role">
+          <v-icon :icon="authStore.isAdmin ? 'mdi-shield-account' : 'mdi-account-wrench'" />
+          <span>{{ authStore.isAdmin ? 'Administrator' : 'Reparateur' }}</span>
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <section aria-labelledby="assigned-repairs-heading" :aria-busy="repairsLoading">
+      <h2 id="assigned-repairs-heading" class="text-title-large mb-4">Meine Reparaturen</h2>
+
+      <v-alert v-if="repairsError" type="error" variant="tonal" class="mb-4" role="alert">
+        <div class="d-flex flex-wrap align-center justify-space-between ga-3">
+          <span>{{ repairsError }}</span>
+          <v-btn variant="text" prepend-icon="mdi-refresh" @click="loadAssignedRepairs">
+            Erneut laden
+          </v-btn>
+        </div>
+      </v-alert>
+
+      <template v-else>
+        <v-tabs v-model="activeRepairTab" class="mb-4" color="primary" grow show-arrows>
+          <v-tab
+            v-for="section in repairSections"
+            :key="section.key"
+            :value="section.key"
+            :prepend-icon="section.icon"
+          >
+            {{ section.title }}
+            <CountBadge :count="section.repairs.length" />
+          </v-tab>
+        </v-tabs>
+
+        <v-row v-if="repairsLoading" density="compact">
+          <v-col v-for="n in 2" :key="n" cols="12" lg="6">
+            <v-skeleton-loader type="list-item-avatar-two-line, actions" />
+          </v-col>
+        </v-row>
+
+        <v-row v-else>
+          <v-col v-for="section in visibleRepairSections" :key="section.key" cols="12">
+            <v-empty-state
+              v-if="section.repairs.length === 0"
+              :icon="section.icon"
+              :title="section.emptyText"
+              size="56"
+            />
+            <v-row v-else>
+              <v-col v-for="repair in section.repairs" :key="repair.id" cols="12" lg="6">
+                <RepairCard :repair="repair" />
+              </v-col>
+            </v-row>
+          </v-col>
+        </v-row>
+      </template>
+    </section>
+  </v-container>
+</template>
+
 <style scoped>
-.profile-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+.profile-summary__content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 20px;
+  padding: 28px;
 }
-.profile-details dd {
-  overflow-wrap: anywhere;
+
+.profile-summary__identity {
+  min-width: 0;
 }
-.pin-value :deep(input) {
-  font-family: monospace;
-  font-size: 2rem;
-  letter-spacing: 0;
+
+.profile-summary__identity h2 {
+  margin-bottom: 2px;
+}
+
+.profile-summary__email {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.profile-summary__role {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+@media (max-width: 600px) {
+  .profile-summary__content {
+    padding: 20px;
+  }
+
+  .profile-summary__role {
+    flex-basis: 100%;
+    margin-left: 116px;
+  }
 }
 </style>

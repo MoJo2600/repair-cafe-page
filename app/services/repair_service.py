@@ -44,6 +44,7 @@ def active_repairs_filter():
             and_(
                 Repair.status.in_(repair_status.CLOSED_STATUSES),
                 Repair.handed_over_at.is_(None),
+                Repair.disposed_at.is_(None),
             ),
         )
     return condition
@@ -123,6 +124,15 @@ def update_repair(repair: Repair, changes: RepairUpdate, actor_id: int | None) -
     if new_status and not repair_status.can_transition(old_status, new_status):
         raise RepairRuleError(f"Invalid status transition: '{old_status}' → '{new_status}'", 409)
 
+    if (
+        status_changes
+        and not repair_status.is_closed(new_status)
+        and repair.disposed_at is not None
+    ):
+        raise RepairRuleError(
+            "Entsorgung zuerst zurücksetzen, bevor die Reparatur geöffnet wird", 409
+        )
+
     for field, value in update_data.items():
         # None means "not sent" for every field except the assignee
         if value is None and field != "user_id":
@@ -201,6 +211,8 @@ def record_handover(repair: Repair, actor_id: int | None) -> None:
     """Mark a closed repair as handed back to the customer (no-op if it already is)."""
     if not repair_status.is_closed(repair.status):
         raise RepairRuleError("Nur abgeschlossene Reparaturen können ausgehändigt werden", 409)
+    if repair.disposed_at is not None:
+        raise RepairRuleError("Entsorgung zuerst zurücksetzen", 409)
     if repair.handed_over_at is not None:
         return
     repair.handed_over_at = datetime.now(timezone.utc)
@@ -229,5 +241,41 @@ def reset_handover(repair: Repair, actor_id: int | None) -> None:
             reparatur_dauer=0,
             reparatur_besch="Ausgabe zurückgesetzt; Gerät zur Abholung bereit",
             log_type="handover_change",
+        )
+    )
+
+
+def record_disposal(repair: Repair, actor_id: int | None) -> None:
+    if not repair_status.is_closed(repair.status):
+        raise RepairRuleError("Nur abgeschlossene Geräte können als entsorgt markiert werden", 409)
+    if repair.handed_over_at is not None:
+        raise RepairRuleError("Ausgabe zuerst zurücksetzen", 409)
+    if repair.disposed_at is not None:
+        return
+    repair.disposed_at = datetime.now(timezone.utc)
+    repair.disposed_by_id = actor_id
+    db.session.add(
+        RepairLog(
+            repair_id=repair.id,
+            user_id=actor_id,
+            reparatur_dauer=0,
+            reparatur_besch="Gerät als entsorgt protokolliert",
+            log_type="disposal_change",
+        )
+    )
+
+
+def reset_disposal(repair: Repair, actor_id: int | None) -> None:
+    if repair.disposed_at is None:
+        return
+    repair.disposed_at = None
+    repair.disposed_by_id = None
+    db.session.add(
+        RepairLog(
+            repair_id=repair.id,
+            user_id=actor_id,
+            reparatur_dauer=0,
+            reparatur_besch="Entsorgung zurückgesetzt; Gerät zur Abholung bereit",
+            log_type="disposal_change",
         )
     )

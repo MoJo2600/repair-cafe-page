@@ -11,8 +11,9 @@
 	"service": "devcontainer",
 	// Use 'forwardPorts' to make a list of ports inside the container available locally.
 	// "forwardPorts": [],
-	// Use 'postCreateCommand' to run commands after the container is created.
-	"postCreateCommand": "pip install --user -r app/requirements.txt || true; cd frontend && pnpm install || true",
+	// Install project dependencies after the repository is mounted and fail the
+	// container setup if Python, WeasyPrint, or frontend dependencies are broken.
+	"postCreateCommand": "bash .devcontainer/post-create.sh",
 	// Configure tool-specific properties.
 	"customizations": {
 		"extensions": [

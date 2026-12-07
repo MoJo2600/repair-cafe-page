@@ -2,7 +2,7 @@
 Users API endpoints (Reparateur accounts).
 """
 
-from flask import Blueprint
+from flask import Blueprint, send_file
 from werkzeug.security import generate_password_hash
 
 from app.api.responses import error_response, json_response
@@ -10,6 +10,7 @@ from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import User
 from app.schemas import UserCreate, UserResponse, UserUpdate
+from app.services.avatar_service import AvatarError, avatar_file_path
 from app.validation import parse_request
 
 users_bp = Blueprint("users", __name__)
@@ -65,6 +66,43 @@ def api_get_user(user_id):
             "data": UserResponse.model_validate(user).model_dump(mode="json"),
         },
     )
+
+
+@users_bp.route("/users/<int:user_id>/avatar", methods=["GET"])
+def api_get_user_avatar(user_id):
+    """
+    Serve a user's uploaded avatar image.
+    ---
+    operationId: getUserAvatar
+    tags:
+      - Users
+    produces:
+      - image/png
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        type: integer
+        description: User ID
+    responses:
+      200:
+        description: User avatar image
+        schema:
+          type: file
+      404:
+        description: User or avatar not found
+    """
+    user = db.session.get(User, user_id)
+    if not user or not user.avatar_filename:
+        return error_response("Avatar not found", 404)
+
+    try:
+        path = avatar_file_path(user.avatar_filename)
+    except AvatarError:
+        return error_response("Avatar not found", 404)
+    if not path.is_file():
+        return error_response("Avatar not found", 404)
+    return send_file(path, mimetype="image/png", download_name=f"user-{user.id}.png")
 
 
 @users_bp.route("/users", methods=["POST"])

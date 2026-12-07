@@ -7,7 +7,7 @@ import json
 import flask_login
 from flask import Blueprint, Response, current_app, request
 from pydantic import ValidationError
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api, public_endpoint
@@ -29,9 +29,16 @@ from app.schemas import (
     PinSessionStatusResponse,
     PinStatusResponse,
     PinUnlockRequest,
+    ProfileUpdate,
 )
 from app.schemas import UserResponse as UserResponseSchema
 from app.services import runtime_settings
+from app.services.avatar_service import (
+    AvatarError,
+    delete_avatar_file,
+    prepare_avatar,
+    store_avatar,
+)
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
@@ -162,6 +169,174 @@ def api_me():
             "reply": "done",
             "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
         },
+    )
+
+
+@auth_bp.route("/auth/me", methods=["PUT"])
+@login_required_api
+def api_update_me():
+    """
+    Update the currently authenticated user's local profile.
+    ---
+    tags:
+      - Auth
+    operationId: updateMe
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ProfileUpdate'
+    responses:
+      200:
+        description: Updated user profile
+        schema:
+          $ref: '#/definitions/AuthResponse'
+      400:
+        description: Invalid profile data or password confirmation
+      403:
+        description: Profile is managed by OIDC
+      409:
+        description: Username or email already in use
+    """
+    if oidc_enabled():
+        return error_response("Profildaten werden durch den Identitätsanbieter verwaltet", 403)
+
+    body, err = parse_request(ProfileUpdate)
+    if err:
+        return err
+    assert body is not None
+
+    user = flask_login.current_user
+    if body.username is not None:
+        conflict = DBUser.query.filter(
+            DBUser.username == body.username, DBUser.id != user.id
+        ).first()
+        if conflict:
+            return error_response("Benutzername wird bereits verwendet", 409)
+
+    if body.email is not None:
+        conflict = DBUser.query.filter(DBUser.email == body.email, DBUser.id != user.id).first()
+        if conflict:
+            return error_response("E-Mail-Adresse wird bereits verwendet", 409)
+
+    if body.password is not None:
+        if not body.current_password or not check_password_hash(
+            user.password_hash, body.current_password
+        ):
+            return error_response("Aktuelles Passwort ist nicht korrekt", 400)
+
+    if body.username is not None:
+        user.username = body.username
+    if body.email is not None:
+        user.email = body.email
+    if body.password is not None:
+        user.password_hash = generate_password_hash(body.password)
+
+    if body.vorname is not None:
+        user.vorname = body.vorname
+    if body.nachname is not None:
+        user.nachname = body.nachname
+
+    db.session.commit()
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
+    )
+
+
+@auth_bp.route("/auth/me/avatar", methods=["POST"])
+@login_required_api
+def api_upload_my_avatar():
+    """
+    Upload or replace the current user's avatar.
+    ---
+    tags:
+      - Auth
+    operationId: uploadMyAvatar
+    consumes:
+      - multipart/form-data
+    parameters:
+      - name: file
+        in: formData
+        type: file
+        required: true
+        description: PNG, JPEG, or WebP image (max. 5 MB)
+    responses:
+      200:
+        description: Avatar updated successfully
+        schema:
+          $ref: '#/definitions/AuthResponse'
+      400:
+        description: Invalid or missing image
+    """
+    try:
+        image_bytes = prepare_avatar(request.files.get("file"))
+    except AvatarError as exc:
+        return error_response(str(exc), 400)
+
+    user = flask_login.current_user
+    old_filename = user.avatar_filename
+    new_filename = store_avatar(image_bytes)
+    user.avatar_filename = new_filename
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_avatar_file(new_filename)
+        raise
+
+    if old_filename:
+        try:
+            delete_avatar_file(old_filename)
+        except OSError:
+            current_app.logger.warning(
+                "Could not delete replaced avatar file for user %s", user.id, exc_info=True
+            )
+
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
+    )
+
+
+@auth_bp.route("/auth/me/avatar", methods=["DELETE"])
+@login_required_api
+def api_delete_my_avatar():
+    """
+    Remove the current user's avatar.
+    ---
+    tags:
+      - Auth
+    operationId: deleteMyAvatar
+    responses:
+      200:
+        description: Avatar removed successfully
+        schema:
+          $ref: '#/definitions/AuthResponse'
+    """
+    user = flask_login.current_user
+    old_filename = user.avatar_filename
+    user.avatar_filename = None
+    db.session.commit()
+
+    if old_filename:
+        try:
+            delete_avatar_file(old_filename)
+        except OSError:
+            current_app.logger.warning(
+                "Could not delete avatar file for user %s", user.id, exc_info=True
+            )
+
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
     )
 
 
@@ -443,6 +618,7 @@ def api_pin_dashboard_summary():
             .filter(
                 Repair.status.in_(repair_status.CLOSED_STATUSES),
                 Repair.handed_over_at.is_(None),
+                Repair.disposed_at.is_(None),
             )
             .order_by(Repair.closed_at.asc(), Repair.id.asc())
             .all()

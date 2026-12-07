@@ -84,10 +84,14 @@
       "properties": {
         "oidc_enabled": {
           "type": "boolean"
+        },
+        "org_name": {
+          "type": "string"
         }
       },
       "required": [
-        "oidc_enabled"
+        "oidc_enabled",
+        "org_name"
       ],
       "type": "object"
     },
@@ -1145,6 +1149,51 @@
       ],
       "type": "object"
     },
+    "ProfileUpdate": {
+      "properties": {
+        "current_password": {
+          "default": null,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "email": {
+          "default": null,
+          "format": "email",
+          "maxLength": 100,
+          "type": "string",
+          "x-nullable": true
+        },
+        "nachname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "password": {
+          "default": null,
+          "minLength": 8,
+          "type": "string",
+          "x-nullable": true
+        },
+        "username": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "vorname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "PruefgeraetResponse": {
       "properties": {
         "id": {
@@ -1455,6 +1504,27 @@
           "type": "boolean",
           "x-nullable": true
         },
+        "disposed_at": {
+          "default": null,
+          "description": "Timestamp when the device was disposed",
+          "format": "date-time",
+          "type": "string",
+          "x-nullable": true
+        },
+        "disposed_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "disposed_by_id": {
+          "default": null,
+          "description": "User who recorded the disposal",
+          "type": "integer",
+          "x-nullable": true
+        },
         "geraet_art": {
           "description": "Device type",
           "maxLength": 100,
@@ -1602,7 +1672,7 @@
       "properties": {
         "log_type": {
           "default": "work",
-          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers",
+          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal",
           "maxLength": 20,
           "type": "string"
         },
@@ -1718,7 +1788,7 @@
         },
         "log_type": {
           "default": "work",
-          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers",
+          "description": "Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal",
           "maxLength": 20,
           "type": "string"
         },
@@ -1879,6 +1949,27 @@
           "default": null,
           "description": "DIN test performed",
           "type": "boolean",
+          "x-nullable": true
+        },
+        "disposed_at": {
+          "default": null,
+          "description": "Timestamp when the device was disposed",
+          "format": "date-time",
+          "type": "string",
+          "x-nullable": true
+        },
+        "disposed_by": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
+        "disposed_by_id": {
+          "default": null,
+          "description": "User who recorded the disposal",
+          "type": "integer",
           "x-nullable": true
         },
         "geraet_art": {
@@ -2566,6 +2657,11 @@
     },
     "UserResponse": {
       "properties": {
+        "avatar_url": {
+          "default": null,
+          "type": "string",
+          "x-nullable": true
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -2924,6 +3020,14 @@
           "type": "string",
           "x-nullable": true
         },
+        "prufer_user": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
         "prufer_user_id": {
           "default": null,
           "description": "FK to users table \u2014 who performed the test",
@@ -3153,6 +3257,87 @@
           }
         },
         "summary": "Return the currently authenticated user's profile.",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "put": {
+        "operationId": "updateMe",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProfileUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid profile data or password confirmation"
+          },
+          "403": {
+            "description": "Profile is managed by OIDC"
+          },
+          "409": {
+            "description": "Username or email already in use"
+          }
+        },
+        "summary": "Update the currently authenticated user's local profile.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/me/avatar": {
+      "delete": {
+        "operationId": "deleteMyAvatar",
+        "responses": {
+          "200": {
+            "description": "Avatar removed successfully",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          }
+        },
+        "summary": "Remove the current user's avatar.",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "operationId": "uploadMyAvatar",
+        "parameters": [
+          {
+            "description": "PNG, JPEG, or WebP image (max. 5 MB)",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Avatar updated successfully",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid or missing image"
+          }
+        },
+        "summary": "Upload or replace the current user's avatar.",
         "tags": [
           "Auth"
         ]
@@ -4430,11 +4615,18 @@
             "type": "integer"
           },
           {
-            "description": "Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over",
+            "description": "Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs awaiting pickup",
             "in": "query",
             "name": "active",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "description": "Filter repairs by assigned user ID",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "type": "integer"
           }
         ],
         "responses": {
@@ -4747,6 +4939,63 @@
           }
         },
         "summary": "Upload a pre-signed disclaimer PDF for a repair.",
+        "tags": [
+          "Repairs"
+        ]
+      }
+    },
+    "/api/repairs/{id}/disposal": {
+      "delete": {
+        "operationId": "resetRepairDisposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disposal reset",
+            "schema": {
+              "$ref": "#/definitions/RepairSingleResponse"
+            }
+          },
+          "404": {
+            "description": "Repair not found"
+          }
+        },
+        "summary": "Reset a disposal record so the device is ready for pickup again",
+        "tags": [
+          "Repairs"
+        ]
+      },
+      "post": {
+        "operationId": "recordRepairDisposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disposal recorded",
+            "schema": {
+              "$ref": "#/definitions/RepairSingleResponse"
+            }
+          },
+          "404": {
+            "description": "Repair not found"
+          },
+          "409": {
+            "description": "Tracking disabled, repair not completed, or device already handed over"
+          }
+        },
+        "summary": "Record disposal of a completed device",
         "tags": [
           "Repairs"
         ]
@@ -5714,6 +5963,38 @@
           }
         },
         "summary": "Update an existing user.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/avatar": {
+      "get": {
+        "operationId": "getUserAvatar",
+        "parameters": [
+          {
+            "description": "User ID",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "image/png"
+        ],
+        "responses": {
+          "200": {
+            "description": "User avatar image",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "404": {
+            "description": "User or avatar not found"
+          }
+        },
+        "summary": "Serve a user's uploaded avatar image.",
         "tags": [
           "Users"
         ]

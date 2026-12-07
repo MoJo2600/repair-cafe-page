@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useToast } from '@/composables/useToast'
@@ -11,19 +11,16 @@ import type { RepairListItem } from '@/api/types'
 import RepairCard from '@/components/RepairCard.vue'
 import { useQrScanner } from '@/composables/useQrScanner'
 import CountBadge from '@/components/ui/CountBadge.vue'
-import PersonLabel from '@/components/ui/PersonLabel.vue'
-import RepairNumber from '@/components/ui/RepairNumber.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
-import RepairMeta from '@/components/ui/RepairMeta.vue'
 import ReparateurRequiredDialog from '@/components/ReparateurRequiredDialog.vue'
 
 const router = useRouter()
 const repairStore = useRepairStore()
 const toast = useToast()
-// Side by side from md up; tabs on phones and tablets in portrait
 const { mdAndUp } = useDisplay()
 
-type SectionKey = 'in_progress' | 'open' | 'pickup'
+type SectionKey = 'open' | 'in_progress' | 'pickup'
 const configStore = useConfigStore()
 const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const readyForPickupRepairs = computed(() =>
@@ -61,10 +58,12 @@ const sections = computed(() => [
       ]
     : []),
 ])
-const activeTab = shallowRef<SectionKey>('in_progress')
-const visibleSections = computed(() =>
-  mdAndUp.value ? sections.value : sections.value.filter((s) => s.key === activeTab.value)
-)
+const activeTab = shallowRef<SectionKey>('open')
+const visibleSections = computed(() => sections.value.filter((s) => s.key === activeTab.value))
+// A tab can disappear (e.g. handover tracking turned off): fall back to 'Offen'
+watch(sections, (list) => {
+  if (!list.some((s) => s.key === activeTab.value)) activeTab.value = 'open'
+})
 // Skeletons only on the first load; background refreshes keep the cards
 const initialLoading = computed(() => repairStore.loading && repairStore.repairs.length === 0)
 
@@ -121,59 +120,44 @@ async function confirmStartRepair(userId: number) {
 </script>
 
 <template>
-  <v-container fluid class="page-container pb-16">
-    <!-- Next repair to start -->
-    <v-card color="primary" class="mb-6">
-      <v-card-item prepend-icon="mdi-tools" title="Nächste Reparatur" />
-      <v-card-text>
-        <v-skeleton-loader
-          v-if="initialLoading"
-          type="list-item-avatar-two-line"
-          color="transparent"
-        />
-        <v-list-item v-else-if="nextRepair" class="px-0" :title="nextRepair.geraet_art">
-          <template #prepend>
-            <RepairNumber :id="nextRepair.id" :status="nextRepair.status" class="mr-4" />
-          </template>
+  <v-container fluid class="page-container">
+    <PageHeader
+      title="Übersicht"
+      subtitle="Offene Reparaturen und nächste Arbeitsschritte"
+      banner
+      icon="mdi-home"
+    />
 
-          <div class="d-flex flex-column ga-2 mt-2">
-            <RepairMeta :category="nextRepair.repair_type?.name" />
-            <PersonLabel :person="nextRepair.customer" role="customer" />
-          </div>
-        </v-list-item>
-        <div v-else class="text-title-medium">Keine offenen Reparaturen vorhanden</div>
-      </v-card-text>
-      <v-card-actions v-if="nextRepair" class="pa-4 pt-0">
-        <v-btn
-          color="surface"
-          variant="flat"
-          size="large"
-          prepend-icon="mdi-play-circle"
-          :block="!mdAndUp"
-          @click="openStartRepairDialog(nextRepair)"
-        >
-          Zuweisen und starten
-        </v-btn>
-      </v-card-actions>
-    </v-card>
+    <section>
+      <SectionTitle title="Nächste Reparatur" icon="mdi-tools" />
+      <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line, actions" />
+      <v-row v-else-if="nextRepair">
+        <v-col cols="12" lg="6">
+          <RepairCard :repair="nextRepair" highlighted @start="openStartRepairDialog" />
+        </v-col>
+      </v-row>
+      <v-empty-state
+        v-else
+        icon="mdi-clipboard-text-clock"
+        title="Keine offenen Reparaturen vorhanden"
+        size="56"
+      />
+    </section>
 
-    <!-- Small screens: one section at a time -->
-    <v-tabs v-if="!mdAndUp" v-model="activeTab" grow class="mb-4">
-      <v-tab v-for="section in sections" :key="section.key" :value="section.key">
+    <v-tabs v-model="activeTab" class="mb-4" color="primary" grow show-arrows>
+      <v-tab
+        v-for="section in sections"
+        :key="section.key"
+        :value="section.key"
+        :prepend-icon="section.icon"
+      >
         {{ section.title }}
         <CountBadge :count="section.repairs.length" />
       </v-tab>
     </v-tabs>
 
     <v-row>
-      <v-col v-for="section in visibleSections" :key="section.key" cols="12" md="6">
-        <SectionTitle
-          v-if="mdAndUp"
-          :title="section.title"
-          :icon="section.icon"
-          :count="section.repairs.length"
-        />
-
+      <v-col v-for="section in visibleSections" :key="section.key" cols="12">
         <v-row v-if="initialLoading" density="compact">
           <v-col v-for="n in 2" :key="n" cols="12">
             <v-skeleton-loader type="list-item-avatar-two-line, actions" />
@@ -188,13 +172,7 @@ async function confirmStartRepair(userId: number) {
         />
 
         <v-row v-else>
-          <v-col
-            v-for="repair in section.repairs"
-            :key="repair.id"
-            cols="12"
-            :sm="mdAndUp ? 12 : 6"
-            xl="6"
-          >
+          <v-col v-for="repair in section.repairs" :key="repair.id" cols="12" lg="6">
             <RepairCard :repair="repair" @start="openStartRepairDialog" />
           </v-col>
         </v-row>

@@ -1,6 +1,6 @@
 <template>
   <v-app>
-    <v-app-bar v-if="canUseApp" color="primary">
+    <v-app-bar v-if="canUseApp" color="surface" class="app-bar">
       <!-- Larger screens have a permanent menu; small ones open it as an overlay -->
       <v-app-bar-nav-icon
         v-if="smAndDown"
@@ -8,9 +8,11 @@
         aria-label="Menü öffnen"
         @click.stop="navOpen = !navOpen"
       ></v-app-bar-nav-icon>
-      <v-img src="/api/config/logo" max-height="40" max-width="40" class="mr-3" contain></v-img>
+      <v-img src="/api/config/logo" max-height="40" max-width="40" class="ml-3" contain></v-img>
       <!-- Phones: the logo is enough, the actions need the room -->
-      <v-toolbar-title class="d-none d-sm-flex">Repair Cafe</v-toolbar-title>
+      <v-toolbar-title class="app-title d-none d-sm-flex">
+        {{ configStore.organizationName }}
+      </v-toolbar-title>
       <v-spacer></v-spacer>
       <v-btn icon aria-label="Neue Reparatur" @click="router.push('/create-repair')">
         <v-icon>mdi-plus</v-icon>
@@ -47,7 +49,7 @@
     <AppNavigation v-if="canUseApp" v-model:open="navOpen" />
 
     <v-main>
-      <v-container fluid :class="{ 'pa-0': !canUseApp }">
+      <v-container fluid class="pa-0">
         <router-view v-slot="{ Component }">
           <component
             :is="Component"
@@ -69,8 +71,10 @@ import { defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/authStore'
+import { useConfigStore } from '@/stores/configStore'
 import { usePinSession } from '@/composables/usePinSession'
-import { useToastQueue } from '@/composables/useToast'
+import { useToast, useToastQueue } from '@/composables/useToast'
+import { errorMessage } from '@/utils/errors'
 import AppNavigation from '@/components/AppNavigation.vue'
 import AutoLockMenu from '@/components/AutoLockMenu.vue'
 import { useQrScanner } from '@/composables/useQrScanner'
@@ -81,6 +85,8 @@ const QrScannerDialog = defineAsyncComponent(() => import('@/components/QrScanne
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const configStore = useConfigStore()
+const toast = useToast()
 const toastQueue = useToastQueue()
 const { canUseApp, lockNow, secondsUntilLock, setAutoLockForDevice } = usePinSession()
 const { smAndDown } = useDisplay()
@@ -102,6 +108,21 @@ watch(canUseApp, (active) => {
   }
 })
 
+// The app config needs a session: load it once the app is usable, and again after
+// configStore.clear() (lock, user change, saved settings) dropped it
+watch(
+  [canUseApp, () => configStore.appConfig],
+  ([active, appConfig]) => {
+    if (!active || appConfig) return
+    void configStore
+      .loadAppConfig()
+      .catch((error) =>
+        toast.error(errorMessage(error, 'Organisationsname konnte nicht geladen werden'))
+      )
+  },
+  { immediate: true }
+)
+
 // Set all favicon / touch-icon links to the dynamic logo endpoint
 onMounted(() => {
   document
@@ -113,6 +134,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.app-bar {
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.app-title {
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
 .lock-control {
   min-width: 48px;
 }

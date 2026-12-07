@@ -18,6 +18,8 @@
     "python.defaultInterpreterPath": "/usr/local/bin/python",
     "python.analysis.typeCheckingMode": "basic",
     "python.analysis.autoImportCompletions": true,
+    "black-formatter.importStrategy": "fromEnvironment",
+    "isort.importStrategy": "fromEnvironment",
     // black and isort read pyproject.toml, like the CI check
     "[python]": {
       "editor.defaultFormatter": "ms-python.black-formatter",
@@ -30,7 +32,15 @@
     // Vue/TypeScript: Prettier formats (frontend/.prettierrc), ESLint fixes lint
     // findings on save (frontend/eslint.config.js), same as "pnpm format" / "pnpm lint"
     "eslint.workingDirectories": [{ "mode": "auto" }],
+    "eslint.format.enable": false,
     "prettier.requireConfig": true,
+    "prettier.useEditorConfig": true,
+    "prettier.prettierPath": "./node_modules/prettier",
+    // Vue's built-in formatter has different wrapping rules. Prettier is the sole
+    // frontend formatter; Volar remains responsible for language features only.
+    "vue.format.script.enabled": false,
+    "vue.format.template.enabled": false,
+    "vue.format.style.enabled": false,
     "[vue][typescript][javascript][css][scss][json][jsonc]": {
       "editor.defaultFormatter": "esbenp.prettier-vscode",
       "editor.formatOnSave": true,

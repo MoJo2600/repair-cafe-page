@@ -1,14 +1,22 @@
-import { personName } from '@/utils/person'
+import { personName, type NamedPerson } from '@/utils/person'
 import { computed, type ComputedRef } from 'vue'
 import type { RepairLog, VdeTestResponse, Repair } from '@/api/types'
 
 export interface RepairThreadEntry {
   uniqueKey: string
-  type: 'repair' | 'vde' | 'status_change' | 'created' | 'assignee_change' | 'handover_change'
+  type:
+    | 'repair'
+    | 'vde'
+    | 'status_change'
+    | 'created'
+    | 'assignee_change'
+    | 'handover_change'
+    | 'disposal_change'
   id: number
   created_at: string
   dateOnly?: boolean
   person: string
+  personData?: NamedPerson | null
   duration: number
   description: string
   status_from?: string
@@ -52,10 +60,13 @@ export function useRepairThread(
             ? 'assignee_change'
             : log.log_type === 'handover_change'
               ? 'handover_change'
-              : 'repair',
+              : log.log_type === 'disposal_change'
+                ? 'disposal_change'
+                : 'repair',
       id: log.id,
       created_at: log.created_at,
       person: log.user ? personName(log.user) : '',
+      personData: log.user,
       duration: log.reparatur_dauer ?? 0,
       description: log.reparatur_besch ?? '',
       status_from: log.status_from ?? undefined,
@@ -68,6 +79,7 @@ export function useRepairThread(
       id: test.id,
       created_at: test.created_at,
       person: test.prufer || 'Unbekannt',
+      personData: test.prufer_user,
       duration: 0,
       description: buildVdeSummary(test),
       vdePassed: test.gesamtergebnis === true,
@@ -82,6 +94,7 @@ export function useRepairThread(
             created_at: repairRecord.value.datum,
             dateOnly: true,
             person: repairRecord.value.created_by ? personName(repairRecord.value.created_by) : '',
+            personData: repairRecord.value.created_by,
             duration: 0,
             description: '',
           },

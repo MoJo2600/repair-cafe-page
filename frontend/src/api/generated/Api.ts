@@ -47,6 +47,7 @@ import {
   GetRepairCancellationParams,
   GetRepairDisclaimerParams,
   GetRepairLogParams,
+  GetUserAvatarParams,
   GetUserParams,
   GetVdeTestParams,
   GetVdeTestPdfParams,
@@ -77,8 +78,10 @@ import {
   PrintBlankDocumentTemplateParams,
   PrintRepairLabelParams,
   PrintRepairLabelPayload,
+  ProfileUpdate,
   PruefgeraetResponse,
   PublishDocumentTemplateVersionParams,
+  RecordRepairDisposalParams,
   RecordRepairHandoverParams,
   RenderDocumentTemplateParams,
   RepairAttachmentListResponse,
@@ -95,6 +98,7 @@ import {
   RepairSingleResponse,
   RepairUpdate,
   RepairsTimelineResponse,
+  ResetRepairDisposalParams,
   ResetRepairHandoverParams,
   SearchCustomersParams,
   SecuritySettings,
@@ -112,6 +116,7 @@ import {
   UpdateUserParams,
   UploadCelebrationSoundPayload,
   UploadLogoPayload,
+  UploadMyAvatarPayload,
   UploadRepairAttachmentsParams,
   UploadRepairAttachmentsPayload,
   UploadRepairDisclaimerParams,
@@ -193,6 +198,55 @@ export class Api<
     this.request<AuthResponse, void>({
       path: `/api/auth/me`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name UpdateMe
+   * @summary Update the currently authenticated user's local profile.
+   * @request PUT:/api/auth/me
+   */
+  updateMe = (body: ProfileUpdate, params: RequestParams = {}) =>
+    this.request<AuthResponse, void>({
+      path: `/api/auth/me`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name DeleteMyAvatar
+   * @summary Remove the current user's avatar.
+   * @request DELETE:/api/auth/me/avatar
+   */
+  deleteMyAvatar = (params: RequestParams = {}) =>
+    this.request<AuthResponse, any>({
+      path: `/api/auth/me/avatar`,
+      method: "DELETE",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name UploadMyAvatar
+   * @summary Upload or replace the current user's avatar.
+   * @request POST:/api/auth/me/avatar
+   */
+  uploadMyAvatar = (data: UploadMyAvatarPayload, params: RequestParams = {}) =>
+    this.request<AuthResponse, void>({
+      path: `/api/auth/me/avatar`,
+      method: "POST",
+      body: data,
+      type: ContentType.FormData,
       format: "json",
       ...params,
     });
@@ -1198,6 +1252,42 @@ export class Api<
    * No description
    *
    * @tags Repairs
+   * @name ResetRepairDisposal
+   * @summary Reset a disposal record so the device is ready for pickup again
+   * @request DELETE:/api/repairs/{id}/disposal
+   */
+  resetRepairDisposal = (
+    { id }: ResetRepairDisposalParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<RepairSingleResponse, void>({
+      path: `/api/repairs/${id}/disposal`,
+      method: "DELETE",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Repairs
+   * @name RecordRepairDisposal
+   * @summary Record disposal of a completed device
+   * @request POST:/api/repairs/{id}/disposal
+   */
+  recordRepairDisposal = (
+    { id }: RecordRepairDisposalParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<RepairSingleResponse, void>({
+      path: `/api/repairs/${id}/disposal`,
+      method: "POST",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Repairs
    * @name ResetRepairHandover
    * @summary Reset a repair handover so the device is ready for pickup again
    * @request DELETE:/api/repairs/{id}/handover
@@ -1692,6 +1782,24 @@ export class Api<
       body: body,
       type: ContentType.Json,
       format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Users
+   * @name GetUserAvatar
+   * @summary Serve a user's uploaded avatar image.
+   * @request GET:/api/users/{user_id}/avatar
+   */
+  getUserAvatar = (
+    { userId }: GetUserAvatarParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<Blob, void>({
+      path: `/api/users/${userId}/avatar`,
+      method: "GET",
+      format: "blob",
       ...params,
     });
 }

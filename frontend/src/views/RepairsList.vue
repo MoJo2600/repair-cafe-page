@@ -1,59 +1,56 @@
 <template>
   <v-container fluid class="page-container">
-    <PageHeader title="Reparaturliste">
+    <PageHeader
+      title="Reparaturliste"
+      :subtitle="`${filteredRepairs.length} von ${totalCount} Reparaturen`"
+      banner
+      icon="mdi-format-list-bulleted"
+    />
+
+    <DataTableCard v-model:search="search">
       <template #actions>
-        <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="loading" @click="loadRepairs()">
-          Aktualisieren
-        </v-btn>
+        <v-btn
+          icon="mdi-refresh"
+          variant="tonal"
+          aria-label="Reparaturen aktualisieren"
+          title="Aktualisieren"
+          :loading="loading"
+          @click="loadRepairs()"
+        />
         <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="createNewRepair">
           Neue Reparatur
         </v-btn>
       </template>
-    </PageHeader>
-
-    <!-- Filter row -->
-    <v-row class="mb-2">
-      <v-col cols="12" sm="4">
-        <v-text-field
-          v-model="search"
-          prepend-inner-icon="mdi-magnify"
-          label="Suchen…"
-          density="compact"
-          clearable
-          hide-details
-        />
-      </v-col>
-      <v-col cols="12" sm="4">
+      <template #filters>
         <v-select
           v-model="filterStatus"
           :items="statusFilterOptions"
           label="Status"
           density="compact"
           hide-details
+          class="app-table-filter"
         />
-      </v-col>
-      <v-spacer />
-      <v-col cols="auto" class="text-body-medium text-medium-emphasis align-self-center">
-        {{ filteredRepairs.length }} von {{ totalCount }}
-      </v-col>
-    </v-row>
-
-    <!-- Customer filter indicator -->
-    <v-row v-if="customerFilter" class="mb-2">
-      <v-col cols="auto">
+        <UserSelect
+          v-model="assigneeFilterId"
+          label="Reparateur"
+          prepend-inner-icon="mdi-account-wrench"
+          density="compact"
+          clearable
+          hide-details
+          class="app-table-filter"
+          @update:model-value="loadRepairs"
+        />
         <v-chip
+          v-if="customerFilter"
           closable
           color="primary"
           prepend-icon="mdi-account"
+          class="align-self-start mt-1"
           @click:close="clearCustomerFilter"
         >
           {{ customerFilter.name }}
         </v-chip>
-      </v-col>
-    </v-row>
-
-    <!-- Repairs table -->
-    <v-card>
+      </template>
       <v-data-table
         :headers="headers"
         :items="filteredRepairs"
@@ -84,9 +81,11 @@
                     class="text-body-small mt-1"
                   >
                     {{
-                      item.handed_over_at
-                        ? `Ausgehändigt am ${formatDate(item.handed_over_at)}`
-                        : 'Zur Abholung bereit'
+                      item.disposed_at
+                        ? `Entsorgt am ${formatDate(item.disposed_at)}`
+                        : item.handed_over_at
+                          ? `Ausgehändigt am ${formatDate(item.handed_over_at)}`
+                          : 'Zur Abholung bereit'
                     }}
                   </div>
                   <div class="d-flex flex-column ga-1 text-body-medium">
@@ -155,7 +154,10 @@
         </template>
 
         <template v-if="repairHandoverEnabled" #item.handover="{ item }">
-          <template v-if="isRepairReadyForPickup(item)">
+          <template v-if="isRepairDisposed(item)">
+            <StatusChip label="Entsorgt" color="error" icon="mdi-delete" />
+          </template>
+          <template v-else-if="isRepairReadyForPickup(item)">
             <StatusChip label="Abholbereit" color="warning" icon="mdi-package-variant" />
           </template>
           <template v-else-if="isRepairHandedOver(item)">
@@ -222,7 +224,7 @@
           />
         </template>
       </v-data-table>
-    </v-card>
+    </DataTableCard>
 
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
@@ -245,7 +247,9 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
 import { personName } from '@/utils/person'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import DataTableCard from '@/components/ui/DataTableCard.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
+import UserSelect from '@/components/UserSelect.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 import TagChip from '@/components/ui/TagChip.vue'
@@ -254,6 +258,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useConfigStore } from '@/stores/configStore'
+import { useUserStore } from '@/stores/userStore'
 import { usePrintLabel } from '@/composables/usePrintLabel'
 import type { Repair } from '@/api/types'
 import { formatDate, formatDateTime } from '@/utils/date'
@@ -262,6 +267,7 @@ import {
   isClosedRepairStatus,
   isRepairReadyForPickup,
   isRepairHandedOver,
+  isRepairDisposed,
 } from '@/domain/repairStatus'
 import { useToast } from '@/composables/useToast'
 import { errorMessage } from '@/utils/errors'
@@ -272,19 +278,22 @@ const router = useRouter()
 const { smAndDown } = useDisplay()
 const route = useRoute()
 const authStore = useAuthStore()
+const userStore = useUserStore()
 
 const repairs = ref<Repair[]>([])
 const loading = ref(false)
 const totalCount = ref(0)
+let loadRevision = 0
 
 const configStore = useConfigStore()
 const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
 const repairHandoverEnabled = computed(() => configStore.repairHandoverEnabled)
 const { printLabel } = usePrintLabel()
 
-const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'closed' | 'all'>('open')
+const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'disposed' | 'closed' | 'all'>('open')
 const search = ref('')
 const customerFilter = ref<{ id: number; name: string } | null>(null)
+const assigneeFilterId = ref<number | null>(null)
 
 const statusFilterOptions = computed(() => [
   { title: 'Offen', value: 'open' },
@@ -292,6 +301,7 @@ const statusFilterOptions = computed(() => [
     ? [
         { title: 'Zur Abholung bereit', value: 'pickup' },
         { title: 'Ausgehändigt', value: 'handed_over' },
+        { title: 'Entsorgt', value: 'disposed' },
       ]
     : []),
   { title: 'Geschlossen', value: 'closed' },
@@ -309,6 +319,9 @@ const filteredRepairs = computed(() => {
   }
   if (filterStatus.value === 'handed_over') {
     return repairHandoverEnabled.value ? repairs.value.filter(isRepairHandedOver) : []
+  }
+  if (filterStatus.value === 'disposed') {
+    return repairHandoverEnabled.value ? repairs.value.filter(isRepairDisposed) : []
   }
   return repairs.value.filter((repair) => isClosedRepairStatus(repair.status))
 })
@@ -340,18 +353,26 @@ const headers = computed(() => [
   { title: '', key: 'actions', sortable: false },
 ])
 
-const loadRepairs = async (customerId?: number) => {
+const loadRepairs = async () => {
+  const revision = ++loadRevision
   loading.value = true
 
   try {
-    const response = await api.listRepairs({ customer_id: customerId })
-    repairs.value = response.data || []
-    totalCount.value = response.count || 0
-  } catch (err: any) {
-    console.error('Error loading repairs:', err)
-    toast.error(err.message || 'Fehler beim Laden der Reparaturen')
+    const response = await api.listRepairs({
+      customer_id: customerFilter.value?.id,
+      user_id: assigneeFilterId.value ?? undefined,
+    })
+    if (revision === loadRevision) {
+      repairs.value = response.data || []
+      totalCount.value = response.count || 0
+    }
+  } catch (err) {
+    if (revision === loadRevision) {
+      console.error('Error loading repairs:', err)
+      toast.error(errorMessage(err, 'Fehler beim Laden der Reparaturen'))
+    }
   } finally {
-    loading.value = false
+    if (revision === loadRevision) loading.value = false
   }
 }
 
@@ -382,7 +403,7 @@ const confirmDelete = async () => {
     await api.deleteRepair({ id: deleteTargetId.value })
     deleteDialog.value = false
     toast.success('Reparatur gelöscht')
-    await loadRepairs(customerFilter.value?.id)
+    await loadRepairs()
   } catch (err) {
     toast.error('Fehler beim Löschen: ' + (err as Error).message)
   } finally {
@@ -393,7 +414,7 @@ const confirmDelete = async () => {
 
 function clearCustomerFilter() {
   customerFilter.value = null
-  loadRepairs()
+  void loadRepairs()
 }
 
 onMounted(() => {
@@ -405,22 +426,28 @@ onMounted(() => {
   } else if (route.query.customer) {
     search.value = route.query.customer as string
   }
+  const assigneeId = Number(route.query.user_id)
+  if (Number.isInteger(assigneeId) && assigneeId > 0) assigneeFilterId.value = assigneeId
   if (
     route.query.status === 'all' ||
     route.query.status === 'open' ||
     route.query.status === 'pickup' ||
     route.query.status === 'handed_over' ||
+    route.query.status === 'disposed' ||
     route.query.status === 'closed'
   ) {
     filterStatus.value = route.query.status
   }
-  loadRepairs(customerId)
+  void loadRepairs()
+  if (!userStore.loaded) void userStore.fetchUsers()
   configStore
     .loadFeatures()
     .then(() => {
       if (
         !repairHandoverEnabled.value &&
-        (filterStatus.value === 'pickup' || filterStatus.value === 'handed_over')
+        (filterStatus.value === 'pickup' ||
+          filterStatus.value === 'handed_over' ||
+          filterStatus.value === 'disposed')
       ) {
         filterStatus.value = 'closed'
       }

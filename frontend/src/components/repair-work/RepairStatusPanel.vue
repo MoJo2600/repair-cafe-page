@@ -2,6 +2,7 @@
 import { getRepairStatusColor, getRepairStatusIcon, type RepairStatus } from '@/domain/repairStatus'
 import RepairAssigneeSelect from '@/components/RepairAssigneeSelect.vue'
 import type { QuickAction } from './types'
+import { shallowRef } from 'vue'
 
 /**
  * Side panel of the repair work page (md and up): current status, the next
@@ -21,6 +22,14 @@ const emit = defineEmits<{
   transition: [status: RepairStatus]
   assigned: [userId: number | null]
 }>()
+
+const selectedBackwardStatus = shallowRef<RepairStatus | null>(null)
+
+function transitionBackward(status: RepairStatus | null) {
+  if (!status) return
+  emit('transition', status)
+  selectedBackwardStatus.value = null
+}
 </script>
 
 <template>
@@ -39,10 +48,6 @@ const emit = defineEmits<{
       </v-alert>
 
       <template v-if="forwardStatuses.length">
-        <div class="status-section-label">
-          <v-icon icon="mdi-arrow-right" size="small" />
-          Vorwärts im Ablauf
-        </div>
         <v-btn
           v-for="next in forwardStatuses"
           :key="next"
@@ -60,25 +65,26 @@ const emit = defineEmits<{
       </template>
 
       <template v-if="backwardStatuses.length">
-        <div
-          class="status-section-label status-section-label--backward"
-          :class="{ 'mt-2': forwardStatuses.length }"
-        >
-          <v-icon icon="mdi-arrow-left" size="small" />
-          Zurück im Ablauf
-        </div>
-        <v-btn
-          v-for="previous in backwardStatuses"
-          :key="previous"
-          :color="getRepairStatusColor(previous)"
-          :prepend-icon="getRepairStatusIcon(previous)"
+        <v-select
+          v-model="selectedBackwardStatus"
+          :items="backwardStatuses"
+          label="Zurück im Ablauf"
+          prepend-inner-icon="mdi-arrow-left"
           :disabled="savingStatus"
           variant="outlined"
-          block
-          @click="emit('transition', previous)"
+          density="comfortable"
+          hide-details
+          :class="{ 'mt-2': forwardStatuses.length }"
+          @update:model-value="transitionBackward"
         >
-          {{ previous }}
-        </v-btn>
+          <template #item="{ props: itemProps, item }">
+            <v-list-item v-bind="itemProps" :base-color="getRepairStatusColor(item)">
+              <template #prepend>
+                <v-icon :icon="getRepairStatusIcon(item)" :color="getRepairStatusColor(item)" />
+              </template>
+            </v-list-item>
+          </template>
+        </v-select>
       </template>
     </v-card-text>
 
@@ -93,19 +99,32 @@ const emit = defineEmits<{
 
     <v-divider />
     <v-card-text class="d-flex flex-column ga-2">
-      <v-btn
-        v-for="action in actions"
-        :key="action.key"
-        :prepend-icon="action.icon"
-        :loading="action.loading"
-        variant="tonal"
-        color="primary"
-        size="large"
-        block
-        @click="action.run"
-      >
-        {{ action.title }}
-      </v-btn>
+      <div v-for="action in actions" :key="action.key" class="d-flex align-center ga-2">
+        <v-btn
+          :prepend-icon="action.icon"
+          :loading="action.loading"
+          :disabled="action.secondaryAction?.loading"
+          variant="tonal"
+          color="primary"
+          size="large"
+          class="flex-grow-1"
+          @click="action.run"
+        >
+          {{ action.title }}
+        </v-btn>
+        <v-btn
+          v-if="action.secondaryAction"
+          :icon="action.secondaryAction.icon"
+          :aria-label="action.secondaryAction.title"
+          :title="action.secondaryAction.title"
+          :loading="action.secondaryAction.loading"
+          :disabled="action.loading"
+          color="error"
+          variant="tonal"
+          size="small"
+          @click="action.secondaryAction.run"
+        />
+      </div>
     </v-card-text>
   </v-card>
 </template>
@@ -118,10 +137,6 @@ const emit = defineEmits<{
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
   font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.status-section-label--backward {
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 
 .current-status-alert :deep(.v-alert__icon) {

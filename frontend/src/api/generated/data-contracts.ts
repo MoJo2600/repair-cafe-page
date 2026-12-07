@@ -72,6 +72,7 @@ export interface AppConfigUpdate {
 
 export interface AuthConfigResponse {
   oidc_enabled: boolean;
+  org_name: string;
 }
 
 export interface AuthResponse {
@@ -634,6 +635,43 @@ export interface PinUnlockRequest {
   pin_code: string;
 }
 
+export interface ProfileUpdate {
+  /**
+   * @minLength 1
+   * @default null
+   */
+  current_password?: string | null;
+  /**
+   * @format email
+   * @maxLength 100
+   * @default null
+   */
+  email?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  nachname?: string | null;
+  /**
+   * @minLength 8
+   * @default null
+   */
+  password?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  username?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  vorname?: string | null;
+}
+
 export interface PruefgeraetResponse {
   /** Setting ID */
   id: number;
@@ -814,6 +852,18 @@ export interface RepairListItem {
    */
   din_pruef?: boolean | null;
   /**
+   * Timestamp when the device was disposed
+   * @format date-time
+   * @default null
+   */
+  disposed_at?: string | null;
+  disposed_by?: UserResponse | null;
+  /**
+   * User who recorded the disposal
+   * @default null
+   */
+  disposed_by_id?: number | null;
+  /**
    * Device type
    * @minLength 1
    * @maxLength 100
@@ -891,7 +941,7 @@ export interface RepairListResponse {
 
 export interface RepairLogCreate {
   /**
-   * Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers
+   * Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal
    * @maxLength 20
    * @default "work"
    */
@@ -964,7 +1014,7 @@ export interface RepairLogResponse {
   /** Repair log ID */
   id: number;
   /**
-   * Entry type: 'work' for work sessions, 'status_change' for status transitions, or 'handover_change' for device handovers
+   * Entry type: 'work' for work sessions, 'status_change' for status transitions, 'handover_change' for device handovers, or 'disposal_change' for device disposal
    * @maxLength 20
    * @default "work"
    */
@@ -1073,6 +1123,18 @@ export interface RepairResponse {
    * @default null
    */
   din_pruef?: boolean | null;
+  /**
+   * Timestamp when the device was disposed
+   * @format date-time
+   * @default null
+   */
+  disposed_at?: string | null;
+  disposed_by?: UserResponse | null;
+  /**
+   * User who recorded the disposal
+   * @default null
+   */
+  disposed_by_id?: number | null;
   /**
    * Device type
    * @minLength 1
@@ -1530,6 +1592,8 @@ export interface UserListResponse {
 }
 
 export interface UserResponse {
+  /** @default null */
+  avatar_url?: string | null;
   /** @format date-time */
   created_at: string;
   email: string;
@@ -1765,6 +1829,7 @@ export interface VdeTestResponse {
    * @default null
    */
   prufer?: string | null;
+  prufer_user?: UserResponse | null;
   /**
    * FK to users table — who performed the test
    * @default null
@@ -1857,6 +1922,14 @@ export interface WorkshopNetworkSettingsUpdate {
   workshop_networks?: string | null;
 }
 
+export interface UploadMyAvatarPayload {
+  /**
+   * PNG, JPEG, or WebP image (max. 5 MB)
+   * @format binary
+   */
+  file: File;
+}
+
 export interface OidcLoginParams {
   /** Relative path to return to after login */
   next?: string;
@@ -1930,8 +2003,10 @@ export interface PublishDocumentTemplateVersionParams {
 export interface ListRepairsParams {
   /** Filter repairs by customer ID */
   customer_id?: number;
-  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs not yet handed over */
+  /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs awaiting pickup */
   active?: boolean;
+  /** Filter repairs by assigned user ID */
+  user_id?: number;
 }
 
 export interface GetRepairByQrTokenParams {
@@ -1971,6 +2046,14 @@ export interface UploadRepairDisclaimerPayload {
 
 export interface UploadRepairDisclaimerParams {
   /** Repair ID */
+  id: number;
+}
+
+export interface ResetRepairDisposalParams {
+  id: number;
+}
+
+export interface RecordRepairDisposalParams {
   id: number;
 }
 
@@ -2099,6 +2182,11 @@ export interface GetUserParams {
 }
 
 export interface UpdateUserParams {
+  /** User ID */
+  userId: number;
+}
+
+export interface GetUserAvatarParams {
   /** User ID */
   userId: number;
 }

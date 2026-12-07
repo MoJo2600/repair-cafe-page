@@ -41,10 +41,17 @@ export const useUserStore = defineStore('users', () => {
     return users.value.find((u) => u.id === id)
   }
 
+  function updateCachedUser(user: UserResponse) {
+    const index = users.value.findIndex((item) => item.id === user.id)
+    if (index !== -1) {
+      users.value = users.value.map((item, itemIndex) => (itemIndex === index ? user : item))
+    }
+  }
+
   /** Items for user dropdowns (repairer, tester), sorted by name. */
   const userOptions = computed(() =>
     users.value
-      .map((u) => ({ value: u.id, title: personName(u) }))
+      .map((u) => ({ value: u.id, title: personName(u), avatar_url: u.avatar_url }))
       .sort((a, b) => a.title.localeCompare(b.title, 'de'))
   )
 
@@ -55,6 +62,7 @@ export const useUserStore = defineStore('users', () => {
     fetchUsers,
     clear,
     getUserById,
+    updateCachedUser,
     userOptions,
   }
 })

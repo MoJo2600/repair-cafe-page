@@ -138,7 +138,7 @@ onMounted(load)
 </script>
 
 <template>
-  <v-card class="mb-6" :loading="loading">
+  <v-card class="mb-4" :loading="loading">
     <v-card-title>Anmeldeschutz</v-card-title>
     <v-form ref="formRef" @submit.prevent="save">
       <v-card-text>
@@ -162,7 +162,7 @@ onMounted(load)
             />
           </v-col>
         </v-row>
-        <v-divider class="my-6" />
+        <v-divider class="my-4" />
         <div class="text-title-small mb-3">Passwort-Login</div>
         <v-row>
           <v-col v-for="spec in LOGIN_FIELDS" :key="spec.key" cols="12" sm="6">

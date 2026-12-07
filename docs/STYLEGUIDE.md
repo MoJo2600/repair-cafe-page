@@ -26,7 +26,7 @@ in `color` / `dot-color` / `bg-color`. Admins see every building block at `/styl
 
 | Role | Token | Used for | Never for |
 |---|---|---|---|
-| Brand / action | `primary` | app bar, main buttons, links, selected navigation | statuses, messages |
+| Brand / action | `primary` | main buttons, links, selected navigation, featured surfaces | statuses, messages |
 | Repair status | `status-open`, `status-in-progress`, `status-repaired`, `status-not-repaired` | status chips, repair number avatars, status buttons | anything else |
 | Feedback | `success`, `info`, `warning`, `error` | toasts, alerts, form validation, VDE test result, destructive actions (`error`) | statuses, decoration |
 | Neutral | default surface / `medium-emphasis` text | everything else | — |
@@ -53,7 +53,8 @@ really a button.
 
 ## People
 
-People are shown with `PersonLabel`: role icon + full name, plain text.
+People are shown with `PersonLabel`: uploaded avatar or role icon + full name. If the
+user has not uploaded an avatar, the role icon remains the fallback.
 
 | Role | Icon | Example |
 |---|---|---|
@@ -63,6 +64,10 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 
 - Name format everywhere: **Vorname Nachname** (helper `personName()`); fallback is
   the username, then "–". Nobody builds names by hand.
+- Avatars belong only to application users. They are circular, use `UserAvatar`,
+  and appear beside user names in navigation, profiles, repair activity, user
+  administration, and user pickers. Invalid or missing images fall back to the
+  generic account icon; customer names continue to use the customer role icon.
 - Contact details (phone, e-mail) only where you'd act on them (repair detail,
   customers), as tap-to-call / tap-to-mail links.
 - "Nobody assigned" is shown as text in `medium-emphasis`: *Niemand zugewiesen*.
@@ -75,11 +80,14 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - **Device picture** (`DevicePhoto`): the repair's one device photo; without one, a
   light placeholder with the category's icon (`domain/repairCategory.ts`). A device has
   exactly one photo (a new one replaces it, enforced by the API); further photos belong
-  to log entries.
+  to log entries. Live captures use a portrait 3:4 frame. Keep selected and stored images
+  completely visible without cropping, especially for portrait phone photos, and open a
+  larger in-page viewer when the image is selected.
 - **Fixed order** everywhere a repair is shown (cards, summary, "Nächste Reparatur"):
-  1. picture (where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
-  status chip, then category chip; leave out the status where the context already
-  shows it (e.g. a status section), 4. people, one per line: customer, then repairer,
+  1. picture (on the left where there is room), 2. number + device, 3. **meta row** (`RepairMeta`):
+  status chip, then category chip; the status may be shown again even where the
+  context already shows it (e.g. the status panel on the work page), 4. people, one
+  per line: customer, then repairer,
   5. content (defect, latest entry, ...).
 
 ## Dates and numbers
@@ -105,16 +113,27 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - Pages: `<v-container fluid class="page-container">` (max width 1400 px, centered;
   defined in `src/styles/main.css`), `PageHeader` (title, optional subtitle and actions),
   content in cards. Only the lock screen (wall display) is wider.
+- User pages are split by responsibility: `Mein Profil` is read-only and shows
+  assigned repairs; editable account data and avatar upload/removal live under
+  `Kontoeinstellungen`, with password and PIN controls only on `Sicherheit`.
 - Action bars and step content line up with the page content (no extra side padding).
 - Spacing on the 4 px grid; between cards `mb-4`, inside groups `ga-2`.
 - Application-wide colors and component defaults are owned by
   `frontend/src/plugins/theme.ts`. Components use semantic theme roles instead of raw
   palette values or repeated component styling.
+- The visual system is a restrained Modernize-style theme: cool neutral page
+  backgrounds, white elevated surfaces, generous 8–12 px radii, subtle borders and
+  soft shadows. The app bar stays neutral so primary blue remains meaningful for
+  selected navigation and actions.
 - Small screens: one column, tabs instead of side-by-side sections, the main action in
   a bottom bar or `v-fab`; dialogs fullscreen (`ResponsiveDialog`).
 - Tables on small screens: no column header; each row becomes one compact entry in the
   same order as cards (number, title, meta row, people, meta line), secondary actions
   in a ⋮ menu. Search, sorting and paging stay those of the table.
+- Full table pages use the banner variant of `PageHeader`, with the page's navigation
+  icon and a live item count. Data tables use `DataTableCard`: search, optional
+  filters, metadata and primary actions share one toolbar above the table. Keep
+  list-specific row rendering and actions inside the page or feature component.
 - Loading: skeletons in the shape of the content; empty: `v-empty-state` with icon and
   one sentence.
 

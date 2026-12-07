@@ -204,7 +204,7 @@ function createAnother() {
 
 <template>
   <v-container fluid class="page-container pb-16">
-    <PageHeader title="Neue Reparatur" />
+    <PageHeader title="Neue Reparatur" banner icon="mdi-plus" />
 
     <!-- The mobile stepper shows numbers only; name the current step -->
     <div v-if="smAndDown" class="text-title-medium mb-2">
@@ -270,7 +270,7 @@ function createAnother() {
     </v-stepper>
 
     <!-- Actions within thumb reach -->
-    <div class="app-action-bar d-flex align-center ga-2 py-3">
+    <div class="app-action-bar repair-wizard-actions d-flex align-center ga-2">
       <template v-if="step < 5">
         <v-btn variant="text" size="large" @click="router.back()">Abbrechen</v-btn>
         <v-spacer />
@@ -312,6 +312,16 @@ function createAnother() {
   border-radius: 12px;
 }
 
+.repair-wizard-actions {
+  margin-top: 16px;
+  padding: 16px 20px;
+  border: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-radius: 12px;
+  box-shadow:
+    rgba(145, 158, 171, 0.12) 0 0 2px,
+    rgba(145, 158, 171, 0.08) 0 8px 16px -8px;
+}
+
 :deep(.v-stepper-window) {
   padding: 24px;
   margin-inline: 0;
@@ -319,6 +329,12 @@ function createAnother() {
 }
 
 @media (max-width: 959px) {
+  .repair-wizard-actions {
+    margin-inline: -16px;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
   :deep(.v-stepper-window) {
     padding: 20px 16px;
   }

@@ -3,6 +3,7 @@ VDE Tests API endpoints for electrical safety testing.
 """
 
 from flask import Blueprint, Response
+from sqlalchemy.orm import joinedload
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api
@@ -49,7 +50,12 @@ def api_list_vde_tests(repair_id):
         return error_response("Repair not found", 404)
 
     # Get all VDE tests for this repair
-    tests = VdeTest.query.filter_by(repair_id=repair_id).order_by(VdeTest.created_at.desc()).all()
+    tests = (
+        VdeTest.query.options(joinedload(VdeTest.prufer_user))
+        .filter_by(repair_id=repair_id)
+        .order_by(VdeTest.created_at.desc())
+        .all()
+    )
 
     # Serialize using Pydantic
     tests_list = [VdeTestResponse.model_validate(test).model_dump(mode="json") for test in tests]
@@ -159,7 +165,11 @@ def api_get_vde_test(repair_id, test_id):
       500:
         description: Internal Server Error
     """
-    test = VdeTest.query.filter_by(id=test_id, repair_id=repair_id).first()
+    test = (
+        VdeTest.query.options(joinedload(VdeTest.prufer_user))
+        .filter_by(id=test_id, repair_id=repair_id)
+        .first()
+    )
 
     if not test:
         return error_response("VDE test not found", 404)

@@ -3,8 +3,18 @@ Status and assignee changes are logged by the backend in the same transaction as
 update (the frontend used to write these entries itself with a second request).
 """
 
+from datetime import datetime, timezone
+from importlib import import_module
+
+import pytest
+import sqlalchemy as sa
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
-from app.models import AppConfig, RepairLog, Setting
+from app.models import AppConfig, Repair, RepairLog, Setting
+from app.schemas import RepairSingleResponse
 from app.tests.conftest import _make_user
 
 
@@ -194,6 +204,154 @@ def test_handover_endpoints_are_blocked_when_feature_is_disabled(helper_client):
     assert helper_client.post(f"/api/repairs/{repair_id}/handover").status_code == 409
     assert helper_client.delete(f"/api/repairs/{repair_id}/handover").status_code == 409
     assert _logs(repair_id) == []
+
+
+def test_disposal_and_undo_preserve_history_and_prevent_reopening(helper_client, helper_user):
+    _enable_handover()
+    repair_id = _create_repair(helper_client)
+    _close_repair(helper_client, repair_id, helper_user.id)
+    path = f"/api/repairs/{repair_id}/disposal"
+
+    response = helper_client.post(path)
+    assert response.status_code == 200
+    RepairSingleResponse.model_validate(response.get_json())
+    data = response.get_json()["data"]
+    assert data["disposed_at"]
+    assert data["disposed_by_id"] == helper_user.id
+    assert data["disposed_by"]["id"] == helper_user.id
+    assert helper_client.post(path).status_code == 200
+    assert helper_client.post(f"/api/repairs/{repair_id}/handover").status_code == 409
+    assert (
+        helper_client.put(
+            f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"}
+        ).status_code
+        == 409
+    )
+    assert db.session.get(Repair, repair_id).status == "Repariert"
+
+    db.session.get(AppConfig, "general.repair_handover_enabled").value = "false"
+    db.session.commit()
+    response = helper_client.delete(path)
+    assert response.status_code == 200
+    RepairSingleResponse.model_validate(response.get_json())
+    assert response.get_json()["data"]["disposed_at"] is None
+    assert response.get_json()["data"]["disposed_by_id"] is None
+    assert helper_client.delete(path).status_code == 200
+    disposal_logs = [log for log in _logs(repair_id) if log.log_type == "disposal_change"]
+    assert len(disposal_logs) == 2
+    assert all(log.user_id == helper_user.id for log in disposal_logs)
+    entries = helper_client.get(f"/api/repairs/{repair_id}/logs").get_json()["data"]
+    disposal_entries = [entry for entry in entries if entry["log_type"] == "disposal_change"]
+    assert {entry["reparatur_besch"] for entry in disposal_entries} == {
+        "Gerät als entsorgt protokolliert",
+        "Entsorgung zurückgesetzt; Gerät zur Abholung bereit",
+    }
+    assert all(entry["user"]["id"] == helper_user.id for entry in disposal_entries)
+    assert (
+        helper_client.put(
+            f"/api/repairs/{repair_id}", json={"status": "In Bearbeitung"}
+        ).status_code
+        == 200
+    )
+
+
+def test_disposal_requires_enabled_closed_and_not_handed_over(helper_client, helper_user):
+    repair_id = _create_repair(helper_client)
+    path = f"/api/repairs/{repair_id}/disposal"
+    assert helper_client.post(path).status_code == 409
+    _enable_handover()
+    assert helper_client.post(path).status_code == 409
+    _close_repair(helper_client, repair_id, helper_user.id)
+    assert helper_client.post(f"/api/repairs/{repair_id}/handover").status_code == 200
+    assert helper_client.post(path).status_code == 409
+    assert helper_client.delete(f"/api/repairs/{repair_id}/handover").status_code == 200
+    assert helper_client.post(path).status_code == 200
+
+
+def test_disposal_of_not_repaired_device(helper_client, helper_user):
+    _enable_handover()
+    repair_id = _create_repair(helper_client)
+    assert (
+        helper_client.put(
+            f"/api/repairs/{repair_id}",
+            json={"status": "In Bearbeitung", "user_id": helper_user.id},
+        ).status_code
+        == 200
+    )
+    assert (
+        helper_client.put(
+            f"/api/repairs/{repair_id}",
+            json={
+                "status": "Nicht Repariert",
+                "status_detail": "Nicht moeglich",
+                "reparatur_besch": "Nicht möglich",
+            },
+        ).status_code
+        == 200
+    )
+    assert helper_client.post(f"/api/repairs/{repair_id}/disposal").status_code == 200
+
+
+def test_disposal_requires_authentication(client):
+    assert client.post("/api/repairs/1/disposal").status_code == 401
+    assert client.delete("/api/repairs/1/disposal").status_code == 401
+
+
+def test_disposal_constraint_rejects_both_outcomes(helper_client, helper_user):
+    repair_id = _create_repair(helper_client)
+    repair = db.session.get(Repair, repair_id)
+    repair.handed_over_at = repair.disposed_at = datetime.now(timezone.utc)
+    with pytest.raises(IntegrityError):
+        db.session.commit()
+    db.session.rollback()
+    repair = db.session.get(Repair, repair_id)
+    repair.disposed_at = datetime.now(timezone.utc)
+    with pytest.raises(IntegrityError):
+        db.session.commit()
+    db.session.rollback()
+
+
+def test_disposal_migration_preserves_existing_repairs_on_upgrade_and_downgrade():
+    migration = import_module("app.migrations.versions.021_repair_disposal")
+    engine = sa.create_engine("sqlite://")
+    metadata = sa.MetaData()
+    sa.Table("users", metadata, sa.Column("id", sa.Integer, primary_key=True))
+    repairs = sa.Table(
+        "repairs",
+        metadata,
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("handed_over_at", sa.DateTime),
+        sa.Column("status", sa.String(20), nullable=False),
+    )
+    metadata.create_all(engine)
+    with engine.begin() as connection:
+        timestamp = datetime(2026, 11, 1, 10)
+        connection.execute(
+            repairs.insert(),
+            [
+                {"id": 1, "handed_over_at": None, "status": "Offen"},
+                {"id": 2, "handed_over_at": timestamp, "status": "Repariert"},
+            ],
+        )
+        operations = Operations(MigrationContext.configure(connection))
+        with operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+            rows = connection.execute(
+                sa.text("SELECT handed_over_at, disposed_at FROM repairs ORDER BY id")
+            ).all()
+            assert rows[0] == (None, None)
+            assert rows[1][0].startswith("2026-11-01 10:00:00")
+            assert rows[1][1] is None
+            migration.downgrade()
+        rows = connection.execute(
+            sa.text("SELECT id, handed_over_at FROM repairs ORDER BY id")
+        ).all()
+        assert rows[0] == (1, None)
+        assert rows[1][1].startswith("2026-11-01 10:00:00")
+        assert "disposed_at" not in {
+            col["name"] for col in sa.inspect(connection).get_columns("repairs")
+        }
+    engine.dispose()
 
 
 def test_handover_feature_flag_is_configurable(helper_client):
