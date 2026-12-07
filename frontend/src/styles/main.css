@@ -75,6 +75,26 @@ body {
   font-weight: 500;
 }
 
+.app-table-filter {
+  flex: 0 1 220px;
+  min-width: 180px;
+}
+
+.app-standard-table thead {
+  background: rgb(var(--v-theme-surface-light));
+}
+
+.app-standard-table thead th {
+  height: 48px;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.app-standard-table tbody td {
+  height: 56px;
+}
+
 .v-bottom-navigation .v-btn__content > span {
   font-size: 0.8125rem;
   line-height: 1.2;
@@ -100,4 +120,11 @@ body {
 .app-media-preview {
   display: block;
   width: 100%;
+}
+
+@media (max-width: 600px) {
+  .app-table-filter {
+    flex-basis: 100%;
+    min-width: 100%;
+  }
 }

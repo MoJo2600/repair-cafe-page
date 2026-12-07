@@ -204,7 +204,7 @@ onMounted(loadTemplates)
                 Leer drucken
               </v-btn>
             </div>
-            <v-table density="compact">
+            <v-table density="compact" class="app-standard-table">
               <thead>
                 <tr>
                   <th>Version</th>

@@ -204,7 +204,7 @@ function createAnother() {
 
 <template>
   <v-container fluid class="page-container pb-16">
-    <PageHeader title="Neue Reparatur" />
+    <PageHeader title="Neue Reparatur" banner icon="mdi-plus" />
 
     <!-- The mobile stepper shows numbers only; name the current step -->
     <div v-if="smAndDown" class="text-title-medium mb-2">

@@ -122,6 +122,10 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 - Tables on small screens: no column header; each row becomes one compact entry in the
   same order as cards (number, title, meta row, people, meta line), secondary actions
   in a ⋮ menu. Search, sorting and paging stay those of the table.
+- Full table pages use the banner variant of `PageHeader`, with the page's navigation
+  icon and a live item count. Data tables use `DataTableCard`: search, optional
+  filters, metadata and primary actions share one toolbar above the table. Keep
+  list-specific row rendering and actions inside the page or feature component.
 - Loading: skeletons in the shape of the content; empty: `v-empty-state` with icon and
   one sentence.
 

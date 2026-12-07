@@ -11,6 +11,7 @@ import type { RepairListItem } from '@/api/types'
 import RepairCard from '@/components/RepairCard.vue'
 import { useQrScanner } from '@/composables/useQrScanner'
 import CountBadge from '@/components/ui/CountBadge.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
 import ReparateurRequiredDialog from '@/components/ReparateurRequiredDialog.vue'
 
@@ -120,6 +121,13 @@ async function confirmStartRepair(userId: number) {
 
 <template>
   <v-container fluid class="page-container">
+    <PageHeader
+      title="Übersicht"
+      subtitle="Offene Reparaturen und nächste Arbeitsschritte"
+      banner
+      icon="mdi-home"
+    />
+
     <section>
       <SectionTitle title="Nächste Reparatur" icon="mdi-tools" />
       <v-skeleton-loader v-if="initialLoading" type="list-item-avatar-two-line, actions" />

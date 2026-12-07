@@ -1,38 +1,35 @@
 <template>
   <v-container fluid class="page-container">
-    <PageHeader title="Reparaturliste">
+    <PageHeader
+      title="Reparaturliste"
+      :subtitle="`${filteredRepairs.length} von ${totalCount} Reparaturen`"
+      banner
+      icon="mdi-format-list-bulleted"
+    />
+
+    <DataTableCard v-model:search="search">
       <template #actions>
-        <v-btn variant="tonal" prepend-icon="mdi-refresh" :loading="loading" @click="loadRepairs()">
-          Aktualisieren
-        </v-btn>
+        <v-btn
+          icon="mdi-refresh"
+          variant="tonal"
+          aria-label="Reparaturen aktualisieren"
+          title="Aktualisieren"
+          :loading="loading"
+          @click="loadRepairs()"
+        />
         <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="createNewRepair">
           Neue Reparatur
         </v-btn>
       </template>
-    </PageHeader>
-
-    <!-- Filter row -->
-    <v-row class="mb-2">
-      <v-col cols="12" md="3">
-        <v-text-field
-          v-model="search"
-          prepend-inner-icon="mdi-magnify"
-          label="Suchen…"
-          density="compact"
-          clearable
-          hide-details
-        />
-      </v-col>
-      <v-col cols="12" md="3">
+      <template #filters>
         <v-select
           v-model="filterStatus"
           :items="statusFilterOptions"
           label="Status"
           density="compact"
           hide-details
+          class="app-table-filter"
         />
-      </v-col>
-      <v-col cols="12" md="3">
         <v-autocomplete
           v-model="assigneeFilterId"
           :items="userStore.userOptions"
@@ -44,31 +41,20 @@
           density="compact"
           clearable
           hide-details
+          class="app-table-filter"
           @update:model-value="loadRepairs"
         />
-      </v-col>
-      <v-spacer />
-      <v-col cols="auto" class="text-body-medium text-medium-emphasis align-self-center">
-        {{ filteredRepairs.length }} von {{ totalCount }}
-      </v-col>
-    </v-row>
-
-    <!-- Customer filter indicator -->
-    <v-row v-if="customerFilter" class="mb-2">
-      <v-col cols="auto">
         <v-chip
+          v-if="customerFilter"
           closable
           color="primary"
           prepend-icon="mdi-account"
+          class="align-self-start mt-1"
           @click:close="clearCustomerFilter"
         >
           {{ customerFilter.name }}
         </v-chip>
-      </v-col>
-    </v-row>
-
-    <!-- Repairs table -->
-    <v-card>
+      </template>
       <v-data-table
         :headers="headers"
         :items="filteredRepairs"
@@ -242,7 +228,7 @@
           />
         </template>
       </v-data-table>
-    </v-card>
+    </DataTableCard>
 
     <!-- Delete Confirmation Dialog -->
     <ConfirmDialog
@@ -265,6 +251,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useDisplay } from 'vuetify'
 import { personName } from '@/utils/person'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import DataTableCard from '@/components/ui/DataTableCard.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'

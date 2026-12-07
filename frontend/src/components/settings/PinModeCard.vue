@@ -88,14 +88,10 @@ onMounted(load)
         <v-radio value="oidc" :label="MODE_LABELS.oidc" :disabled="oidcOptionDisabled" />
         <p class="text-body-small text-medium-emphasis ml-10">
           Die PIN kommt bei jeder SSO-Anmeldung vom Anbieter (z. B. Türcode) und wird dort
-          verwaltet.
+          verwaltet. OIDC muss aktiviert sein.
         </p>
       </v-radio-group>
-      <v-alert v-if="oidcOptionDisabled" type="warning" variant="tonal" class="mt-4">
-        SSO ist nicht eingerichtet oder aktiviert. Aktivieren Sie SSO, bevor Sie die PIN-Verwaltung
-        auf den Identitätsanbieter umstellen.
-      </v-alert>
-      <v-alert v-else-if="changed" type="error" variant="tonal" class="mt-4">
+      <v-alert v-if="changed" type="error" variant="tonal" class="mt-4">
         Beim Umstellen werden alle {{ state?.pin_count }} gespeicherten PINs gelöscht.
       </v-alert>
     </v-card-text>

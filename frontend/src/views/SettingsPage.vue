@@ -14,6 +14,8 @@ const activeSection = ref<'general' | 'documents' | 'workshop' | 'login'>('gener
     <PageHeader
       title="Einstellungen"
       subtitle="Organisation, Dokumente, Werkstatt und Anmeldung verwalten"
+      banner
+      icon="mdi-cog"
     />
 
     <v-tabs v-model="activeSection" class="mb-4" color="primary" grow show-arrows>

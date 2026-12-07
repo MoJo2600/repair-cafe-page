@@ -1,6 +1,13 @@
 <template>
   <v-container fluid class="page-container">
-    <PageHeader title="Benutzerverwaltung">
+    <PageHeader
+      title="Benutzerverwaltung"
+      :subtitle="`${filteredUsers.length} Benutzer`"
+      banner
+      icon="mdi-account-cog"
+    />
+
+    <DataTableCard v-model:search="search">
       <template #actions>
         <v-btn
           color="primary"
@@ -11,33 +18,16 @@
           Neuer Benutzer
         </v-btn>
       </template>
-    </PageHeader>
-
-    <!-- Filter bar -->
-    <v-row class="mb-2">
-      <v-col cols="12" sm="4">
-        <v-text-field
-          v-model="search"
-          prepend-inner-icon="mdi-magnify"
-          label="Suchen…"
-          density="compact"
-          clearable
-          hide-details
-        />
-      </v-col>
-      <v-col cols="12" sm="4">
+      <template #filters>
         <v-select
           v-model="filterActive"
           :items="activeFilterOptions"
           label="Status"
           density="compact"
           hide-details
+          class="app-table-filter"
         />
-      </v-col>
-    </v-row>
-
-    <!-- Users table -->
-    <v-card>
+      </template>
       <v-data-table
         :headers="headers"
         :items="filteredUsers"
@@ -163,7 +153,7 @@
           />
         </template>
       </v-data-table>
-    </v-card>
+    </DataTableCard>
 
     <!-- Create / Edit dialog -->
     <ResponsiveDialog v-model="formDialog" max-width="520" persistent>
@@ -248,6 +238,7 @@
 
 <script setup lang="ts">
 import PageHeader from '@/components/ui/PageHeader.vue'
+import DataTableCard from '@/components/ui/DataTableCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
