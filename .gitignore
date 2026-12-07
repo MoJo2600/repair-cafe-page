@@ -103,3 +103,4 @@ frontend/dist/
 
 # Local scratch data (scanned forms with personal data, import CSVs)
 tmp/
+*:Zone.Identifier

@@ -137,6 +137,25 @@ def test_avatar_upload_rejects_invalid_and_oversized_images(helper_client, helpe
     assert helper_user.avatar_filename is None
 
 
+def test_avatar_upload_rejects_images_with_too_many_pixels(helper_client, helper_user):
+    # Uniform 48 MP PNG: tiny file, but decoding it would take ~190 MB as RGBA
+    response = helper_client.post(
+        "/api/auth/me/avatar",
+        data={"file": (io.BytesIO(_image_bytes(size=(8000, 6000))), "big.png", "image/png")},
+        content_type="multipart/form-data",
+    )
+
+    assert response.status_code == 400
+    assert helper_user.avatar_filename is None
+
+
+def test_avatar_with_invalid_stored_filename_is_not_found(helper_client, helper_user):
+    helper_user.avatar_filename = "../escape.png"
+    db.session.commit()
+
+    assert helper_client.get(f"/api/users/{helper_user.id}/avatar").status_code == 404
+
+
 def test_avatar_visibility_requires_login_and_avatar_belongs_to_current_user(
     app, helper_user, helper_client
 ):

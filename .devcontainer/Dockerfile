@@ -1,5 +1,5 @@
-# Use the newest Python Dev Container tag currently published by Microsoft.
-FROM mcr.microsoft.com/devcontainers/python:2-3.14-bookworm
+# Keep Python aligned with CI and Dockerfile.backend.
+FROM mcr.microsoft.com/devcontainers/python:3-3.15-bookworm
 
 # Avoid warnings by switching to noninteractive
 ENV DEBIAN_FRONTEND=noninteractive

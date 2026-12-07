@@ -10,7 +10,7 @@ from app.auth.decorators import admin_required
 from app.extensions import db
 from app.models import User
 from app.schemas import UserCreate, UserResponse, UserUpdate
-from app.services.avatar_service import avatar_file_path
+from app.services.avatar_service import AvatarError, avatar_file_path
 from app.validation import parse_request
 
 users_bp = Blueprint("users", __name__)
@@ -96,7 +96,10 @@ def api_get_user_avatar(user_id):
     if not user or not user.avatar_filename:
         return error_response("Avatar not found", 404)
 
-    path = avatar_file_path(user.avatar_filename)
+    try:
+        path = avatar_file_path(user.avatar_filename)
+    except AvatarError:
+        return error_response("Avatar not found", 404)
     if not path.is_file():
         return error_response("Avatar not found", 404)
     return send_file(path, mimetype="image/png", download_name=f"user-{user.id}.png")

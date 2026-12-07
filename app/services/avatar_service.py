@@ -9,6 +9,9 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 AVATAR_MAX_BYTES = 5 * 1024 * 1024
 AVATAR_SIZE = 512
+# A small compressed file can decode to a huge bitmap; Pillow's own bomb limit
+# (~178 MP) would still allow ~700 MB of RGBA pixels.
+AVATAR_MAX_PIXELS = 40_000_000
 _AVATAR_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 
@@ -40,6 +43,9 @@ def prepare_avatar(uploaded_file) -> bytes:
         with Image.open(io.BytesIO(raw)) as image:
             if image.format not in _AVATAR_FORMATS:
                 raise AvatarError("Only PNG, JPEG, and WebP images are accepted")
+            width, height = image.size
+            if width * height > AVATAR_MAX_PIXELS:
+                raise AvatarError("Image dimensions are too large")
             image.verify()
 
         with Image.open(io.BytesIO(raw)) as image:

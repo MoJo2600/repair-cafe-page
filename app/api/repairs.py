@@ -363,6 +363,9 @@ def api_reset_repair_disposal(id: int):
       404:
         description: Repair not found
     """
+    # Deliberately not gated on repair_handover_enabled (unlike the handover
+    # reset): a disposal blocks reopening, so it must stay undoable after
+    # tracking was switched off.
     repair = Repair.query.filter_by(id=id).with_for_update().first_or_404()
     repair_service.reset_disposal(repair, current_user_id())
     db.session.commit()
