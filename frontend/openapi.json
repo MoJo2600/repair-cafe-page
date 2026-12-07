@@ -2657,6 +2657,11 @@
     },
     "UserResponse": {
       "properties": {
+        "avatar_url": {
+          "default": null,
+          "type": "string",
+          "x-nullable": true
+        },
         "created_at": {
           "format": "date-time",
           "type": "string"
@@ -3015,6 +3020,14 @@
           "type": "string",
           "x-nullable": true
         },
+        "prufer_user": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/UserResponse"
+            }
+          ],
+          "x-nullable": true
+        },
         "prufer_user_id": {
           "default": null,
           "description": "FK to users table \u2014 who performed the test",
@@ -3278,6 +3291,53 @@
           }
         },
         "summary": "Update the currently authenticated user's local profile.",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/me/avatar": {
+      "delete": {
+        "operationId": "deleteMyAvatar",
+        "responses": {
+          "200": {
+            "description": "Avatar removed successfully",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          }
+        },
+        "summary": "Remove the current user's avatar.",
+        "tags": [
+          "Auth"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "operationId": "uploadMyAvatar",
+        "parameters": [
+          {
+            "description": "PNG, JPEG, or WebP image (max. 5 MB)",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Avatar updated successfully",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid or missing image"
+          }
+        },
+        "summary": "Upload or replace the current user's avatar.",
         "tags": [
           "Auth"
         ]
@@ -5903,6 +5963,38 @@
           }
         },
         "summary": "Update an existing user.",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/avatar": {
+      "get": {
+        "operationId": "getUserAvatar",
+        "parameters": [
+          {
+            "description": "User ID",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "produces": [
+          "image/png"
+        ],
+        "responses": {
+          "200": {
+            "description": "User avatar image",
+            "schema": {
+              "type": "file"
+            }
+          },
+          "404": {
+            "description": "User or avatar not found"
+          }
+        },
+        "summary": "Serve a user's uploaded avatar image.",
         "tags": [
           "Users"
         ]

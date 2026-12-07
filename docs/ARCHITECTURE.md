@@ -106,7 +106,7 @@ pin_state (one row: active PIN mode)   pin_unlock_failures   app_config (key/val
 
 | Table | Holds |
 |---|---|
-| `users` | local and SSO accounts: username, name, e-mail, password hash, `is_admin`, `is_active`, `oidc_sub`, `pin_code_hash` |
+| `users` | local and SSO accounts: username, name, e-mail, password hash, avatar filename, `is_admin`, `is_active`, `oidc_sub`, `pin_code_hash` |
 | `customers` | first and last name, phone, e-mail; reused across repairs |
 | `repairs` | intake date, device (`geraet_art`), category (`repair_type_id` → settings), defect, disclaimer-signed flag (the raw signature is transient), VDE flag (`din_pruef`), `status` / `status_detail`, assignee, repair description, `closed_at`, handover or disposal timestamp/user, `qr_token` |
 | `repair_logs` | timeline of a repair: `log_type` `work` (description, duration), `status_change` (`status_from` → `status_to`), `assignee_change`, `handover_change` or `disposal_change` |
@@ -128,6 +128,7 @@ Everything that is not in the database lives under `DATA_DIR` (`/data`):
 | Path | Contents |
 |---|---|
 | `attachments/<repair_id>/` | device photos, log photos, generated/uploaded customer PDFs, other files |
+| `avatars/` | validated, center-cropped 512×512 PNG avatars; filenames are referenced by `users.avatar_filename` |
 | `logo.png` | uploaded logo (otherwise `app/static/logo.jpg`) |
 | `celebration.mp3` | uploaded celebration sound (otherwise `app/static/fanfare.mp3`) |
 

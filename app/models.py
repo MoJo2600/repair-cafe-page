@@ -3,6 +3,7 @@ SQLAlchemy models for RepairCafe application
 """
 
 from datetime import date, datetime
+from pathlib import Path
 from typing import Literal, Optional, get_args
 
 import flask_login
@@ -26,6 +27,7 @@ class User(flask_login.UserMixin, db.Model):
     password_hash: Mapped[str] = mapped_column(db.String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(db.Boolean, nullable=False, default=True)
+    avatar_filename: Mapped[Optional[str]] = mapped_column(db.String(64))
     # OIDC subject; set for SSO accounts, NULL for local accounts
     oidc_sub: Mapped[Optional[str]] = mapped_column(db.String(255), unique=True)
     pin_code_hash: Mapped[Optional[str]] = mapped_column(db.String(64), unique=True)
@@ -35,6 +37,13 @@ class User(flask_login.UserMixin, db.Model):
 
     def __repr__(self):
         return f"<User {self.id}: {self.vorname} {self.nachname}>"
+
+    @property
+    def avatar_url(self) -> Optional[str]:
+        if not self.avatar_filename:
+            return None
+        version = Path(self.avatar_filename).stem
+        return f"/api/users/{self.id}/avatar?v={version}"
 
 
 class PinState(db.Model):

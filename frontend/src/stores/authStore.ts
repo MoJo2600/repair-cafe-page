@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { ProfileUpdate, UserResponse } from '@/api/types'
 import { errorMessage } from '@/utils/errors'
+import { useUserStore } from '@/stores/userStore'
 
 export const useAuthStore = defineStore('auth', () => {
   const currentUser = ref<UserResponse | null>(null)
@@ -71,6 +72,27 @@ export const useAuthStore = defineStore('auth', () => {
       throw new Error('Server returned no user profile')
     }
     currentUser.value = response.data
+    useUserStore().updateCachedUser(response.data)
+    return response.data
+  }
+
+  async function uploadAvatar(file: File): Promise<UserResponse> {
+    const response = await api.uploadMyAvatar({ file })
+    if (!response.data) {
+      throw new Error('Server returned no user profile')
+    }
+    currentUser.value = response.data
+    useUserStore().updateCachedUser(response.data)
+    return response.data
+  }
+
+  async function deleteAvatar(): Promise<UserResponse> {
+    const response = await api.deleteMyAvatar()
+    if (!response.data) {
+      throw new Error('Server returned no user profile')
+    }
+    currentUser.value = response.data
+    useUserStore().updateCachedUser(response.data)
     return response.data
   }
 
@@ -161,6 +183,8 @@ export const useAuthStore = defineStore('auth', () => {
     fetchMe,
     login,
     updateProfile,
+    uploadAvatar,
+    deleteAvatar,
     logout,
     lockSession,
     recordActivity,

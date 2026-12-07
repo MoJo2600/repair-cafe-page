@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import type { VForm } from 'vuetify/components'
 import type { PinStatusResponse, ProfileUpdate } from '@/api/types'
 import { api } from '@/api/client'
@@ -31,6 +39,13 @@ const profileForm = reactive({
   nachname: '',
   email: '',
 })
+const avatarPreviewUrl = shallowRef<string | null>(null)
+const avatarSaving = shallowRef(false)
+const avatarError = shallowRef('')
+const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
+const displayedAvatar = computed(
+  () => avatarPreviewUrl.value ?? authStore.currentUser?.avatar_url ?? null
+)
 
 const passwordFormRef = shallowRef<InstanceType<typeof VForm> | null>(null)
 const passwordSaving = shallowRef(false)
@@ -55,6 +70,7 @@ const emailRule = (value: string) => /.+@.+\..+/.test(value) || 'Ungültige E-Ma
 const minPasswordLength = (value: string) => value.length >= 8 || 'Mindestens 8 Zeichen'
 const passwordMatches = (value: string) =>
   value === passwordForm.password || 'Passwörter stimmen nicht überein'
+const acceptedAvatarTypes = ['image/png', 'image/jpeg', 'image/webp']
 
 function resetProfileForm() {
   const user = authStore.currentUser
@@ -115,6 +131,60 @@ async function saveProfile() {
     profileError.value = errorMessage(cause, 'Kontodaten konnten nicht aktualisiert werden.')
   } finally {
     profileSaving.value = false
+  }
+}
+
+function clearAvatarPreview() {
+  if (avatarPreviewUrl.value) URL.revokeObjectURL(avatarPreviewUrl.value)
+  avatarPreviewUrl.value = null
+}
+
+function chooseAvatar() {
+  avatarInput.value?.click()
+}
+
+async function uploadSelectedAvatar(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0] ?? null
+  input.value = ''
+  if (!file) return
+
+  avatarError.value = ''
+  if (file.size > 5 * 1024 * 1024) {
+    avatarError.value = 'Das Profilbild darf maximal 5 MB groß sein.'
+    return
+  }
+  if (!acceptedAvatarTypes.includes(file.type)) {
+    avatarError.value = 'Bitte ein PNG-, JPEG- oder WebP-Bild auswählen.'
+    return
+  }
+
+  avatarSaving.value = true
+  clearAvatarPreview()
+  avatarPreviewUrl.value = URL.createObjectURL(file)
+  try {
+    await authStore.uploadAvatar(file)
+    toast.success('Profilbild aktualisiert')
+  } catch (cause) {
+    avatarError.value = errorMessage(cause, 'Profilbild konnte nicht hochgeladen werden.')
+  } finally {
+    clearAvatarPreview()
+    avatarSaving.value = false
+  }
+}
+
+async function removeAvatar() {
+  if (!authStore.currentUser?.avatar_url) return
+  avatarSaving.value = true
+  avatarError.value = ''
+  try {
+    await authStore.deleteAvatar()
+    clearAvatarPreview()
+    toast.success('Profilbild entfernt')
+  } catch (cause) {
+    avatarError.value = errorMessage(cause, 'Profilbild konnte nicht entfernt werden.')
+  } finally {
+    avatarSaving.value = false
   }
 }
 
@@ -201,6 +271,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   active.value = false
+  clearAvatarPreview()
   clearPin()
 })
 </script>
@@ -233,11 +304,56 @@ onBeforeUnmount(() => {
         <v-card class="h-100">
           <v-card-title>Profilbild</v-card-title>
           <v-card-text class="text-center">
-            <UserAvatar :size="128" :label="`Avatar von ${personName(authStore.currentUser)}`" />
-            <p class="text-body-medium text-medium-emphasis mt-5 mb-4">
-              Benutzerbilder können hier später hochgeladen werden.
+            <input
+              ref="avatarInput"
+              class="avatar-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              :disabled="avatarSaving"
+              @change="uploadSelectedAvatar"
+            />
+            <div class="avatar-frame">
+              <UserAvatar
+                :size="160"
+                :label="`Avatar von ${personName(authStore.currentUser)}`"
+                :src="displayedAvatar"
+              />
+              <v-btn
+                v-if="authStore.currentUser?.avatar_url"
+                class="avatar-remove"
+                icon="mdi-delete"
+                size="small"
+                variant="flat"
+                color="surface"
+                :disabled="avatarSaving"
+                aria-label="Profilbild entfernen"
+                @click="removeAvatar"
+              />
+              <v-btn
+                class="avatar-action"
+                variant="flat"
+                size="small"
+                prepend-icon="mdi-image"
+                :loading="avatarSaving"
+                :disabled="avatarSaving"
+                @click="chooseAvatar"
+              >
+                {{ authStore.currentUser?.avatar_url ? 'Foto ändern' : 'Foto hinzufügen' }}
+              </v-btn>
+            </div>
+            <p class="text-body-medium text-medium-emphasis mt-5">
+              PNG, JPEG oder WebP, maximal 5 MB. Das Bild wird quadratisch zugeschnitten.
             </p>
-            <v-btn variant="tonal" prepend-icon="mdi-upload" disabled>Bild auswählen</v-btn>
+            <v-alert
+              v-if="avatarError"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="text-start mt-3"
+              role="alert"
+            >
+              {{ avatarError }}
+            </v-alert>
           </v-card-text>
         </v-card>
       </v-col>
@@ -503,5 +619,29 @@ onBeforeUnmount(() => {
   font-family: monospace;
   font-size: 2rem;
   letter-spacing: 0;
+}
+
+.avatar-input {
+  display: none;
+}
+
+.avatar-frame {
+  position: relative;
+  width: 160px;
+  margin-inline: auto;
+}
+
+.avatar-action {
+  position: absolute;
+  right: 50%;
+  bottom: -8px;
+  transform: translateX(50%);
+  white-space: nowrap;
+}
+
+.avatar-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
 }
 </style>

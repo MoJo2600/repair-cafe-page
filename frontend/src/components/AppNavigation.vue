@@ -117,7 +117,11 @@ async function logout() {
               :aria-label="`Kontomenü für ${currentUserName}`"
             >
               <div class="d-flex flex-column align-center ga-1 py-1">
-                <UserAvatar :size="36" :label="currentUserName" />
+                <UserAvatar
+                  :size="36"
+                  :label="currentUserName"
+                  :src="authStore.currentUser.avatar_url"
+                />
                 <span class="text-body-small text-center">Profil</span>
               </div>
             </v-list-item>
@@ -128,7 +132,11 @@ async function logout() {
               :aria-label="`Kontomenü für ${currentUserName}`"
             >
               <template #prepend>
-                <UserAvatar :size="40" :label="currentUserName" />
+                <UserAvatar
+                  :size="40"
+                  :label="currentUserName"
+                  :src="authStore.currentUser.avatar_url"
+                />
               </template>
               <v-list-item-title>{{ currentUserName }}</v-list-item-title>
               <v-list-item-subtitle>{{ authStore.currentUser.username }}</v-list-item-subtitle>
@@ -139,7 +147,11 @@ async function logout() {
           </template>
           <v-card min-width="260" elevation="8">
             <v-card-text class="account-menu__identity">
-              <UserAvatar :size="48" :label="currentUserName" />
+              <UserAvatar
+                :size="48"
+                :label="currentUserName"
+                :src="authStore.currentUser.avatar_url"
+              />
               <div>
                 <div class="text-title-small">{{ currentUserName }}</div>
                 <div class="text-body-small text-medium-emphasis">

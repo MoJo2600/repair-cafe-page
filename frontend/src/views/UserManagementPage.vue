@@ -43,9 +43,11 @@
           <tr class="app-mobile-row" @click="openEditDialog(item)">
             <td :colspan="headers.length" class="py-3">
               <div class="d-flex align-start ga-3">
-                <v-avatar color="primary" size="40">
-                  <v-icon :icon="item.is_admin ? 'mdi-shield-account' : 'mdi-account'" />
-                </v-avatar>
+                <UserAvatar
+                  :size="40"
+                  :src="item.avatar_url"
+                  :label="`Avatar von ${personName(item)}`"
+                />
 
                 <div class="flex-grow-1 app-mobile-row__body d-flex flex-column ga-1">
                   <div class="text-title-medium">{{ personName(item) }}</div>
@@ -115,7 +117,14 @@
 
         <!-- Full name -->
         <template #item.name="{ item }">
-          {{ personName(item) }}
+          <div class="d-flex align-center ga-2">
+            <UserAvatar
+              :size="32"
+              :src="item.avatar_url"
+              :label="`Avatar von ${personName(item)}`"
+            />
+            <span>{{ personName(item) }}</span>
+          </div>
         </template>
 
         <!-- Actions -->
@@ -243,6 +252,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import { personName } from '@/utils/person'
 import { computed, onMounted, ref } from 'vue'
 import type { VForm } from 'vuetify/components'

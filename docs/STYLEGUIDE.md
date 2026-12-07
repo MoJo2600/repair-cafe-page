@@ -53,7 +53,8 @@ really a button.
 
 ## People
 
-People are shown with `PersonLabel`: role icon + full name, plain text.
+People are shown with `PersonLabel`: uploaded avatar or role icon + full name. If the
+user has not uploaded an avatar, the role icon remains the fallback.
 
 | Role | Icon | Example |
 |---|---|---|
@@ -63,6 +64,10 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
 
 - Name format everywhere: **Vorname Nachname** (helper `personName()`); fallback is
   the username, then "–". Nobody builds names by hand.
+- Avatars belong only to application users. They are circular, use `UserAvatar`,
+  and appear beside user names in navigation, profiles, repair activity, user
+  administration, and user pickers. Invalid or missing images fall back to the
+  generic account icon; customer names continue to use the customer role icon.
 - Contact details (phone, e-mail) only where you'd act on them (repair detail,
   customers), as tap-to-call / tap-to-mail links.
 - "Nobody assigned" is shown as text in `medium-emphasis`: *Niemand zugewiesen*.
@@ -109,8 +114,8 @@ People are shown with `PersonLabel`: role icon + full name, plain text.
   defined in `src/styles/main.css`), `PageHeader` (title, optional subtitle and actions),
   content in cards. Only the lock screen (wall display) is wider.
 - User pages are split by responsibility: `Mein Profil` is read-only and shows
-  assigned repairs; editable account data and the account placeholder avatar live
-  under `Kontoeinstellungen`, with password and PIN controls only on `Sicherheit`.
+  assigned repairs; editable account data and avatar upload/removal live under
+  `Kontoeinstellungen`, with password and PIN controls only on `Sicherheit`.
 - Action bars and step content line up with the page content (no extra side padding).
 - Spacing on the 4 px grid; between cards `mb-4`, inside groups `ga-2`.
 - Application-wide colors and component defaults are owned by

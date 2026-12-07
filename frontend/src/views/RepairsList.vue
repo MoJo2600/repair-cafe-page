@@ -30,12 +30,8 @@
           hide-details
           class="app-table-filter"
         />
-        <v-autocomplete
+        <UserSelect
           v-model="assigneeFilterId"
-          :items="userStore.userOptions"
-          :loading="userStore.loading"
-          item-title="title"
-          item-value="value"
           label="Reparateur"
           prepend-inner-icon="mdi-account-wrench"
           density="compact"
@@ -253,6 +249,7 @@ import { personName } from '@/utils/person'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import DataTableCard from '@/components/ui/DataTableCard.vue'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
+import UserSelect from '@/components/UserSelect.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
 import TableRowActions from '@/components/ui/TableRowActions.vue'
 import TagChip from '@/components/ui/TagChip.vue'

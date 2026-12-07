@@ -1592,6 +1592,8 @@ export interface UserListResponse {
 }
 
 export interface UserResponse {
+  /** @default null */
+  avatar_url?: string | null;
   /** @format date-time */
   created_at: string;
   email: string;
@@ -1827,6 +1829,7 @@ export interface VdeTestResponse {
    * @default null
    */
   prufer?: string | null;
+  prufer_user?: UserResponse | null;
   /**
    * FK to users table — who performed the test
    * @default null
@@ -1917,6 +1920,14 @@ export interface WorkshopNetworkSettingsUpdate {
    * @default null
    */
   workshop_networks?: string | null;
+}
+
+export interface UploadMyAvatarPayload {
+  /**
+   * PNG, JPEG, or WebP image (max. 5 MB)
+   * @format binary
+   */
+  file: File;
 }
 
 export interface OidcLoginParams {
@@ -2171,6 +2182,11 @@ export interface GetUserParams {
 }
 
 export interface UpdateUserParams {
+  /** User ID */
+  userId: number;
+}
+
+export interface GetUserAvatarParams {
   /** User ID */
   userId: number;
 }

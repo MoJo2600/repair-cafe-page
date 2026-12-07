@@ -27,14 +27,12 @@
           </v-btn>
         </div>
         <v-form ref="formRef" v-model="formValid">
-          <v-autocomplete
+          <UserSelect
             v-model="userId"
-            :items="userStore.userOptions"
             label="Reparateur"
             prepend-inner-icon="mdi-account-wrench"
             required
-            :loading="userStore.loading"
-            :rules="[(v) => !!v || 'Name des Reparateurs ist erforderlich']"
+            :rules="[(v: number | null) => !!v || 'Name des Reparateurs ist erforderlich']"
           />
         </v-form>
       </v-card-text>
@@ -50,12 +48,11 @@
 
 <script setup lang="ts">
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
-import { computed, ref, watch, onMounted } from 'vue'
+import UserSelect from '@/components/UserSelect.vue'
+import { computed, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
-import { useUserStore } from '@/stores/userStore'
 import { useAuthStore } from '@/stores/authStore'
 
-const userStore = useUserStore()
 const authStore = useAuthStore()
 
 const open = defineModel<boolean>({ required: true })
@@ -87,10 +84,6 @@ const formValid = ref(false)
 const canAssignToMe = computed(
   () => !!authStore.currentUser && userId.value !== authStore.currentUser.id
 )
-
-onMounted(() => {
-  if (!userStore.loaded) userStore.fetchUsers()
-})
 
 watch(open, (isOpen) => {
   if (isOpen) formRef.value?.resetValidation()

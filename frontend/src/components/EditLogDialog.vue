@@ -3,11 +3,11 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import { api } from '@/api/client'
 import { computed, ref, shallowRef, watch } from 'vue'
+import UserSelect from '@/components/UserSelect.vue'
 import type { VForm } from 'vuetify/components'
 import type { RepairLog } from '@/api/types'
 import type { LogAttachment } from '@/composables/useRepairDetail'
 import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
 import { useToast } from '@/composables/useToast'
 import { fileIcon, isImage } from '@/utils/files'
 import { errorMessage } from '@/utils/errors'
@@ -28,7 +28,6 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const toast = useToast()
 
 const canDelete = computed(() => authStore.canDeleteOwnedBy(log?.user_id))
@@ -126,16 +125,12 @@ async function remove() {
       <v-card-title class="text-headline-small">Logeintrag bearbeiten</v-card-title>
       <v-card-text>
         <v-form ref="formRef" v-model="formValid">
-          <v-autocomplete
+          <UserSelect
             v-model="userId"
-            :items="userStore.userOptions"
-            item-value="value"
-            item-title="title"
             label="Reparateur"
             required
-            :loading="userStore.loading"
-            :rules="[(v) => !!v || 'Reparateur ist erforderlich']"
-          ></v-autocomplete>
+            :rules="[(v: number | null) => !!v || 'Reparateur ist erforderlich']"
+          />
           <v-textarea
             v-model="description"
             label="Was wurde gemacht?"

@@ -47,6 +47,7 @@ import {
   GetRepairCancellationParams,
   GetRepairDisclaimerParams,
   GetRepairLogParams,
+  GetUserAvatarParams,
   GetUserParams,
   GetVdeTestParams,
   GetVdeTestPdfParams,
@@ -115,6 +116,7 @@ import {
   UpdateUserParams,
   UploadCelebrationSoundPayload,
   UploadLogoPayload,
+  UploadMyAvatarPayload,
   UploadRepairAttachmentsParams,
   UploadRepairAttachmentsPayload,
   UploadRepairDisclaimerParams,
@@ -213,6 +215,38 @@ export class Api<
       method: "PUT",
       body: body,
       type: ContentType.Json,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name DeleteMyAvatar
+   * @summary Remove the current user's avatar.
+   * @request DELETE:/api/auth/me/avatar
+   */
+  deleteMyAvatar = (params: RequestParams = {}) =>
+    this.request<AuthResponse, any>({
+      path: `/api/auth/me/avatar`,
+      method: "DELETE",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name UploadMyAvatar
+   * @summary Upload or replace the current user's avatar.
+   * @request POST:/api/auth/me/avatar
+   */
+  uploadMyAvatar = (data: UploadMyAvatarPayload, params: RequestParams = {}) =>
+    this.request<AuthResponse, void>({
+      path: `/api/auth/me/avatar`,
+      method: "POST",
+      body: data,
+      type: ContentType.FormData,
       format: "json",
       ...params,
     });
@@ -1748,6 +1782,24 @@ export class Api<
       body: body,
       type: ContentType.Json,
       format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Users
+   * @name GetUserAvatar
+   * @summary Serve a user's uploaded avatar image.
+   * @request GET:/api/users/{user_id}/avatar
+   */
+  getUserAvatar = (
+    { userId }: GetUserAvatarParams,
+    params: RequestParams = {},
+  ) =>
+    this.request<Blob, void>({
+      path: `/api/users/${userId}/avatar`,
+      method: "GET",
+      format: "blob",
       ...params,
     });
 }

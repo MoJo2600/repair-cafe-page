@@ -103,7 +103,11 @@ onBeforeUnmount(() => {
 
     <v-card class="profile-summary mb-6">
       <v-card-text class="profile-summary__content">
-        <UserAvatar :size="96" :label="`Avatar von ${fullName}`" />
+        <UserAvatar
+          :size="96"
+          :label="`Avatar von ${fullName}`"
+          :src="authStore.currentUser?.avatar_url"
+        />
         <div class="profile-summary__identity">
           <h2 class="text-title-large">{{ fullName }}</h2>
           <div class="text-body-medium text-medium-emphasis">

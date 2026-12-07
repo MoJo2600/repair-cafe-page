@@ -133,6 +133,7 @@ class UserResponse(BaseModel):
     email: str
     is_admin: bool
     is_active: bool
+    avatar_url: Optional[str] = None
     created_at: UtcDatetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -557,6 +558,7 @@ class VdeTestResponse(VdeTestBase):
     id: int = Field(..., description="VDE test ID")
     repair_id: int = Field(..., description="Repair ID this test belongs to")
     created_at: UtcDatetime = Field(..., description="When this test was performed")
+    prufer_user: Optional[UserResponse] = Field(None, description="User who performed the test")
 
     model_config = ConfigDict(from_attributes=True)
 

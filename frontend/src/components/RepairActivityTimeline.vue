@@ -5,6 +5,7 @@ import { getRepairStatusColor } from '@/domain/repairStatus'
 import { formatDate, formatDateTime } from '@/utils/date'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
 import StatusChip from '@/components/ui/StatusChip.vue'
+import PersonLabel from '@/components/ui/PersonLabel.vue'
 
 /** Chronological activity of a repair: work logs, status/assignee changes, VDE tests. */
 const {
@@ -128,7 +129,10 @@ function onEntryClick(entry: RepairThreadEntry) {
 
           <div class="text-body-small text-medium-emphasis">
             {{ item.timestamp
-            }}<template v-if="item.entry.person"> · {{ item.entry.person }}</template>
+            }}<template v-if="item.entry.personData">
+              · <PersonLabel :person="item.entry.personData" role="author" />
+            </template>
+            <template v-else-if="item.entry.person"> · {{ item.entry.person }}</template>
             <span v-if="item.attachments > 0" class="ml-2">
               <v-icon icon="mdi-paperclip" size="x-small" />{{ item.attachments }}
             </span>

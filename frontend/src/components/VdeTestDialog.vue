@@ -67,11 +67,9 @@
 
           <v-row density="compact">
             <v-col cols="12" sm="6">
-              <v-autocomplete
+              <UserSelect
                 v-model="form.prufer_user_id"
-                :items="userItems"
-                item-title="label"
-                item-value="id"
+                :users="props.users"
                 label="Durchgeführt von"
                 density="compact"
                 clearable
@@ -304,9 +302,9 @@
 </template>
 
 <script setup lang="ts">
-import { personName } from '@/utils/person'
 import { toLocalDateTimeInput } from '@/utils/date'
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
+import UserSelect from '@/components/UserSelect.vue'
 import { computed, ref, watch } from 'vue'
 import type { VForm } from 'vuetify/components'
 import type { UserResponse, PruefgeraetResponse } from '@/api/types'
@@ -361,13 +359,6 @@ const emit = defineEmits<{
 const inlineVdeFormValid = ref(false)
 const inlineVdeForm = ref<InstanceType<typeof VForm> | null>(null)
 const selectedPruefgeraet = ref<string>('')
-
-const userItems = computed(() =>
-  props.users.map((u) => ({
-    id: u.id,
-    label: personName(u),
-  }))
-)
 
 function createEmptyForm(): VdeFormData {
   return {

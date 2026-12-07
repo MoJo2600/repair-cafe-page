@@ -41,6 +41,7 @@ message meant for the UI.
 | GET | `/api/auth/oidc/login` | public | start SSO (redirect) |
 | GET | `/api/auth/oidc/callback` | public | SSO callback |
 | GET / PUT | `/api/auth/me` | login | read current user / update own profile for local login (OIDC-managed profiles are read-only) |
+| POST / DELETE | `/api/auth/me/avatar` | login | upload or replace / remove the current user's avatar |
 | POST | `/api/auth/logout` | login | log out |
 | GET / POST | `/api/auth/me/pin` | login | PIN status / generate or replace PIN (local mode) |
 | GET | `/api/auth/pin-session` | session | lock state of this browser session |
@@ -108,6 +109,7 @@ The two fixed `disclaimer` and `cancellation` template roles cannot be deleted.
 | GET / PUT | `/api/customers/<id>` | login | read / update |
 | DELETE | `/api/customers/<id>` | admin | delete (repairs keep, unlinked) |
 | GET | `/api/users`, `/api/users/<id>` | login | list / read |
+| GET | `/api/users/<id>/avatar` | login | serve a user's uploaded avatar |
 | POST, PUT, DELETE | `/api/users`, `/api/users/<id>` | admin | create / update / deactivate |
 
 ### Settings and configuration

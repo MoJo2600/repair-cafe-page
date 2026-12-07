@@ -33,6 +33,12 @@ from app.schemas import (
 )
 from app.schemas import UserResponse as UserResponseSchema
 from app.services import runtime_settings
+from app.services.avatar_service import (
+    AvatarError,
+    delete_avatar_file,
+    prepare_avatar,
+    store_avatar,
+)
 from app.services.login_rate_limit import client_ip, login_limiter
 from app.services.pin_service import PinError, generate_pin, require_pin_mode
 from app.services.pin_unlock_service import (
@@ -233,6 +239,99 @@ def api_update_me():
         user.nachname = body.nachname
 
     db.session.commit()
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
+    )
+
+
+@auth_bp.route("/auth/me/avatar", methods=["POST"])
+@login_required_api
+def api_upload_my_avatar():
+    """
+    Upload or replace the current user's avatar.
+    ---
+    tags:
+      - Auth
+    operationId: uploadMyAvatar
+    consumes:
+      - multipart/form-data
+    parameters:
+      - name: file
+        in: formData
+        type: file
+        required: true
+        description: PNG, JPEG, or WebP image (max. 5 MB)
+    responses:
+      200:
+        description: Avatar updated successfully
+        schema:
+          $ref: '#/definitions/AuthResponse'
+      400:
+        description: Invalid or missing image
+    """
+    try:
+        image_bytes = prepare_avatar(request.files.get("file"))
+    except AvatarError as exc:
+        return error_response(str(exc), 400)
+
+    user = flask_login.current_user
+    old_filename = user.avatar_filename
+    new_filename = store_avatar(image_bytes)
+    user.avatar_filename = new_filename
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_avatar_file(new_filename)
+        raise
+
+    if old_filename:
+        try:
+            delete_avatar_file(old_filename)
+        except OSError:
+            current_app.logger.warning(
+                "Could not delete replaced avatar file for user %s", user.id, exc_info=True
+            )
+
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
+    )
+
+
+@auth_bp.route("/auth/me/avatar", methods=["DELETE"])
+@login_required_api
+def api_delete_my_avatar():
+    """
+    Remove the current user's avatar.
+    ---
+    tags:
+      - Auth
+    operationId: deleteMyAvatar
+    responses:
+      200:
+        description: Avatar removed successfully
+        schema:
+          $ref: '#/definitions/AuthResponse'
+    """
+    user = flask_login.current_user
+    old_filename = user.avatar_filename
+    user.avatar_filename = None
+    db.session.commit()
+
+    if old_filename:
+        try:
+            delete_avatar_file(old_filename)
+        except OSError:
+            current_app.logger.warning(
+                "Could not delete avatar file for user %s", user.id, exc_info=True
+            )
+
     return json_response(
         {
             "reply": "done",

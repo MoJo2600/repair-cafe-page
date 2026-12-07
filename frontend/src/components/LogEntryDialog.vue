@@ -2,9 +2,9 @@
 import ResponsiveDialog from '@/components/ResponsiveDialog.vue'
 import { api, asFormData } from '@/api/client'
 import { ref, shallowRef, watch } from 'vue'
+import UserSelect from '@/components/UserSelect.vue'
 import type { VForm } from 'vuetify/components'
 import { useAuthStore } from '@/stores/authStore'
-import { useUserStore } from '@/stores/userStore'
 import { useCameraStream } from '@/composables/useCameraStream'
 import { useToast } from '@/composables/useToast'
 import { capturePortraitPhoto, PORTRAIT_CAMERA_CONSTRAINTS } from '@/utils/files'
@@ -21,7 +21,6 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const toast = useToast()
 
 const formRef = ref<InstanceType<typeof VForm> | null>(null)
@@ -118,16 +117,12 @@ async function save() {
 
       <v-card-text>
         <v-form ref="formRef" v-model="formValid">
-          <v-autocomplete
+          <UserSelect
             v-model="userId"
-            :items="userStore.userOptions"
-            item-value="value"
-            item-title="title"
             label="Reparateur"
             required
-            :loading="userStore.loading"
-            :rules="[(v) => !!v || 'Reparateur ist erforderlich']"
-          ></v-autocomplete>
+            :rules="[(v: number | null) => !!v || 'Reparateur ist erforderlich']"
+          />
 
           <v-textarea
             v-model="description"

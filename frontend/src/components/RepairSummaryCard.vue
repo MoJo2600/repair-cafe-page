@@ -72,12 +72,16 @@
             </v-col>
             <v-col cols="12" sm="6">
               <v-list density="compact" class="py-0" bg-color="transparent">
-                <v-list-item
-                  v-if="repairData.user"
-                  prepend-icon="mdi-account-wrench"
-                  :title="personName(repairData.user)"
-                  subtitle="Reparateur"
-                />
+                <v-list-item v-if="repairData.user" subtitle="Reparateur">
+                  <template #prepend>
+                    <UserAvatar
+                      :size="32"
+                      :src="repairData.user.avatar_url"
+                      :label="`Avatar von ${personName(repairData.user)}`"
+                    />
+                  </template>
+                  <v-list-item-title>{{ personName(repairData.user) }}</v-list-item-title>
+                </v-list-item>
                 <v-list-item
                   v-if="durationLabel"
                   prepend-icon="mdi-timer-outline"
@@ -132,13 +136,13 @@
             <template v-if="repairData.disposed_at">
               {{ formatDateTime(repairData.disposed_at) }}
               <template v-if="repairData.disposed_by">
-                · {{ personName(repairData.disposed_by) }}
+                · <PersonLabel :person="repairData.disposed_by" role="author" />
               </template>
             </template>
             <template v-else-if="repairData.handed_over_at">
               {{ formatDateTime(repairData.handed_over_at) }}
               <template v-if="repairData.handed_over_by">
-                · {{ personName(repairData.handed_over_by) }}
+                · <PersonLabel :person="repairData.handed_over_by" role="author" />
               </template>
             </template>
             <template v-else>Das Gerät befindet sich noch in der Werkstatt.</template>
@@ -157,7 +161,10 @@
               <strong>{{ test.gesamtergebnis === true ? 'Bestanden' : 'Nicht bestanden' }}</strong>
               <span class="ml-2 text-body-small">{{ formatDateTime(test.created_at) }}</span>
               <div class="text-body-small mt-1">
-                Prüfer: {{ test.prufer }} · Gerät: {{ test.pruefgeraet_name || '–' }}
+                Prüfer:
+                <PersonLabel v-if="test.prufer_user" :person="test.prufer_user" role="author" />
+                <template v-else>{{ test.prufer || 'Unbekannt' }}</template>
+                · Gerät: {{ test.pruefgeraet_name || '–' }}
               </div>
               <div v-if="test.bemerkungen" class="text-body-small mt-1">{{ test.bemerkungen }}</div>
             </v-alert>
@@ -241,6 +248,8 @@ import type { Repair, VdeTestResponse } from '@/api/types'
 import { personName } from '@/utils/person'
 import DateField from '@/components/ui/DateField.vue'
 import RepairNumber from '@/components/ui/RepairNumber.vue'
+import PersonLabel from '@/components/ui/PersonLabel.vue'
+import UserAvatar from '@/components/ui/UserAvatar.vue'
 import DevicePhoto from '@/components/ui/DevicePhoto.vue'
 import DevicePhotoCapture from '@/components/DevicePhotoCapture.vue'
 import { asFormData } from '@/api/client'
