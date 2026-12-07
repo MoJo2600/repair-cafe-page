@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.10.0](https://github.com/MoJo2600/repair-cafe-page/compare/v1.9.0...v1.10.0) (2026-12-07)
+
+
+### Features
+
+* ui tweaks ([#50](https://github.com/MoJo2600/repair-cafe-page/issues/50)) ([3fd110e](https://github.com/MoJo2600/repair-cafe-page/commit/3fd110ebc8aac518ca33998c3fb2b75a5e849185))
+
+
+### Bug Fixes
+
+* select CUPS server before printer queue ([#51](https://github.com/MoJo2600/repair-cafe-page/issues/51)) ([cfe31b2](https://github.com/MoJo2600/repair-cafe-page/commit/cfe31b2638f17955a0fbc3f94ee331db097cfc0e))
+
 ## [1.9.0](https://github.com/MoJo2600/repair-cafe-page/compare/v1.8.0...v1.9.0) (2026-12-01)
 
 
