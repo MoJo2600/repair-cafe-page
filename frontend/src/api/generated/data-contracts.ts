@@ -634,6 +634,43 @@ export interface PinUnlockRequest {
   pin_code: string;
 }
 
+export interface ProfileUpdate {
+  /**
+   * @minLength 1
+   * @default null
+   */
+  current_password?: string | null;
+  /**
+   * @format email
+   * @maxLength 100
+   * @default null
+   */
+  email?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  nachname?: string | null;
+  /**
+   * @minLength 8
+   * @default null
+   */
+  password?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  username?: string | null;
+  /**
+   * @minLength 1
+   * @maxLength 100
+   * @default null
+   */
+  vorname?: string | null;
+}
+
 export interface PruefgeraetResponse {
   /** Setting ID */
   id: number;
@@ -1956,6 +1993,8 @@ export interface ListRepairsParams {
   customer_id?: number;
   /** Only repairs the workshop still deals with: Offen, In Bearbeitung and, with handover tracking enabled, closed repairs awaiting pickup */
   active?: boolean;
+  /** Filter repairs by assigned user ID */
+  user_id?: number;
 }
 
 export interface GetRepairByQrTokenParams {

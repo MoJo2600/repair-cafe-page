@@ -99,6 +99,11 @@ def api_list_repairs():
         description: >-
           Only repairs the workshop still deals with: Offen, In Bearbeitung and,
           with handover tracking enabled, closed repairs awaiting pickup
+      - name: user_id
+        in: query
+        required: false
+        type: integer
+        description: Filter repairs by assigned user ID
     responses:
       200:
         description: List of all repairs
@@ -108,6 +113,7 @@ def api_list_repairs():
         description: Internal Server Error - database query failed
     """
     customer_id = request.args.get("customer_id", type=int)
+    user_id = request.args.get("user_id", type=int)
     query = Repair.query.options(
         joinedload(Repair.customer),
         joinedload(Repair.repair_type),
@@ -118,6 +124,8 @@ def api_list_repairs():
     )
     if customer_id is not None:
         query = query.filter(Repair.customer_id == customer_id)
+    if user_id is not None:
+        query = query.filter(Repair.user_id == user_id)
     if request.args.get("active", "").lower() in ("1", "true"):
         query = query.filter(repair_service.active_repairs_filter())
     repairs = query.all()

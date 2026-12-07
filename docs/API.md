@@ -40,7 +40,7 @@ message meant for the UI.
 | POST | `/api/auth/login` | public | password login |
 | GET | `/api/auth/oidc/login` | public | start SSO (redirect) |
 | GET | `/api/auth/oidc/callback` | public | SSO callback |
-| GET | `/api/auth/me` | login | current user |
+| GET / PUT | `/api/auth/me` | login | read current user / update own profile for local login (OIDC-managed profiles are read-only) |
 | POST | `/api/auth/logout` | login | log out |
 | GET / POST | `/api/auth/me/pin` | login | PIN status / generate or replace PIN (local mode) |
 | GET | `/api/auth/pin-session` | session | lock state of this browser session |
@@ -56,7 +56,7 @@ message meant for the UI.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/list` | login | all repairs, each with its latest log entry; `?active=true`: only Offen, In Bearbeitung and (with handover tracking) those waiting for pickup; `?customer_id=` filters by customer |
+| GET | `/api/list` | login | all repairs, each with its latest log entry; `?active=true`: only Offen, In Bearbeitung and (with handover tracking) those waiting for pickup; `?customer_id=` and `?user_id=` filter by customer or assigned user |
 | POST | `/api/repairs` | login | create (intake, optional signature) |
 | GET | `/api/repairs/by-token/<token>` | login | repair by QR token |
 | PUT | `/api/repairs/<id>` | login | update; status rules in [ARCHITECTURE.md](ARCHITECTURE.md#repair-status-model) |

@@ -110,6 +110,19 @@ class UserUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ProfileUpdate(BaseModel):
+    """Self-service profile changes for local-login users."""
+
+    username: Optional[str] = Field(None, min_length=1, max_length=100)
+    vorname: Optional[str] = Field(None, min_length=1, max_length=100)
+    nachname: Optional[str] = Field(None, min_length=1, max_length=100)
+    email: Optional[EmailStr] = Field(None, max_length=100)
+    password: Optional[str] = Field(None, min_length=8)
+    current_password: Optional[str] = Field(None, min_length=1)
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class UserResponse(BaseModel):
     """Schema for user responses — never includes the password hash."""
 

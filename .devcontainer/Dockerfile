@@ -1,5 +1,5 @@
-# Use Python 3.12 on Debian Bookworm as base
-FROM mcr.microsoft.com/devcontainers/python:1-3.12-bookworm
+# Use the newest Python Dev Container tag currently published by Microsoft.
+FROM mcr.microsoft.com/devcontainers/python:2-3.14-bookworm
 
 # Avoid warnings by switching to noninteractive
 ENV DEBIAN_FRONTEND=noninteractive
@@ -22,6 +22,16 @@ RUN apt-get update \
     libusb-1.0-0 \
     libusb-1.0-0-dev \
     cups-client \
+    fonts-dejavu-core \
+    libglib2.0-0 \
+    libgl1 \
+    libcairo2 \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libpangocairo-1.0-0 \
+    libgdk-pixbuf-2.0-0 \
+    libharfbuzz-subset0 \
+    shared-mime-info \
     libjpeg-dev \
     libpng-dev \
     libfreetype-dev \
@@ -34,14 +44,14 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js LTS (using NodeSource)
-RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
+# Keep Node.js aligned with CI.
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pnpm and yarn globally
-RUN npm install -g pnpm
+# Install the pnpm version declared by frontend/package.json.
+RUN npm install -g pnpm@9.15.4
 
 # Create workspace directory
 RUN mkdir -p /workspaces
@@ -64,10 +74,8 @@ RUN pip3 install --upgrade pip setuptools wheel
 # Install common Python development tools
 RUN pip3 install \
     pylint \
-    black \
     flake8 \
     mypy \
-    pytest \
     ipython
 
 # Switch back to dialog for any ad-hoc use of apt-get

@@ -158,7 +158,7 @@ onMounted(loadTemplates)
 </script>
 
 <template>
-  <v-card class="mb-6">
+  <v-card class="mb-4">
     <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
       <span>Kundendokumente</span>
     </v-card-title>

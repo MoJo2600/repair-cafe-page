@@ -72,7 +72,7 @@ onMounted(load)
 </script>
 
 <template>
-  <v-card class="mb-6" :loading="loading">
+  <v-card class="mb-4" :loading="loading">
     <v-card-title>Etikettendrucker</v-card-title>
     <v-form ref="formRef" @submit.prevent="save">
       <v-card-text>

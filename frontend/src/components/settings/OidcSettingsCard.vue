@@ -116,7 +116,7 @@ onMounted(load)
 </script>
 
 <template>
-  <v-card class="mb-6" :loading="loading">
+  <v-card class="mb-4" :loading="loading">
     <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
       <span>Single Sign-on (OIDC)</span>
       <StatusChip

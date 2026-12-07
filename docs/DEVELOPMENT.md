@@ -5,9 +5,13 @@ How to run, test and change the code. How the pieces fit together:
 
 ## Setup
 
-The project is set up as a VS Code **Dev Container** (Python 3, Node, pnpm, MariaDB,
-Adminer, CUPS client). Open the folder in VS Code and choose *Reopen in Container*;
-Python and frontend dependencies are installed on creation.
+The project is set up as a VS Code **Dev Container** (Python 3.14, Node 26, pnpm,
+MariaDB, Adminer, CUPS client, and the native PDF-rendering libraries used by
+WeasyPrint). Open the folder in VS Code and choose *Reopen in Container*; Python
+and frontend dependencies are installed on creation. Container setup now fails
+instead of silently continuing if dependency installation or the WeasyPrint PDF
+smoke test fails. After changing the Dev Container image, use **Dev Containers:
+Rebuild Container** to apply system-package changes.
 
 Initialize the development database once:
 
@@ -326,6 +330,7 @@ the other layer to work around a missing contract.
 | `Migration error: table already exists` | the database was partly migrated; inspect it in Adminer, or use a fresh `MYSQL_DATABASE` |
 | 401 on every API call | log in again at :5173; make sure you use the Vite URL, not :5000 |
 | Port 5173 in use | stop the other Vite process (`npx kill-port 5173`) |
+| WeasyPrint cannot import external libraries | rebuild the Dev Container so its native PDF libraries are installed, then check the creation log for a failed `post-create.sh` step |
 | CI: `openapi.json is outdated` | `python scripts/dump_openapi_spec.py`, then `pnpm generate-api`, commit both |
 | Frontend type errors after a backend change | regenerate the client, then `pnpm type-check` |
 | Missing frontend dependencies | `cd frontend && pnpm install` |

@@ -1145,6 +1145,51 @@
       ],
       "type": "object"
     },
+    "ProfileUpdate": {
+      "properties": {
+        "current_password": {
+          "default": null,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "email": {
+          "default": null,
+          "format": "email",
+          "maxLength": 100,
+          "type": "string",
+          "x-nullable": true
+        },
+        "nachname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "password": {
+          "default": null,
+          "minLength": 8,
+          "type": "string",
+          "x-nullable": true
+        },
+        "username": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        },
+        "vorname": {
+          "default": null,
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string",
+          "x-nullable": true
+        }
+      },
+      "type": "object"
+    },
     "PruefgeraetResponse": {
       "properties": {
         "id": {
@@ -3198,6 +3243,40 @@
         "tags": [
           "Auth"
         ]
+      },
+      "put": {
+        "operationId": "updateMe",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProfileUpdate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated user profile",
+            "schema": {
+              "$ref": "#/definitions/AuthResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid profile data or password confirmation"
+          },
+          "403": {
+            "description": "Profile is managed by OIDC"
+          },
+          "409": {
+            "description": "Username or email already in use"
+          }
+        },
+        "summary": "Update the currently authenticated user's local profile.",
+        "tags": [
+          "Auth"
+        ]
       }
     },
     "/api/auth/me/pin": {
@@ -4477,6 +4556,13 @@
             "name": "active",
             "required": false,
             "type": "boolean"
+          },
+          {
+            "description": "Filter repairs by assigned user ID",
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "type": "integer"
           }
         ],
         "responses": {

@@ -13,7 +13,7 @@
 
     <!-- Filter row -->
     <v-row class="mb-2">
-      <v-col cols="12" sm="4">
+      <v-col cols="12" md="3">
         <v-text-field
           v-model="search"
           prepend-inner-icon="mdi-magnify"
@@ -23,13 +23,28 @@
           hide-details
         />
       </v-col>
-      <v-col cols="12" sm="4">
+      <v-col cols="12" md="3">
         <v-select
           v-model="filterStatus"
           :items="statusFilterOptions"
           label="Status"
           density="compact"
           hide-details
+        />
+      </v-col>
+      <v-col cols="12" md="3">
+        <v-autocomplete
+          v-model="assigneeFilterId"
+          :items="userStore.userOptions"
+          :loading="userStore.loading"
+          item-title="title"
+          item-value="value"
+          label="Reparateur"
+          prepend-inner-icon="mdi-account-wrench"
+          density="compact"
+          clearable
+          hide-details
+          @update:model-value="loadRepairs"
         />
       </v-col>
       <v-spacer />
@@ -259,6 +274,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useConfigStore } from '@/stores/configStore'
+import { useUserStore } from '@/stores/userStore'
 import { usePrintLabel } from '@/composables/usePrintLabel'
 import type { Repair } from '@/api/types'
 import { formatDate, formatDateTime } from '@/utils/date'
@@ -278,10 +294,12 @@ const router = useRouter()
 const { smAndDown } = useDisplay()
 const route = useRoute()
 const authStore = useAuthStore()
+const userStore = useUserStore()
 
 const repairs = ref<Repair[]>([])
 const loading = ref(false)
 const totalCount = ref(0)
+let loadRevision = 0
 
 const configStore = useConfigStore()
 const labelPrinterEnabled = computed(() => configStore.labelPrinterEnabled)
@@ -291,6 +309,7 @@ const { printLabel } = usePrintLabel()
 const filterStatus = ref<'open' | 'pickup' | 'handed_over' | 'disposed' | 'closed' | 'all'>('open')
 const search = ref('')
 const customerFilter = ref<{ id: number; name: string } | null>(null)
+const assigneeFilterId = ref<number | null>(null)
 
 const statusFilterOptions = computed(() => [
   { title: 'Offen', value: 'open' },
@@ -350,18 +369,26 @@ const headers = computed(() => [
   { title: '', key: 'actions', sortable: false },
 ])
 
-const loadRepairs = async (customerId?: number) => {
+const loadRepairs = async () => {
+  const revision = ++loadRevision
   loading.value = true
 
   try {
-    const response = await api.listRepairs({ customer_id: customerId })
-    repairs.value = response.data || []
-    totalCount.value = response.count || 0
-  } catch (err: any) {
-    console.error('Error loading repairs:', err)
-    toast.error(err.message || 'Fehler beim Laden der Reparaturen')
+    const response = await api.listRepairs({
+      customer_id: customerFilter.value?.id,
+      user_id: assigneeFilterId.value ?? undefined,
+    })
+    if (revision === loadRevision) {
+      repairs.value = response.data || []
+      totalCount.value = response.count || 0
+    }
+  } catch (err) {
+    if (revision === loadRevision) {
+      console.error('Error loading repairs:', err)
+      toast.error(errorMessage(err, 'Fehler beim Laden der Reparaturen'))
+    }
   } finally {
-    loading.value = false
+    if (revision === loadRevision) loading.value = false
   }
 }
 
@@ -392,7 +419,7 @@ const confirmDelete = async () => {
     await api.deleteRepair({ id: deleteTargetId.value })
     deleteDialog.value = false
     toast.success('Reparatur gelöscht')
-    await loadRepairs(customerFilter.value?.id)
+    await loadRepairs()
   } catch (err) {
     toast.error('Fehler beim Löschen: ' + (err as Error).message)
   } finally {
@@ -403,7 +430,7 @@ const confirmDelete = async () => {
 
 function clearCustomerFilter() {
   customerFilter.value = null
-  loadRepairs()
+  void loadRepairs()
 }
 
 onMounted(() => {
@@ -415,6 +442,8 @@ onMounted(() => {
   } else if (route.query.customer) {
     search.value = route.query.customer as string
   }
+  const assigneeId = Number(route.query.user_id)
+  if (Number.isInteger(assigneeId) && assigneeId > 0) assigneeFilterId.value = assigneeId
   if (
     route.query.status === 'all' ||
     route.query.status === 'open' ||
@@ -425,7 +454,8 @@ onMounted(() => {
   ) {
     filterStatus.value = route.query.status
   }
-  loadRepairs(customerId)
+  void loadRepairs()
+  if (!userStore.loaded) void userStore.fetchUsers()
   configStore
     .loadFeatures()
     .then(() => {

@@ -40,7 +40,7 @@ function subtitle(item: SettingResponse): string {
 </script>
 
 <template>
-  <v-card class="mb-6">
+  <v-card class="mb-4">
     <v-card-title class="d-flex align-center justify-space-between flex-wrap ga-2">
       <span>{{ title }}</span>
       <v-btn size="small" color="primary" prepend-icon="mdi-plus" @click="emit('create')">

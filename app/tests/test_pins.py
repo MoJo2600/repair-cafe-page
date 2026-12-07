@@ -648,14 +648,14 @@ def test_fresh_state_adopts_pin_mode(app, monkeypatch, requested):
 
 
 @pytest.mark.parametrize("requested", ["", "custom", "OIDC"])
-def test_fresh_state_without_valid_pin_mode_follows_sso(app, monkeypatch, requested):
+def test_fresh_state_without_valid_pin_mode_defaults_to_local(app, monkeypatch, requested):
     PinState.query.delete()
     db.session.commit()
     monkeypatch.setenv("PIN_MODE", requested)
+    monkeypatch.setattr("app.auth.oidc.oidc_enabled", lambda: True)
 
     ensure_pin_state()
 
-    # SSO is not configured in the tests
     assert db.session.get(PinState, 1).mode == "local"
 
 

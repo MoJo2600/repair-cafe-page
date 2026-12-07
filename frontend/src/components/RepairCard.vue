@@ -3,7 +3,11 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { RepairListItem } from '@/api/types'
 import { formatDateTime } from '@/utils/date'
-import { getRepairStatusColor, getRepairStatusIcon } from '@/domain/repairStatus'
+import {
+  getRepairStatusColor,
+  getRepairStatusIcon,
+  isClosedRepairStatus,
+} from '@/domain/repairStatus'
 import PersonLabel from '@/components/ui/PersonLabel.vue'
 import RepairNumber from '@/components/ui/RepairNumber.vue'
 import DevicePhoto from '@/components/ui/DevicePhoto.vue'
@@ -28,6 +32,7 @@ function openRepair() {
 }
 
 const isOpen = computed(() => repair.status === 'Offen')
+const isClosed = computed(() => isClosedRepairStatus(repair.status))
 const photoUrl = computed(() =>
   repair.device_photo_id ? attachmentUrl(repair.id, repair.device_photo_id) : null
 )
@@ -100,7 +105,7 @@ const photoUrl = computed(() =>
             block
             @click.stop="openRepair"
           >
-            Weiter bearbeiten
+            {{ isClosed ? 'Reparatur ansehen' : 'Weiter bearbeiten' }}
           </v-btn>
         </v-card-actions>
       </div>

@@ -77,6 +77,7 @@ import {
   PrintBlankDocumentTemplateParams,
   PrintRepairLabelParams,
   PrintRepairLabelPayload,
+  ProfileUpdate,
   PruefgeraetResponse,
   PublishDocumentTemplateVersionParams,
   RecordRepairDisposalParams,
@@ -195,6 +196,23 @@ export class Api<
     this.request<AuthResponse, void>({
       path: `/api/auth/me`,
       method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags Auth
+   * @name UpdateMe
+   * @summary Update the currently authenticated user's local profile.
+   * @request PUT:/api/auth/me
+   */
+  updateMe = (body: ProfileUpdate, params: RequestParams = {}) =>
+    this.request<AuthResponse, void>({
+      path: `/api/auth/me`,
+      method: "PUT",
+      body: body,
+      type: ContentType.Json,
       format: "json",
       ...params,
     });

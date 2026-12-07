@@ -1,7 +1,7 @@
 import { api } from '@/api/client'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { UserResponse } from '@/api/types'
+import type { ProfileUpdate, UserResponse } from '@/api/types'
 import { errorMessage } from '@/utils/errors'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -63,6 +63,15 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       loading.value = false
     }
+  }
+
+  async function updateProfile(payload: ProfileUpdate): Promise<UserResponse> {
+    const response = await api.updateMe(payload)
+    if (!response.data) {
+      throw new Error('Server returned no user profile')
+    }
+    currentUser.value = response.data
+    return response.data
   }
 
   async function logout() {
@@ -151,6 +160,7 @@ export const useAuthStore = defineStore('auth', () => {
     setAutoLock,
     fetchMe,
     login,
+    updateProfile,
     logout,
     lockSession,
     recordActivity,

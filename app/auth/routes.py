@@ -7,7 +7,7 @@ import json
 import flask_login
 from flask import Blueprint, Response, current_app, request
 from pydantic import ValidationError
-from werkzeug.security import check_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.api.responses import error_response, json_response
 from app.auth.decorators import login_required_api, public_endpoint
@@ -29,6 +29,7 @@ from app.schemas import (
     PinSessionStatusResponse,
     PinStatusResponse,
     PinUnlockRequest,
+    ProfileUpdate,
 )
 from app.schemas import UserResponse as UserResponseSchema
 from app.services import runtime_settings
@@ -162,6 +163,81 @@ def api_me():
             "reply": "done",
             "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
         },
+    )
+
+
+@auth_bp.route("/auth/me", methods=["PUT"])
+@login_required_api
+def api_update_me():
+    """
+    Update the currently authenticated user's local profile.
+    ---
+    tags:
+      - Auth
+    operationId: updateMe
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/ProfileUpdate'
+    responses:
+      200:
+        description: Updated user profile
+        schema:
+          $ref: '#/definitions/AuthResponse'
+      400:
+        description: Invalid profile data or password confirmation
+      403:
+        description: Profile is managed by OIDC
+      409:
+        description: Username or email already in use
+    """
+    if oidc_enabled():
+        return error_response("Profildaten werden durch den Identitätsanbieter verwaltet", 403)
+
+    body, err = parse_request(ProfileUpdate)
+    if err:
+        return err
+    assert body is not None
+
+    user = flask_login.current_user
+    if body.username is not None:
+        conflict = DBUser.query.filter(
+            DBUser.username == body.username, DBUser.id != user.id
+        ).first()
+        if conflict:
+            return error_response("Benutzername wird bereits verwendet", 409)
+
+    if body.email is not None:
+        conflict = DBUser.query.filter(DBUser.email == body.email, DBUser.id != user.id).first()
+        if conflict:
+            return error_response("E-Mail-Adresse wird bereits verwendet", 409)
+
+    if body.password is not None:
+        if not body.current_password or not check_password_hash(
+            user.password_hash, body.current_password
+        ):
+            return error_response("Aktuelles Passwort ist nicht korrekt", 400)
+
+    if body.username is not None:
+        user.username = body.username
+    if body.email is not None:
+        user.email = body.email
+    if body.password is not None:
+        user.password_hash = generate_password_hash(body.password)
+
+    if body.vorname is not None:
+        user.vorname = body.vorname
+    if body.nachname is not None:
+        user.nachname = body.nachname
+
+    db.session.commit()
+    return json_response(
+        {
+            "reply": "done",
+            "data": UserResponseSchema.model_validate(user).model_dump(mode="json"),
+        }
     )
 
 

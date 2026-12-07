@@ -26,8 +26,9 @@ const saving = ref(false)
 const confirmOpen = ref(false)
 
 const changed = computed(() => state.value !== null && selected.value !== state.value.mode)
+const oidcOptionDisabled = computed(() => state.value !== null && !state.value.oidc_enabled)
 const ssoMissing = computed(
-  () => selected.value === 'oidc' && changed.value && !state.value?.oidc_enabled
+  () => selected.value === 'oidc' && changed.value && oidcOptionDisabled.value
 )
 
 function apply(value: PinModeResponse) {
@@ -72,7 +73,7 @@ onMounted(load)
 </script>
 
 <template>
-  <v-card class="mb-6" :loading="loading">
+  <v-card class="mb-4" :loading="loading">
     <v-card-title>PIN-Verwaltung</v-card-title>
     <v-card-text>
       <p class="mb-4">
@@ -84,14 +85,15 @@ onMounted(load)
         <p class="text-body-small text-medium-emphasis ml-10 mb-3">
           Jede Person erzeugt ihre PIN selbst unter „Mein Profil“; sie wird einmalig angezeigt.
         </p>
-        <v-radio value="oidc" :label="MODE_LABELS.oidc" />
+        <v-radio value="oidc" :label="MODE_LABELS.oidc" :disabled="oidcOptionDisabled" />
         <p class="text-body-small text-medium-emphasis ml-10">
           Die PIN kommt bei jeder SSO-Anmeldung vom Anbieter (z. B. Türcode) und wird dort
           verwaltet.
         </p>
       </v-radio-group>
-      <v-alert v-if="ssoMissing" type="warning" variant="tonal" class="mt-4">
-        SSO ist nicht eingerichtet. Ohne SSO können keine PINs vom Anbieter kommen.
+      <v-alert v-if="oidcOptionDisabled" type="warning" variant="tonal" class="mt-4">
+        SSO ist nicht eingerichtet oder aktiviert. Aktivieren Sie SSO, bevor Sie die PIN-Verwaltung
+        auf den Identitätsanbieter umstellen.
       </v-alert>
       <v-alert v-else-if="changed" type="error" variant="tonal" class="mt-4">
         Beim Umstellen werden alle {{ state?.pin_count }} gespeicherten PINs gelöscht.
