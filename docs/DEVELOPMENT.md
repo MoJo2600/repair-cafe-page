@@ -276,8 +276,10 @@ same pinned versions.
 The frontend has one set of rules: Prettier formats (`frontend/.prettierrc`), ESLint
 checks (`frontend/eslint.config.js`, with formatting rules left to Prettier). VS Code
 uses the same rules through `.vscode/settings.json` and `repaircafe.code-workspace`:
-Prettier formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save and ESLint applies its fixes,
-so saving gives the same result as `pnpm format` and `pnpm lint`. The Vue and ESLint
+Prettier is explicitly loaded from the frontend's pinned local dependency, so it
+formats `.vue`/`.ts`/`.js`/`.css`/`.json` on save with the same version as CI, while
+ESLint applies its fixes. Saving therefore gives the same result as `pnpm format`
+and `pnpm lint`. The Vue and ESLint
 extensions' own formatters are explicitly disabled to prevent competing wrapping and
 indentation rules. This needs the extensions in `.vscode/extensions.json` (Vue, ESLint,
 Prettier, EditorConfig). Generated files (`src/api/generated`, `openapi.json`) are

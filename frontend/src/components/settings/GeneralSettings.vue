@@ -192,8 +192,8 @@ onMounted(() => {
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field
-            v-model="orgForm.org_website"
-            label="Website der Organisation"
+              v-model="orgForm.org_website"
+              label="Website der Organisation"
               hide-details="auto"
               placeholder="https://example.org"
             />
@@ -317,7 +317,6 @@ onMounted(() => {
         />
       </v-card-text>
     </v-card>
-
 
     <v-card class="mb-4">
       <v-card-title>Sonstiges</v-card-title>

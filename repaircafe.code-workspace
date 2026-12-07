@@ -35,6 +35,7 @@
     "eslint.format.enable": false,
     "prettier.requireConfig": true,
     "prettier.useEditorConfig": true,
+    "prettier.prettierPath": "./node_modules/prettier",
     // Vue's built-in formatter has different wrapping rules. Prettier is the sole
     // frontend formatter; Volar remains responsible for language features only.
     "vue.format.script.enabled": false,
