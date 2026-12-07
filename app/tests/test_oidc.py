@@ -325,7 +325,10 @@ def test_password_login_unrestricted_without_sso(client):
 def test_sso_can_be_switched_off_at_runtime(client, sso):
     _oidc_settings(enabled=False)
 
-    assert client.get("/api/auth/config").get_json() == {"oidc_enabled": False}
+    assert client.get("/api/auth/config").get_json() == {
+        "oidc_enabled": False,
+        "org_name": "Repair Café",
+    }
     assert client.get("/api/auth/oidc/login").status_code == 404
 
 
