@@ -7,6 +7,8 @@
   "eslint.format.enable": false,
   "prettier.requireConfig": true,
   "prettier.useEditorConfig": true,
+  "black-formatter.importStrategy": "fromEnvironment",
+  "isort.importStrategy": "fromEnvironment",
   // Vue's built-in formatter has different wrapping rules. Prettier is the sole
   // frontend formatter; Volar remains responsible for language features only.
   "vue.format.script.enabled": false,

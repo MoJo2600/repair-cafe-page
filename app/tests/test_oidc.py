@@ -73,9 +73,7 @@ def _sso_login(client, sso, **overrides):
 
 
 def test_auth_config_reports_sso(client, sso):
-    runtime_settings.save(
-        runtime_settings.GENERAL, AppConfigUpdate(org_name="Repair Café Mitte")
-    )
+    runtime_settings.save(runtime_settings.GENERAL, AppConfigUpdate(org_name="Repair Café Mitte"))
     db.session.commit()
 
     assert client.get("/api/auth/config").get_json() == {

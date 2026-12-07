@@ -18,6 +18,8 @@
     "python.defaultInterpreterPath": "/usr/local/bin/python",
     "python.analysis.typeCheckingMode": "basic",
     "python.analysis.autoImportCompletions": true,
+    "black-formatter.importStrategy": "fromEnvironment",
+    "isort.importStrategy": "fromEnvironment",
     // black and isort read pyproject.toml, like the CI check
     "[python]": {
       "editor.defaultFormatter": "ms-python.black-formatter",

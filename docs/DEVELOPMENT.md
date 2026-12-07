@@ -268,8 +268,10 @@ python scripts/dump_openapi_spec.py && (cd frontend && pnpm generate-api)
 
 The backend is formatted with black and isort (settings in `pyproject.toml`, versions
 pinned in `app/requirements-dev.txt` together with pytest; install with
-`pip install -r app/requirements-dev.txt`). VS Code runs both on save through the
-black and isort extensions, CI checks them.
+`pip install -r app/requirements-dev.txt`). VS Code is configured to use those
+environment-installed versions (`fromEnvironment`) through the black and isort
+extensions instead of the extensions' bundled formatter versions. CI checks the
+same pinned versions.
 
 The frontend has one set of rules: Prettier formats (`frontend/.prettierrc`), ESLint
 checks (`frontend/eslint.config.js`, with formatting rules left to Prettier). VS Code
