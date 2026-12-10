@@ -7,6 +7,7 @@ import DashboardSummary from '@/components/dashboard/DashboardSummary.vue'
 import PinUnlockDialog from '@/components/PinUnlockDialog.vue'
 import { redirectTarget } from '@/utils/redirect'
 import { useCelebration } from '@/composables/useCelebration'
+import SectionTitle from '@/components/ui/SectionTitle.vue'
 
 /** Shown while the shared PC is locked: public repair figures plus the way back in. */
 const router = useRouter()
@@ -67,8 +68,10 @@ function toggleSound(enabled: boolean | null) {
               <v-icon v-else icon="mdi-tools" />
             </v-avatar>
           </template>
-          <v-card-title class="text-headline-small">Reparaturen im Überblick</v-card-title>
-          <v-card-subtitle>{{ organizationName }}</v-card-subtitle>
+          <div class="min-width-0">
+            <SectionTitle title="Reparaturen im Überblick" />
+            <div class="text-body-medium text-medium-emphasis">{{ organizationName }}</div>
+          </div>
           <template #append>
             <div class="d-flex flex-wrap align-center ga-2">
               <v-btn
