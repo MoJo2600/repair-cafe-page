@@ -10,7 +10,7 @@ const {
 </script>
 
 <template>
-  <h2 class="text-title-large d-flex align-center ga-2 mb-3">
+  <h2 class="text-title-medium text-truncate d-flex align-center ga-2">
     <v-icon v-if="icon" :icon="icon" />
     {{ title }}
     <CountBadge v-if="count !== undefined" :count="count" class="ml-0" />

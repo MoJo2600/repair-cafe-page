@@ -1,25 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { useTheme } from 'vuetify'
-import {
-  CategoryScale,
-  Chart as ChartJS,
-  Legend,
-  LinearScale,
-  LineElement,
-  PointElement,
-  Tooltip,
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
 import { api } from '@/api/client'
 import { useCelebration } from '@/composables/useCelebration'
-import type { PinDashboardSummaryResponse, RepairsTimelinePoint } from '@/api/types'
-import { getRepairStatusColor, getRepairStatusIcon } from '@/domain/repairStatus'
+import type { PinDashboardSummaryResponse } from '@/api/types'
+import { getRepairStatusIcon } from '@/domain/repairStatus'
 import CountBadge from '@/components/ui/CountBadge.vue'
 import SectionTitle from '@/components/ui/SectionTitle.vue'
 import TagChip from '@/components/ui/TagChip.vue'
-
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend)
+import RepairStatusTimelineCard from '@/components/dashboard/RepairStatusTimelineCard.vue'
+import RepairTimelineCard from '@/components/dashboard/RepairTimelineCard.vue'
 
 /**
  * Non-identifying repair figures; shown on the dashboard and on the lock screen
@@ -27,8 +16,6 @@ ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip,
  * celebrates every newly repaired device with confetti and the celebration sound.
  */
 const REFRESH_MS = 5_000
-
-const theme = useTheme()
 
 const summary = ref<PinDashboardSummaryResponse | null>(null)
 const loading = shallowRef(false)
@@ -85,68 +72,33 @@ watch(
 )
 
 /** Status tiles use their status color as accent; everything else stays neutral. */
-const tiles = computed(() => {
-  const s = summary.value
-  const statusTile = (status: string, title: string, value: number | undefined) => ({
-    title,
-    value,
-    icon: getRepairStatusIcon(status),
-    color: getRepairStatusColor(status),
-  })
-  return [
-    {
-      title: 'Gesamt',
-      value: s?.total_repairs,
-      icon: 'mdi-clipboard-list-outline',
-      color: 'primary',
-    },
-    {
-      title: 'Erfolgsquote',
-      value: s?.success_rate == null ? undefined : `${s.success_rate} %`,
-      icon: 'mdi-percent-outline',
-      color: 'primary',
-    },
-    statusTile('Offen', 'Offen', s?.open_repairs),
-    statusTile('In Bearbeitung', 'In Bearbeitung', s?.in_progress_repairs),
-    statusTile('Repariert', 'Repariert', s?.repaired_repairs),
-    statusTile('Nicht Repariert', 'Nicht repariert', s?.not_repaired_repairs),
-  ]
-})
-
-const chartData = computed(() => {
-  const colors = theme.current.value.colors
-  const cumulative = (key: keyof RepairsTimelinePoint) => {
-    let total = 0
-    return timeline.value.map((point) => (total += (point[key] as number) ?? 0))
-  }
-  const line = (label: string, key: keyof RepairsTimelinePoint, status: string) => {
-    // Same status colors as everywhere else in the app (theme tokens)
-    const color = String(colors[getRepairStatusColor(status)])
-    return {
-      label,
-      data: cumulative(key),
-      borderColor: color,
-      backgroundColor: color,
-      tension: 0.3,
-    }
-  }
-  return {
-    labels: timeline.value.map((point) => point.label),
-    datasets: [
-      line('Offen', 'offen', 'Offen'),
-      line('In Bearbeitung', 'in_bearbeitung', 'In Bearbeitung'),
-      line('Repariert', 'abgeschlossen', 'Repariert'),
-      line('Nicht repariert', 'nicht_repariert', 'Nicht Repariert'),
-    ],
-  }
-})
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: { legend: { position: 'bottom' as const } },
-  scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } },
-}
+// const tiles = computed(() => {
+//   const s = summary.value
+//   const statusTile = (status: string, title: string, value: number | undefined) => ({
+//     title,
+//     value,
+//     icon: getRepairStatusIcon(status),
+//     color: getRepairStatusColor(status),
+//   })
+//   return [
+//     {
+//       title: 'Gesamt',
+//       value: s?.total_repairs,
+//       icon: 'mdi-clipboard-list-outline',
+//       color: 'primary',
+//     },
+//     {
+//       title: 'Erfolgsquote',
+//       value: s?.success_rate == null ? undefined : `${s.success_rate} %`,
+//       icon: 'mdi-percent-outline',
+//       color: 'primary',
+//     },
+//     statusTile('Offen', 'Offen', s?.open_repairs),
+//     statusTile('In Bearbeitung', 'In Bearbeitung', s?.in_progress_repairs),
+//     statusTile('Repariert', 'Repariert', s?.repaired_repairs),
+//     statusTile('Nicht Repariert', 'Nicht repariert', s?.not_repaired_repairs),
+//   ]
+// })
 </script>
 
 <template>
@@ -235,7 +187,7 @@ const chartOptions = {
         </v-card>
       </v-col>
     </v-row>
-
+    <!--
     <v-row>
       <v-col v-for="tile in tiles" :key="tile.title" cols="6" sm="4" lg="2">
         <v-card border class="h-100">
@@ -249,36 +201,36 @@ const chartOptions = {
           </v-card-text>
         </v-card>
       </v-col>
+    </v-row> -->
+
+    <v-row>
+      <v-col cols="12" md="6">
+        <RepairTimelineCard :timeline="timeline" :loading="initialLoading" />
+      </v-col>
+
+      <v-col cols="12" md="6">
+        <RepairStatusTimelineCard
+          :timeline="timeline"
+          :loading="initialLoading"
+          :success-rate="summary?.success_rate"
+          :open-repairs="summary?.open_repairs"
+          :in-progress-repairs="summary?.in_progress_repairs"
+          :repaired-repairs="summary?.repaired_repairs"
+          :not-repaired-repairs="summary?.not_repaired_repairs"
+        />
+      </v-col>
     </v-row>
 
     <v-row>
-      <v-col cols="12" md="8">
-        <v-card border class="h-100">
-          <v-card-text>
-            <SectionTitle title="Reparaturen über Zeit" icon="mdi-chart-line" />
-            <v-skeleton-loader v-if="initialLoading" type="image" />
-            <v-empty-state
-              v-else-if="timeline.length === 0"
-              icon="mdi-chart-line"
-              title="Noch keine Daten"
-              size="48"
-            />
-            <div v-else class="chart">
-              <Line :data="chartData" :options="chartOptions" />
-            </div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-
-      <v-col cols="12" md="4">
-        <v-card border class="h-100">
+      <v-col cols="12">
+        <v-card border>
           <v-card-text>
             <SectionTitle title="Häufigste Kategorien" icon="mdi-podium" />
             <v-skeleton-loader v-if="initialLoading" type="list-item@3" />
             <p v-else-if="topCategories.length === 0" class="text-medium-emphasis">
               Noch keine Daten
             </p>
-            <v-list v-else class="pa-0" bg-color="transparent">
+            <v-list v-else class="top-categories pa-0" bg-color="transparent">
               <v-list-item v-for="(entry, index) in topCategories" :key="entry.name" class="px-0">
                 <template #prepend>
                   <span class="rank text-title-medium text-medium-emphasis">{{ index + 1 }}.</span>
@@ -315,11 +267,13 @@ const chartOptions = {
   gap: 8px;
 }
 
-.chart {
-  height: 300px;
-}
-
 .rank {
   min-width: 2rem;
+}
+
+.top-categories {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  column-gap: 32px;
 }
 </style>
