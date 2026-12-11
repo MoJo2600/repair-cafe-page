@@ -187,7 +187,7 @@ watch(
         </v-card>
       </v-col>
     </v-row>
-<!--
+    <!--
     <v-row>
       <v-col v-for="tile in tiles" :key="tile.title" cols="6" sm="4" lg="2">
         <v-card border class="h-100">
