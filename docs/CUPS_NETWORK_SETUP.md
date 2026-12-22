@@ -279,7 +279,7 @@ Use this setup when the Seiko SLP 650 is physically connected via USB to a separ
 ### Automated Setup Script (Recommended)
 
 A complete, idempotent provisioning script is provided at [`scripts/setup-printserver.sh`](../scripts/setup-printserver.sh). It automates:
-- Building and installing the correct driver fork
+- Installing the printer driver for the selected profile (`--printer`)
 - Configuring CUPS with ephemeral spools and bounded logging
 - Installing **Comitup** for Wi-Fi fallback hotspot and captive portal configuration
 - Atomic Wi-Fi profile persistence across power cuts
@@ -296,6 +296,27 @@ ssh printserver "sudo bash -s -- --reboot" < scripts/setup-printserver.sh
 # Or provision without activating read-only mode yet (for testing):
 ssh printserver "sudo bash -s -- --no-readonly" < scripts/setup-printserver.sh
 ```
+
+#### Printer profiles
+
+The script is not limited to the SLP 650. Select the attached printer with `--printer`
+and optionally rename the CUPS queue with `--queue <name>`:
+
+| Profile | Printer | Driver | Default queue |
+|---|---|---|---|
+| `slp650` (default) | Seiko Instruments SLP 650 | fawkesley driver fork (built from source) | `SII_SLP650` |
+| `chc-s2145` | SHINKO / Sinfonia CHC-S2145 (dye-sub photo printer) | `printer-driver-gutenprint` (apt, `gutenprint53+usb` backend) | `SHINKO_CHC_S2145` |
+
+```bash
+# Example: CHC-S2145 photo printer
+ssh printserver "sudo bash -s -- --printer chc-s2145 --reboot" < scripts/setup-printserver.sh
+
+# Test print (4x6")
+lp -h printserver.local -d SHINKO_CHC_S2145 -o PageSize=w288h432 photo.jpg
+```
+
+To add another printer, add a `profile_<name>` function to the script (packages, USB URI
+regex, model, lpadmin options) and register it in the profile `case` statement.
 
 ---
 

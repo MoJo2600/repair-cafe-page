@@ -3,16 +3,23 @@
 # RepairCafePage — Raspberry Pi Print Server Setup & Hardening Script
 # ==============================================================================
 # Configures a fresh or existing Raspberry Pi OS (Bookworm / Trixie, including
-# Raspberry Pi Zero W armv6l) as a dedicated, hardened, read-only CUPS print
-# server for the Seiko Instruments Smart Label Printer 650 (SII SLP 650) with
-# a Comitup Wi-Fi fallback hotspot & captive portal.
+# Raspberry Pi Zero W / Zero 2 W) as a dedicated, hardened, read-only CUPS print
+# server with a Comitup Wi-Fi fallback hotspot & captive portal. The root
+# filesystem runs as a tmpfs overlay, so the Pi can be powered off hard at any
+# time (e.g. via a switched power outlet).
+#
+# Supported printer profiles (--printer):
+#   slp650     Seiko Instruments Smart Label Printer 650 (default)
+#   chc-s2145  SHINKO / Sinfonia CHC-S2145 dye-sublimation photo printer (Gutenprint)
 #
 # Usage:
 #   Remotely over SSH:
 #     ssh printserver "sudo bash -s -- --reboot" < scripts/setup-printserver.sh
+#     ssh printserver "sudo bash -s -- --printer chc-s2145 --reboot" < scripts/setup-printserver.sh
 #
 #   Locally on the Raspberry Pi:
-#     sudo bash scripts/setup-printserver.sh [--no-readonly] [--reboot] [--ap-password <pw>]
+#     sudo bash scripts/setup-printserver.sh [--printer <profile>] [--queue <name>] \
+#       [--no-readonly] [--reboot] [--ap-password <pw>]
 # ==============================================================================
 
 set -euo pipefail
@@ -20,11 +27,24 @@ set -euo pipefail
 ENABLE_READONLY=true
 AUTO_REBOOT=false
 AP_PASSWORD=""
-PRINTER_QUEUE="SII_SLP650"
-DRIVER_REPO="https://github.com/fawkesley/smart-label-printer-slp-linux-driver.git"
+PRINTER_PROFILE="slp650"
+QUEUE_OVERRIDE=""
+SUPPORTED_PROFILES="slp650 chc-s2145"
+
+usage() {
+  echo "Usage: $0 [--printer <${SUPPORTED_PROFILES// /|}>] [--queue <name>] [--no-readonly] [--reboot] [--ap-password <password>]" >&2
+}
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --printer)
+      PRINTER_PROFILE="${2:-}"
+      shift 2
+      ;;
+    --queue)
+      QUEUE_OVERRIDE="${2:-}"
+      shift 2
+      ;;
     --no-readonly)
       ENABLE_READONLY=false
       shift
@@ -39,7 +59,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     *)
       echo "Unknown option: $1" >&2
-      echo "Usage: $0 [--no-readonly] [--reboot] [--ap-password <password>]" >&2
+      usage
       exit 1
       ;;
   esac
@@ -48,6 +68,100 @@ done
 log() {
   echo -e "\n[setup-printserver] === $* ==="
 }
+
+# ------------------------------------------------------------------------------
+# Printer profiles
+# ------------------------------------------------------------------------------
+# Each profile sets:
+#   PRINTER_QUEUE         default CUPS queue name (overridable via --queue)
+#   PRINTER_LABEL         human-readable name for log output
+#   PROFILE_PACKAGES      extra apt packages (array)
+#   PROFILE_URI_REGEX     grep -E pattern matching the printer in `lpinfo -v`
+#   PROFILE_URI_FALLBACK  URI used when the printer is not plugged in
+#   PROFILE_LPADMIN_OPTS  extra lpadmin options (array)
+# and defines:
+#   profile_install_driver  installs/validates the CUPS driver
+#   profile_model           prints the lpadmin -m model name
+
+profile_slp650() {
+  PRINTER_QUEUE="SII_SLP650"
+  PRINTER_LABEL="Seiko SLP 650"
+  PROFILE_PACKAGES=(build-essential git libcups2-dev libcupsimage2-dev)
+  PROFILE_URI_REGEX='usb://SII/SLP650[^[:space:]]*'
+  PROFILE_URI_FALLBACK="usb://SII/SLP650"
+  PROFILE_LPADMIN_OPTS=(
+    -o PageSize=MultiPurpose
+    -o Resolution=300dpi
+    -o Density=HighQuality
+    -o FinePrint=True
+  )
+
+  profile_install_driver() {
+    # fawkesley fork with 90-degree rotation support
+    local repo="https://github.com/fawkesley/smart-label-printer-slp-linux-driver.git"
+    local build_dir
+    build_dir="$(mktemp -d /tmp/slp-driver.XXXXXX)"
+    git clone --depth 1 "${repo}" "${build_dir}"
+    pushd "${build_dir}/src" >/dev/null
+    make build
+    make install
+    popd >/dev/null
+    rm -rf "${build_dir}"
+
+    # Critical fix: Makefile uses `mv`, which preserves build ownership/permissions.
+    # CUPS requires filters to be owned by root:root with 0755 permissions.
+    chown root:root /usr/lib/cups/filter/seikoslp.rastertolabel
+    chmod 755 /usr/lib/cups/filter/seikoslp.rastertolabel
+  }
+
+  profile_model() {
+    echo "seiko/siislp650.ppd.gz"
+  }
+}
+
+profile_chc_s2145() {
+  PRINTER_QUEUE="SHINKO_CHC_S2145"
+  PRINTER_LABEL="SHINKO/Sinfonia CHC-S2145"
+  # Gutenprint ships the dye-sub USB backend (gutenprint5x+usb, from selphy_print)
+  PROFILE_PACKAGES=(printer-driver-gutenprint)
+  PROFILE_URI_REGEX='gutenprint5[0-9]*\+usb://shinko-chcs2145[^[:space:]]*'
+  PROFILE_URI_FALLBACK="gutenprint53+usb://shinko-chcs2145"
+  # 4x6" (PageSize=w288h432)
+  PROFILE_LPADMIN_OPTS=(-o PageSize=w288h432)
+
+  profile_install_driver() {
+    echo "Driver is provided by printer-driver-gutenprint (apt); nothing to build."
+    systemctl start cups
+    if [[ -z "$(profile_model)" ]]; then
+      echo "ERROR: Gutenprint model for the CHC-S2145 not found in 'lpinfo -m'." >&2
+      exit 1
+    fi
+  }
+
+  profile_model() {
+    lpinfo -m 2>/dev/null | awk 'tolower($0) ~ /chcs2145/ {print $1; exit}'
+  }
+}
+
+case "${PRINTER_PROFILE}" in
+  slp650) profile_slp650 ;;
+  chc-s2145) profile_chc_s2145 ;;
+  *)
+    echo "Unknown printer profile: '${PRINTER_PROFILE}' (supported: ${SUPPORTED_PROFILES})" >&2
+    usage
+    exit 1
+    ;;
+esac
+
+if [[ -n "${QUEUE_OVERRIDE}" ]]; then
+  PRINTER_QUEUE="${QUEUE_OVERRIDE}"
+fi
+
+# Primary non-root user (the one who invoked sudo), used for lpadmin group membership
+PRIMARY_USER="${SUDO_USER:-}"
+if [[ "${PRIMARY_USER}" == "root" ]]; then
+  PRIMARY_USER=""
+fi
 
 if [[ "${EUID}" -ne 0 ]]; then
   echo "Error: Please run this script as root (e.g. via sudo)." >&2
@@ -90,7 +204,7 @@ fi
 # ------------------------------------------------------------------------------
 # 3. Pre-configure Comitup & Install Required System Packages
 # ------------------------------------------------------------------------------
-log "3/9 Installing CUPS, build tools, Comitup captive portal, and overlayroot"
+log "3/9 Installing CUPS, ${PRINTER_LABEL} driver dependencies, Comitup captive portal, and overlayroot"
 
 # Pre-seed /etc/comitup.conf before apt installs comitup so its first start uses our settings
 cat <<EOF > /etc/comitup.conf
@@ -149,36 +263,22 @@ apt-get install -y -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--fo
   cups \
   cups-client \
   cups-bsd \
-  build-essential \
-  git \
   ca-certificates \
-  libcups2-dev \
-  libcupsimage2-dev \
   comitup \
   overlayroot \
   rsync \
   avahi-daemon \
-  iw
+  iw \
+  "${PROFILE_PACKAGES[@]}"
 
 # ------------------------------------------------------------------------------
-# 4. Build & Install Seiko SLP 650 Driver (fawkesley fork with 90-deg rotation)
+# 4. Install / Validate Printer Driver (profile-specific)
 # ------------------------------------------------------------------------------
-log "4/9 Building & installing Seiko SLP 650 CUPS driver (fawkesley fork)"
-BUILD_DIR="$(mktemp -d /tmp/slp-driver.XXXXXX)"
-git clone --depth 1 "${DRIVER_REPO}" "${BUILD_DIR}"
-pushd "${BUILD_DIR}/src" >/dev/null
-make build
-make install
-popd >/dev/null
-rm -rf "${BUILD_DIR}"
-
-# Critical fix: Makefile uses `mv`, which preserves build ownership/permissions.
-# CUPS requires filters to be owned by root:root with 0755 permissions.
-chown root:root /usr/lib/cups/filter/seikoslp.rastertolabel
-chmod 755 /usr/lib/cups/filter/seikoslp.rastertolabel
+log "4/9 Installing CUPS driver for ${PRINTER_LABEL}"
+profile_install_driver
 
 # ------------------------------------------------------------------------------
-# 5. Configure CUPS Daemon & SII_SLP650 Shared Queue
+# 5. Configure CUPS Daemon & Shared Printer Queue
 # ------------------------------------------------------------------------------
 log "5/9 Configuring CUPS daemon (ephemeral spool, bounded logs, LAN sharing)"
 systemctl enable --now cups
@@ -282,14 +382,15 @@ EOF
 
 systemctl restart cups
 
-# Discover USB URI of connected SII SLP650 (or keep existing URI if unplugged)
-USB_URI="$(lpinfo -v 2>/dev/null | grep -o 'usb://SII/SLP650[^[:space:]]*' | head -n1 || true)"
+# Discover USB URI of the connected printer (or keep existing URI if unplugged)
+USB_URI="$(lpinfo -v 2>/dev/null | grep -oE "${PROFILE_URI_REGEX}" | head -n1 || true)"
 if [[ -z "${USB_URI}" ]]; then
   EXISTING_URI="$(lpstat -v "${PRINTER_QUEUE}" 2>/dev/null | awk '{print $NF}' || true)"
-  if [[ "${EXISTING_URI}" == usb://* ]]; then
+  if [[ -n "${EXISTING_URI}" ]] && grep -qE "^${PROFILE_URI_REGEX}$" <<<"${EXISTING_URI}"; then
     USB_URI="${EXISTING_URI}"
   else
-    USB_URI="usb://SII/SLP650"
+    echo "Notice: ${PRINTER_LABEL} not detected via USB; using fallback URI ${PROFILE_URI_FALLBACK}."
+    USB_URI="${PROFILE_URI_FALLBACK}"
   fi
 fi
 
@@ -297,12 +398,9 @@ log "Configuring CUPS queue ${PRINTER_QUEUE} (${USB_URI})"
 lpadmin \
   -p "${PRINTER_QUEUE}" \
   -v "${USB_URI}" \
-  -m seiko/siislp650.ppd.gz \
+  -m "$(profile_model)" \
   -o printer-is-shared=true \
-  -o PageSize=MultiPurpose \
-  -o Resolution=300dpi \
-  -o Density=HighQuality \
-  -o FinePrint=True \
+  "${PROFILE_LPADMIN_OPTS[@]}" \
   -E
 
 lpoptions -d "${PRINTER_QUEUE}"
@@ -310,8 +408,8 @@ cupsenable "${PRINTER_QUEUE}" || true
 cupsaccept "${PRINTER_QUEUE}" || true
 
 # Add primary non-root user (if any) to lpadmin
-if id -u mojo >/dev/null 2>&1; then
-  usermod -aG lpadmin mojo
+if [[ -n "${PRIMARY_USER}" ]] && id -u "${PRIMARY_USER}" >/dev/null 2>&1; then
+  usermod -aG lpadmin "${PRIMARY_USER}"
 fi
 
 # Systemd oneshot service to guarantee queue is enabled on every boot
@@ -364,7 +462,7 @@ systemctl enable --now persist-nmconnections.path
 systemctl enable comitup.service
 
 # ------------------------------------------------------------------------------
-# 7. Memory, ZRAM Swap & Background Timer Optimization (Pi Zero W 426 MiB RAM)
+# 7. Memory, ZRAM Swap & Background Timer Optimization (Pi Zero W / Zero 2 W, ~512 MiB RAM)
 # ------------------------------------------------------------------------------
 log "7/9 Optimizing swap (pure zram), journald (16M volatile), and disabling disk-write timers"
 
@@ -407,7 +505,10 @@ for unit in \
 done
 
 # Clean up old temporary build directories and APT caches
-rm -rf /home/mojo/smart-label-printer-slp-linux-driver /root/smart-label-printer-slp-linux-driver
+rm -rf /root/smart-label-printer-slp-linux-driver /tmp/slp-driver.*
+if [[ -n "${PRIMARY_USER}" ]]; then
+  rm -rf "/home/${PRIMARY_USER}/smart-label-printer-slp-linux-driver"
+fi
 apt-get autoremove -y --purge
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/log/cups/* /var/spool/cups/c* /var/spool/cups/d* 2>/dev/null || true

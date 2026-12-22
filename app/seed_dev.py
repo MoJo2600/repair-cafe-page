@@ -52,6 +52,7 @@ def seed(reset=False):
     from app.api.attachments import cleanup_repair_attachments
     from app.extensions import db
     from app.models import (
+        AppConfig,
         Customer,
         PinState,
         Repair,
@@ -129,6 +130,14 @@ def seed(reset=False):
             pin_state.mode = "local"
         print(f"  Users: {admin.username}, {hans.username}, {erika.username}")
 
+        # Only initialize the handover choice for an empty development seed.
+        if not Customer.query.first() and not Repair.query.first():
+            handover_setting = db.session.get(AppConfig, "general.repair_handover_enabled")
+            if handover_setting is None:
+                db.session.add(AppConfig(key="general.repair_handover_enabled", value="true"))
+            else:
+                handover_setting.value = "true"
+
         # ------------------------------------------------------------------
         # Customers
         # ------------------------------------------------------------------
@@ -169,13 +178,18 @@ def seed(reset=False):
             telefon="0151-22334455",
             created_at=_dt(6),
         )
-        db.session.add_all([kurt, maria, peter, sabine, georg, lisa])
+        additional_customers = [
+            Customer(vorname="Nina", nachname="Schuster", email="nina@example.com"),
+            Customer(vorname="Markus", nachname="Lang", telefon="0151-33445566"),
+            Customer(vorname="Petra", nachname="Keller", telefon="0176-66778899"),
+            Customer(vorname="Thomas", nachname="Vogel", email="thomas@example.com"),
+            Customer(vorname="Anna", nachname="Hartmann", telefon="0160-77889900"),
+            Customer(vorname="Uwe", nachname="Berg", telefon="0152-88990011"),
+        ]
+        customers = [kurt, maria, peter, sabine, georg, lisa, *additional_customers]
+        db.session.add_all(customers)
         db.session.flush()
-        print(
-            f"  Customers: {kurt.vorname} {kurt.nachname}, {maria.vorname} {maria.nachname}, "
-            f"{peter.vorname} {peter.nachname}, {sabine.vorname} {sabine.nachname}, "
-            f"{georg.vorname} {georg.nachname}, {lisa.vorname} {lisa.nachname}"
-        )
+        print(f"  Customers: {len(customers)} total")
 
         # ------------------------------------------------------------------
         # Repairs
@@ -196,6 +210,9 @@ def seed(reset=False):
             reparatur_dauer=45,
             reparatur_besch="Antriebsriemen gebrochen, ersetzt.",
             qr_token=_qr(),
+            closed_at=_dt(10),
+            handed_over_at=_dt(9),
+            handed_over_by_id=hans.id,
         )
         r2 = Repair(
             customer_id=maria.id,
@@ -226,7 +243,11 @@ def seed(reset=False):
             status_detail="Nicht moeglich",
             user_id=erika.id,
             reparatur_dauer=30,
+            reparatur_besch="Ersatzteile für den Greifer sind nicht mehr verfügbar.",
             qr_token=_qr(),
+            closed_at=_dt(20),
+            disposed_at=_dt(19),
+            disposed_by_id=erika.id,
         )
         r5 = Repair(
             customer_id=georg.id,
@@ -248,10 +269,123 @@ def seed(reset=False):
             reparatur_dauer=20,
             din_pruef=True,
             qr_token=_qr(),
+            closed_at=_dt(4),
         )
-        db.session.add_all([r1, r2, r3, r4, r5, r6])
+        historical_specs = [
+            (330, "Elektro", "Bügeleisen", "Heizt nur noch auf einer Seite", "Repariert", "handed"),
+            (315, "Möbel", "Holzstuhl", "Sitzfläche wackelt", "Nicht Repariert", "disposed"),
+            (300, "Fahrrad", "Damenrad", "Hinterrad schleift", "Repariert", "handed"),
+            (285, "Audio", "Radiogerät", "Kein Empfang mehr", "Nicht Repariert", "handed"),
+            (270, "Elektro", "Ventilator", "Läuft nur stotternd", "Repariert", "disposed"),
+            (255, "Textil", "Jeans", "Naht an der Seite gerissen", "Repariert", "handed"),
+            (240, "PC", "Mini-PC", "Kein Bild auf dem Monitor", "Repariert", "ready"),
+            (
+                225,
+                "Spielzeug",
+                "Holzeisenbahn",
+                "Motor dreht nicht mehr",
+                "Nicht Repariert",
+                "handed",
+            ),
+            (210, "Elektro", "Toaster", "Brot wird einseitig gebräunt", "Repariert", "handed"),
+            (
+                195,
+                "Telekom",
+                "Schnurlostelefon",
+                "Akku hält keine Ladung",
+                "Nicht Repariert",
+                "disposed",
+            ),
+            (180, "Fahrrad", "Kinderfahrrad", "Kette springt ab", "Repariert", "handed"),
+            (
+                165,
+                "Audio",
+                "Kassettenrekorder",
+                "Band wird nicht ausgeworfen",
+                "Repariert",
+                "ready",
+            ),
+            (150, "Möbel", "Kleiner Tisch", "Tischbein ist locker", "Nicht Repariert", "handed"),
+            (135, "Video", "DVD-Player", "Erkennt keine Disc", "In Bearbeitung", "active"),
+            (120, "Elektro", "Mixer", "Motor startet nur kurz", "Repariert", "disposed"),
+            (105, "Textil", "Winterjacke", "Reißverschluss klemmt", "Repariert", "handed"),
+            (90, "PC", "Drucker", "Papier wird nicht eingezogen", "Nicht Repariert", "disposed"),
+            (75, "Audio", "Verstärker", "Brummt nach dem Einschalten", "Offen", "active"),
+            (60, "Fahrrad", "Hollandrad", "Bremse zieht ungleichmäßig", "In Bearbeitung", "active"),
+            (48, "Elektro", "Kaffeemaschine", "Pumpe fördert kein Wasser", "Repariert", "handed"),
+            (42, "Spielzeug", "Fernsteuerauto", "Fährt nur rückwärts", "Nicht Repariert", "handed"),
+            (35, "Möbel", "Kommode", "Schubladenführung sitzt schief", "Repariert", "ready"),
+            (28, "Telekom", "DECT-Basis", "Telefon registriert sich nicht", "Offen", "active"),
+            (24, "Video", "Beamer", "Geht nach kurzer Zeit aus", "In Bearbeitung", "active"),
+        ]
+        helpers = [hans, erika]
+        historical_repairs = []
+        historical_outcomes = []
+        weekly_counts = [2, 3, 2, 4, 1, 3, 2, 3]
+        closed_statuses = {"Repariert", "Nicht Repariert"}
+        event_days = [
+            event_day
+            for days_ago, *_template in historical_specs
+            for event_day in (days_ago, max(1, days_ago - 7))
+        ]
+        for event_index, days_ago in enumerate(event_days):
+            eligible_specs = (
+                [spec for spec in historical_specs if spec[4] in closed_statuses]
+                if days_ago > 45
+                else historical_specs
+            )
+            for item_index in range(weekly_counts[event_index % len(weekly_counts)]):
+                _, category, device, defect, status, outcome = eligible_specs[
+                    (event_index * 2 + item_index) % len(eligible_specs)
+                ]
+                seed_index = len(historical_repairs)
+                if status == "Nicht Repariert" and seed_index % 4 == 0:
+                    status = "Repariert"
+                helper = helpers[seed_index % len(helpers)] if status != "Offen" else None
+                closed = status in closed_statuses
+                if outcome == "disposed" and seed_index % 4 != 0:
+                    outcome = "handed"
+                if closed and days_ago > 60 and outcome == "ready":
+                    outcome = "handed"
+                handed_over_at = _dt(days_ago - 3) if outcome == "handed" else None
+                disposed_at = _dt(days_ago - 3) if outcome == "disposed" else None
+                repair = Repair(
+                    customer_id=customers[seed_index % len(customers)].id,
+                    datum=date.today() - timedelta(days=days_ago),
+                    repair_type_id=_rt(category),
+                    geraet_art=device,
+                    defekt_besch=defect,
+                    status=status,
+                    status_detail="Nicht moeglich" if status == "Nicht Repariert" else None,
+                    user_id=helper.id if helper else None,
+                    reparatur_dauer=25 + (seed_index % 4) * 10 if status != "Offen" else 0,
+                    reparatur_besch=(
+                        "Diagnose abgeschlossen; Reparatur und Funktionstest dokumentiert."
+                        if status == "Repariert"
+                        else (
+                            "Die Reparatur ist mit den verfügbaren Ersatzteilen nicht möglich."
+                            if status == "Nicht Repariert"
+                            else None
+                        )
+                    ),
+                    qr_token=_qr(),
+                    closed_at=_dt(days_ago - 2) if closed else None,
+                    handed_over_at=handed_over_at,
+                    handed_over_by_id=helper.id if handed_over_at else None,
+                    disposed_at=disposed_at,
+                    disposed_by_id=helper.id if disposed_at else None,
+                )
+                historical_repairs.append(repair)
+                if outcome in {"handed", "disposed"}:
+                    historical_outcomes.append(
+                        (repair, helper, outcome, handed_over_at or disposed_at)
+                    )
+
+        db.session.add_all([r1, r2, r3, r4, r5, r6, *historical_repairs])
         db.session.flush()
-        print(f"  Repairs: {r1.id}, {r2.id}, {r3.id}, {r4.id}, {r5.id}, {r6.id}")
+        repair_ids = [r1.id, r2.id, r3.id, r4.id, r5.id, r6.id]
+        repair_ids.extend(repair.id for repair in historical_repairs)
+        print(f"  Repairs: {', '.join(str(repair_id) for repair_id in repair_ids)}")
 
         # ------------------------------------------------------------------
         # Repair logs
@@ -293,6 +427,37 @@ def seed(reset=False):
                     created_at=_dt(5, 9),
                     reparatur_besch="Bimetallschalter getauscht, Funktion geprüft.",
                 ),
+                RepairLog(
+                    repair_id=r1.id,
+                    user_id=hans.id,
+                    reparatur_dauer=0,
+                    created_at=_dt(9, 14),
+                    reparatur_besch="Gerät an den Kunden ausgehändigt",
+                    log_type="handover_change",
+                ),
+                RepairLog(
+                    repair_id=r4.id,
+                    user_id=erika.id,
+                    reparatur_dauer=0,
+                    created_at=_dt(19, 14),
+                    reparatur_besch="Gerät als entsorgt protokolliert",
+                    log_type="disposal_change",
+                ),
+                *[
+                    RepairLog(
+                        repair_id=repair.id,
+                        user_id=helper.id,
+                        reparatur_dauer=0,
+                        created_at=recorded_at,
+                        reparatur_besch=(
+                            "Gerät an den Kunden ausgehändigt"
+                            if outcome == "handed"
+                            else "Gerät als entsorgt protokolliert"
+                        ),
+                        log_type=("handover_change" if outcome == "handed" else "disposal_change"),
+                    )
+                    for repair, helper, outcome, recorded_at in historical_outcomes
+                ],
             ]
         )
         print("  RepairLogs added.")

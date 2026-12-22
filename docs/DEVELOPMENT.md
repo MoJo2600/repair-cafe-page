@@ -71,8 +71,10 @@ Log in with the seed users:
 | `hans.mueller` | `test123` | helper |
 | `erika.schmidt` | `test123` | helper |
 
-The seed also creates six customers, six repairs in all statuses, log entries and a
-VDE test.
+The seed also creates 12 customers and 126 repairs across the last 12 months, with
+all statuses, handover and disposal history, ready-for-pickup devices, log entries,
+and a VDE test. Development seed data enables customer handover tracking so these
+flows are visible immediately; this does not change the application default.
 
 ### Script details
 
