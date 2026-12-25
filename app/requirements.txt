@@ -14,7 +14,7 @@ attrs==26.1.0
     # via
     #   jsonschema
     #   referencing
-authlib==1.9.10
+authlib==1.10.0
     # via -r requirements.in
 bleach==6.4.0
     # via -r requirements.in
@@ -116,7 +116,7 @@ pyphen==0.18.1
     # via weasyprint
 pyyaml==6.0.4
     # via flasgger
-qrcode==8.2
+qrcode==8.3.1
     # via -r requirements.in
 referencing==0.37.0
     # via
